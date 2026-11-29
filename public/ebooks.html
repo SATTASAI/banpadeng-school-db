@@ -59,6 +59,27 @@ body.eb-body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events
 .eb-act:hover{background:#fff;text-decoration:none;transform:translateY(-1px)}
 .eb-act.read{grid-column:1/-1;border:0;background:linear-gradient(110deg,var(--eb-a),var(--eb-b));color:#fff;box-shadow:0 8px 18px rgba(99,70,229,.3)}
 .eb-act.read:hover{filter:brightness(1.07)}
+.eb-tools{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.eb-new{display:inline-flex;align-items:center;gap:8px;min-height:46px;padding:10px 18px;border:0;border-radius:999px;background:linear-gradient(110deg,var(--eb-a),var(--eb-b));color:#fff;font:inherit;font-size:14px;font-weight:700;cursor:pointer;box-shadow:0 10px 22px rgba(99,70,229,.32)}
+.eb-new svg{width:18px;height:18px}.eb-new:hover{filter:brightness(1.07)}.eb-new:focus-visible{outline:3px solid #818cf8;outline-offset:3px}
+.eb-card{position:relative}
+.eb-edit{position:absolute;top:20px;right:20px;z-index:2;display:grid;place-items:center;width:36px;height:36px;border-radius:50%;border:1px solid rgba(255,255,255,.6);background:rgba(255,255,255,.3);color:#fff;cursor:pointer;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+.eb-edit svg{width:17px;height:17px}.eb-edit:hover{background:rgba(255,255,255,.5)}.eb-edit:focus-visible{outline:3px solid #fff;outline-offset:2px}
+.eb-overlay{position:fixed;inset:0;z-index:1100;display:grid;place-items:center;padding:16px;background:rgba(30,27,75,.28);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px)}
+.eb-modal{width:min(480px,100%);max-height:calc(100vh - 32px);overflow:auto;padding:22px;border-radius:24px;background:rgba(255,255,255,.86);border:1px solid var(--eb-line);box-shadow:0 30px 60px rgba(30,27,75,.25);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px)}
+.eb-modal h2{margin:0 0 14px;font-size:19px;color:var(--eb-ink)}
+.eb-field{display:grid;gap:6px;margin-bottom:14px;font-size:14px;font-weight:600;color:var(--eb-ink)}
+.eb-field[hidden]{display:none}
+.eb-field input,.eb-field select{min-height:44px;border-radius:12px}
+.eb-drop{display:grid;place-items:center;gap:6px;padding:20px;border:2px dashed #c7cdf5;border-radius:16px;background:rgba(238,242,255,.6);color:var(--eb-muted);text-align:center;cursor:pointer;font-weight:500}
+.eb-drop b{color:var(--eb-a)}.eb-drop.has{border-style:solid;border-color:#a5b4fc;color:var(--eb-ink)}
+.eb-drop:focus-within{outline:3px solid #818cf8;outline-offset:2px}
+.eb-mact{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin-top:6px}
+.eb-mact button{min-height:44px;padding:8px 18px;border-radius:12px;font:inherit;font-weight:700;cursor:pointer;border:1px solid #d7dbf5;background:#fff;color:#3730a3}
+.eb-mact .pri{border:0;background:linear-gradient(110deg,var(--eb-a),var(--eb-b));color:#fff}
+.eb-mact .del{margin-right:auto;border-color:#fecaca;color:#b91c1c;background:#fff5f5}
+.eb-mact button:disabled{opacity:.55;cursor:wait}
+.eb-merr{display:none;margin:0 0 12px;padding:10px 12px;border-radius:12px;background:#fef2f2;color:#b91c1c;font-size:13px}
 .eb-empty{padding:40px 20px;border-radius:22px;text-align:center;color:var(--eb-muted)}.eb-empty b{display:block;color:var(--eb-ink);font-size:16px}
 /* ---------- ตัวอ่าน ---------- */
 .eb-reader{position:fixed;inset:0;z-index:1000;display:flex;flex-direction:column;color:var(--eb-ink);background:
@@ -129,6 +150,8 @@ body.eb-body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events
   <symbol id="i-book" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 4.5A2.5 2.5 0 0 1 4.5 2H11v18H4.5A2.5 2.5 0 0 0 2 22.5z"/><path d="M22 4.5A2.5 2.5 0 0 0 19.5 2H13v18h6.5a2.5 2.5 0 0 1 2.5 2.5z"/></symbol>
   <symbol id="i-dl" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m0 0 5-5m-5 5-5-5M4 19h16"/></symbol>
   <symbol id="i-search" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-edit" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13.5 6.5 4 4"/></symbol>
   <symbol id="i-x" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></symbol>
   <symbol id="i-l" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m15 5-7 7 7 7"/></symbol>
   <symbol id="i-r" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m9 5 7 7-7 7"/></symbol>
@@ -142,7 +165,7 @@ body.eb-body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events
       <div><h1>E-book วิชาการ <button type="button" class="eb-info" id="info" aria-expanded="false" aria-label="รายละเอียด">i<span>ดึงเอกสารจากโฟลเดอร์ Google Drive ของฝ่ายวิชาการอัตโนมัติ (โฟลเดอร์ย่อย = หมวด) · อ่านได้แบบพลิกหน้าหรือเลื่อนอ่าน · ไฟล์ Word จะแปลงเป็น PDF ให้ครั้งแรกที่เปิดอ่าน · ดาวน์โหลดได้ทั้ง PDF และ Word</span></button></h1>
       <p class="eb-sub" id="count">ห้องสมุดเอกสารฝ่ายวิชาการ</p></div>
     </div>
-    <label class="eb-searchbox"><svg><use href="#i-search"/></svg><input id="search" type="search" placeholder="ค้นหาชื่อเอกสาร" aria-label="ค้นหาชื่อเอกสาร"></label>
+    <div class="eb-tools"><label class="eb-searchbox"><svg><use href="#i-search"/></svg><input id="search" type="search" placeholder="ค้นหาชื่อเอกสาร" aria-label="ค้นหาชื่อเอกสาร"></label><button type="button" class="eb-new" id="newBook" hidden><svg><use href="#i-plus"/></svg>สร้าง e-book</button></div>
   </header>
   <div class="tw-error" id="error" role="alert"></div>
   <nav id="cats" class="eb-cats" aria-label="หมวดเอกสาร"></nav>
@@ -177,7 +200,7 @@ const COVERS=[['linear-gradient(150deg,#6366f1,#8b5cf6 60%,#a855f7)','rgba(124,5
   ['linear-gradient(150deg,#4338ca,#1e40af)','rgba(30,64,175,.55)'],['linear-gradient(150deg,#06b6d4,#6366f1)','rgba(79,70,229,.45)']];
 let coverOf=new Map();
 const store={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{localStorage.setItem(k,v)}catch{}}};
-let books=[],cat='all';
+let books=[],cat='all',canManage=false;
 function showError(m=''){const e=$('error');e.textContent=m;e.style.display=m?'block':'none';}
 const pdfHref=b=>b.pdf?`/api/ebooks/file/${encodeURIComponent(b.pdf.id)}`:`/api/ebooks/read/${encodeURIComponent(b.id)}?download=1`;
 const wordHref=b=>b.word?`/api/ebooks/file/${encodeURIComponent(b.word.id)}`:'';
@@ -186,7 +209,7 @@ const wordHref=b=>b.word?`/api/ebooks/file/${encodeURIComponent(b.word.id)}`:'';
 function card(b){
   const [bg,sh]=COVERS[(coverOf.get(b.category)||0)%COVERS.length];
   const tags=[b.pdf?`<span class="eb-tag">PDF ${size(b.pdf.size)}</span>`:'',b.word?`<span class="eb-tag word">Word ${size(b.word.size)}</span>`:''].join('');
-  return `<article class="eb-card eb-glass"><button type="button" class="eb-cover" data-open="${esc(b.id)}" style="--cv:${bg};--cs:${sh}" aria-label="อ่าน ${esc(b.title)}"><span class="ring"></span><small>${esc(b.category)}</small><b>${esc(b.title)}</b><i>${icon('i-book')} โรงเรียนบ้านป่าเด็ง</i></button>
+  return `<article class="eb-card eb-glass">${canManage?`<button type="button" class="eb-edit" data-edit="${esc(b.id)}" aria-label="แก้ไข ${esc(b.title)}" title="แก้ไข/ลบ">${icon('i-edit')}</button>`:''}<button type="button" class="eb-cover" data-open="${esc(b.id)}" style="--cv:${bg};--cs:${sh}" aria-label="อ่าน ${esc(b.title)}"><span class="ring"></span><small>${esc(b.category)}</small><b>${esc(b.title)}</b><i>${icon('i-book')} โรงเรียนบ้านป่าเด็ง</i></button>
     <div class="eb-name">${esc(b.title)}</div><div class="eb-tags">${tags}</div>
     <div class="eb-actions"><button type="button" class="eb-act read" data-open="${esc(b.id)}">${icon('i-book')}อ่านหนังสือ</button><a class="eb-act" href="${pdfHref(b)}" download aria-label="ดาวน์โหลด PDF ${esc(b.title)}">${icon('i-dl')}PDF</a>${b.word?`<a class="eb-act" href="${wordHref(b)}" download aria-label="ดาวน์โหลด Word ${esc(b.title)}">${icon('i-dl')}Word</a>`:''}</div></article>`;
 }
@@ -203,7 +226,71 @@ function render(){
 }
 $('cats').onclick=e=>{const b=e.target.closest('[data-cat]');if(!b)return;cat=b.dataset.cat;render();};
 $('search').oninput=render;
-$('shelf').onclick=e=>{const b=e.target.closest('[data-open]');if(b)openBook(books.find(x=>x.id===b.dataset.open));};
+$('shelf').onclick=e=>{const ed=e.target.closest('[data-edit]');if(ed)return editForm(books.find(x=>x.id===ed.dataset.edit));const b=e.target.closest('[data-open]');if(b)openBook(books.find(x=>x.id===b.dataset.open));};
+
+// ---------- สร้าง / แก้ไข / ลบ (ฝ่ายวิชาการ + admin) ----------
+const NEW_CAT='__new__';
+const loadLibrary=()=>apiRequest('/api/ebooks/library').then(d=>{books=d.books||[];render();});
+function catField(current){
+  const cats=[...new Set(['เอกสารหลัก',...books.map(b=>b.category)])];
+  return `<label class="eb-field">หมวด<select id="mCat">${cats.map(c=>`<option value="${esc(c)}"${c===current?' selected':''}>${esc(c)}</option>`).join('')}<option value="${NEW_CAT}">+ หมวดใหม่…</option></select></label>
+    <label class="eb-field" id="mNewWrap" hidden>ชื่อหมวดใหม่<input id="mNew" maxlength="80" placeholder="เช่น คู่มือ, แผนการสอน"></label>`;
+}
+function modal(html){
+  closeModal();const w=document.createElement('div');w.className='eb-overlay';w.id='ebModal';
+  w.innerHTML=`<div class="eb-modal" role="dialog" aria-modal="true">${html}</div>`;
+  w.addEventListener('click',e=>{if(e.target===w||e.target.closest('[data-close]'))closeModal();});
+  document.body.appendChild(w);
+  const sel=w.querySelector('#mCat');if(sel)sel.onchange=()=>{w.querySelector('#mNewWrap').hidden=sel.value!==NEW_CAT;if(sel.value===NEW_CAT)w.querySelector('#mNew').focus();};
+  (w.querySelector('[data-autofocus]')||w.querySelector('input,button'))?.focus();return w;
+}
+function closeModal(){document.getElementById('ebModal')?.remove();}
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&document.getElementById('ebModal'))closeModal();});
+const pickedCat=w=>{const v=w.querySelector('#mCat').value;return v===NEW_CAT?w.querySelector('#mNew').value.trim():v;};
+function modalError(w,m){const e=w.querySelector('.eb-merr');e.textContent=m;e.style.display=m?'block':'none';}
+function busy(w,on,label){w.querySelectorAll('.eb-mact button').forEach(b=>b.disabled=on);const p=w.querySelector('.pri');if(p&&label)p.textContent=on?label:p.dataset.label;}
+function createForm(){
+  const w=modal(`<h2>สร้าง e-book</h2><p class="eb-merr" role="alert"></p>
+    <label class="eb-drop" id="mDrop"><input type="file" id="mFile" accept=".pdf,.docx,.doc,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/msword" multiple hidden data-autofocus><span id="mDropText"><b>เลือกไฟล์ PDF หรือ Word</b><br>เลือกได้ 1 ไฟล์ หรือ PDF + Word ของเล่มเดียวกัน (รวมไม่เกิน 80 MB)</span></label>
+    <label class="eb-field" style="margin-top:14px">ชื่อเล่ม<input id="mTitle" maxlength="150" placeholder="ชื่อเอกสาร"></label>${catField(cat!=='all'?cat:'เอกสารหลัก')}
+    <div class="eb-mact"><button type="button" data-close>ยกเลิก</button><button type="button" class="pri" id="mSave" data-label="สร้าง e-book">สร้าง e-book</button></div>`);
+  const input=w.querySelector('#mFile');
+  input.onchange=()=>{const fs=[...input.files];const drop=w.querySelector('#mDrop');drop.classList.toggle('has',!!fs.length);
+    w.querySelector('#mDropText').innerHTML=fs.length?fs.map(f=>`<b>${esc(f.name)}</b> · ${size(f.size)}`).join('<br>'):'<b>เลือกไฟล์ PDF หรือ Word</b>';
+    const t=w.querySelector('#mTitle');if(fs[0]&&!t.value)t.value=fs[0].name.replace(/\.(pdf|docx?)$/i,'');};
+  w.querySelector('#mSave').onclick=async()=>{
+    const fs=[...input.files];modalError(w,'');
+    if(!fs.length)return modalError(w,'กรุณาเลือกไฟล์ PDF หรือ Word');
+    if(fs.length>2||fs.some(f=>!/\.(pdf|docx?)$/i.test(f.name)))return modalError(w,'เลือกได้เฉพาะ .pdf .docx .doc ไม่เกิน 2 ไฟล์');
+    if(fs.reduce((a,f)=>a+f.size,0)>80*1048576)return modalError(w,'ไฟล์รวมใหญ่เกิน 80 MB');
+    const category=pickedCat(w);if(!category)return modalError(w,'กรุณาตั้งชื่อหมวดใหม่');
+    const fd=new FormData();fd.append('title',w.querySelector('#mTitle').value.trim());fd.append('category',category);fs.forEach(f=>fd.append('file',f));
+    busy(w,true,'กำลังอัปโหลด…');
+    try{const r=await apiRequest('/api/ebooks/books',{method:'POST',body:fd,timeoutMs:600000});closeModal();cat=r.category||cat;await loadLibrary();}
+    catch(e){modalError(w,e.message);busy(w,false,'x');}
+  };
+  input.click();
+}
+function editForm(b){
+  if(!b)return;
+  const w=modal(`<h2>แก้ไข e-book</h2><p class="eb-merr" role="alert"></p>
+    <label class="eb-field">ชื่อเล่ม<input id="mTitle" maxlength="150" value="${esc(b.title)}" data-autofocus></label>${catField(b.category)}
+    <div class="eb-mact"><button type="button" class="del" id="mDel">ลบ</button><button type="button" data-close>ยกเลิก</button><button type="button" class="pri" id="mSave" data-label="บันทึก">บันทึก</button></div>`);
+  w.querySelector('#mSave').onclick=async()=>{
+    const title=w.querySelector('#mTitle').value.trim(),category=pickedCat(w);modalError(w,'');
+    if(!title)return modalError(w,'กรุณาตั้งชื่อเล่ม');if(!category)return modalError(w,'กรุณาตั้งชื่อหมวดใหม่');
+    busy(w,true,'กำลังบันทึก…');
+    try{await apiRequest(`/api/ebooks/books/${encodeURIComponent(b.id)}`,{method:'PATCH',body:{title,category}});closeModal();await loadLibrary();}
+    catch(e){modalError(w,e.message);busy(w,false,'x');}
+  };
+  w.querySelector('#mDel').onclick=async()=>{
+    if(!confirm(`ลบ "${b.title}" ?\nไฟล์จะถูกย้ายไปถังขยะ Google Drive (กู้คืนได้ภายใน 30 วัน)`))return;
+    busy(w,true);
+    try{await apiRequest(`/api/ebooks/books/${encodeURIComponent(b.id)}`,{method:'DELETE'});closeModal();await loadLibrary();}
+    catch(e){modalError(w,e.message);busy(w,false);}
+  };
+}
+$('newBook').onclick=createForm;
 $('info').onclick=e=>{const b=e.currentTarget;b.setAttribute('aria-expanded',b.getAttribute('aria-expanded')==='true'?'false':'true');};
 
 // ---------- เสียงพลิกกระดาษ (สังเคราะห์ด้วย WebAudio ไม่ต้องโหลดไฟล์) ----------
@@ -431,7 +518,8 @@ let rt;window.addEventListener('resize',()=>{clearTimeout(rt);rt=setTimeout(()=>
 
 apiRequest('/api/ebooks/permissions').then(p=>{
   if(!p.view){$('shelf').innerHTML='<div class="eb-empty eb-glass"><b>เฉพาะฝ่ายวิชาการ ผู้บริหาร และผู้ดูแลระบบ</b></div>';return;}
-  return apiRequest('/api/ebooks/library').then(d=>{books=d.books||[];render();});
+  canManage=!!p.manage;$('newBook').hidden=!canManage;
+  return loadLibrary();
 }).catch(e=>{showError(e.message);$('shelf').innerHTML='';});
 })();
 </script></body></html>
