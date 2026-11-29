@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>ดูไฟล์ — โรงเรียนบ้านป่าเด็ง</title>
+<link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32.png" />
+<meta name="theme-color" content="#4F46E5" />
+<link rel="stylesheet" href="/css/style.css">
+<style>
+body.dv{margin:0;min-height:100vh;background:linear-gradient(160deg,#f4f5ff,#ede9fe);color:#1e1b4b}
+.dv-top{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:10px;padding:10px 12px;padding-top:max(10px,env(safe-area-inset-top));background:rgba(255,255,255,.72);border-bottom:1px solid rgba(255,255,255,.8);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
+.dv-top strong{flex:1;min-width:0;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dv-dl{display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:6px 14px;border-radius:12px;background:linear-gradient(110deg,#4f46e5,#7c3aed);color:#fff;font-weight:600;font-size:14px;text-decoration:none}
+.dv-dl:hover{text-decoration:none;filter:brightness(1.07)}.dv-dl svg{width:17px;height:17px}
+.dv-body{display:grid;justify-items:center;gap:14px;padding:16px 10px 40px}
+.dv-page{width:min(100%,900px);background:#fff;border-radius:6px;box-shadow:0 12px 28px rgba(55,48,163,.16);overflow:hidden}
+.dv-page img,.dv-page canvas{display:block;width:100%;height:auto}
+.dv-img{max-width:min(100%,1100px);height:auto;border-radius:8px;box-shadow:0 12px 28px rgba(55,48,163,.16);background:#fff}
+.dv-msg{max-width:420px;margin:40px auto;padding:24px;border-radius:20px;background:rgba(255,255,255,.7);text-align:center;color:#5b5f97;line-height:1.6}
+.dv-msg b{display:block;color:#1e1b4b;font-size:16px;margin-bottom:6px}
+html.has-dbk .dv-top{padding-left:104px}
+@media print{.dv-top{display:none}}
+</style>
+</head>
+<body class="dv">
+<header class="dv-top"><strong id="title">ไฟล์แนบ</strong><a class="dv-dl" id="dl" href="#" download><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m0 0 5-5m-5 5-5-5M4 19h16"/></svg>ดาวน์โหลด</a></header>
+<main class="dv-body" id="body"><div class="dv-msg"><b>กำลังเปิดไฟล์…</b></div></main>
+<script src="/js/doc-back.js"></script>
+<script>
+(()=>{
+const $=id=>document.getElementById(id);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const q=new URLSearchParams(location.search);
+let src=q.get('src')||'';
+// เปิดได้เฉพาะไฟล์ในระบบนี้ (path ภายในเว็บเดียวกัน)
+if(!/^\/(?!\/)/.test(src)||/[\\\s]/.test(src)){$('body').innerHTML='<div class="dv-msg"><b>ลิงก์ไฟล์ไม่ถูกต้อง</b></div>';$('dl').hidden=true;return;}
+const msg=(t,d='')=>{$('body').innerHTML=`<div class="dv-msg"><b>${esc(t)}</b>${esc(d)}</div>`;};
+const nameFrom=res=>{const cd=res.headers.get('Content-Disposition')||'';const m=/filename\*=UTF-8''([^;]+)/i.exec(cd)||/filename="?([^";]+)"?/i.exec(cd);try{return m?decodeURIComponent(m[1]):'';}catch{return m?m[1]:'';}};
+$('dl').href=src;
+const BASE='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/';
+const loadPdf=()=>new Promise((ok,no)=>{const s=document.createElement('script');s.src=BASE+'pdf.min.js';s.onload=()=>{pdfjsLib.GlobalWorkerOptions.workerSrc=BASE+'pdf.worker.min.js';ok(pdfjsLib);};s.onerror=()=>no(new Error('โหลดตัวแสดง PDF ไม่สำเร็จ'));document.head.appendChild(s);});
+async function showPdf(buf){
+  const lib=await loadPdf(),doc=await lib.getDocument({data:buf}).promise,body=$('body');body.innerHTML='';
+  const w=Math.min(body.clientWidth-20,900),dpr=Math.min(window.devicePixelRatio||1,2);
+  const holders=[];
+  for(let n=1;n<=doc.numPages;n++){const d=document.createElement('div');d.className='dv-page';d.dataset.n=n;d.style.minHeight=`${Math.round(w*1.414)}px`;body.appendChild(d);holders.push(d);}
+  const io=new IntersectionObserver(es=>{for(const e of es){if(!e.isIntersecting||e.target.dataset.done)continue;const el=e.target;el.dataset.done='1';
+    doc.getPage(Number(el.dataset.n)).then(p=>{const v1=p.getViewport({scale:1}),vp=p.getViewport({scale:w*dpr/v1.width}),c=document.createElement('canvas');c.width=vp.width;c.height=vp.height;
+      return p.render({canvasContext:c.getContext('2d'),viewport:vp}).promise.then(()=>{el.style.minHeight='';el.appendChild(c);});}).catch(()=>{});}},{rootMargin:'600px 0px'});
+  holders.forEach(h=>io.observe(h));
+}
+(async()=>{
+  try{
+    const res=await fetch(src,{credentials:'same-origin'});
+    if(!res.ok){let m='';try{m=(await res.clone().json()).error}catch{}return msg('เปิดไฟล์ไม่สำเร็จ',m||`(${res.status})`);}
+    const type=(res.headers.get('Content-Type')||'').toLowerCase();
+    if(type.includes('text/html')){location.replace(src);return;}
+    const name=nameFrom(res)||q.get('name')||'ไฟล์แนบ';$('title').textContent=name;document.title=`${name} — โรงเรียนบ้านป่าเด็ง`;
+    const blob=await res.blob();
+    if(type.includes('pdf'))return await showPdf(new Uint8Array(await blob.arrayBuffer()));
+    if(type.startsWith('image/')){const url=URL.createObjectURL(blob);$('body').innerHTML=`<img class="dv-img" alt="${esc(name)}" src="${url}">`;return;}
+    msg('ดูไฟล์ชนิดนี้บนหน้าเว็บไม่ได้','กดปุ่มดาวน์โหลดเพื่อเปิดไฟล์');
+  }catch(e){msg('เปิดไฟล์ไม่สำเร็จ',e.message);}
+})();
+})();
+</script>
+</body></html>

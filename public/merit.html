@@ -350,7 +350,7 @@ $('pdfBtn').onclick=()=>{
   <table><thead><tr>${d.head.map(h=>`<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${d.rows.map(r=>`<tr>${r.map((v,i)=>`<td${i===0||(d.money_&&i===5)?' class="n"':''}>${d.money_&&i===5?money(v):esc(v)}</td>`).join('')}</tr>`).join('')}</tbody>
   ${d.money_?`<tfoot><tr><td colspan="5" class="n">รวม</td><td class="n">${money(d.total)}</td><td colspan="2"></td></tr></tfoot>`:''}</table>
   <div class="meta"><span>พิมพ์เมื่อ ${new Date().toLocaleString('th-TH',{dateStyle:'long',timeStyle:'short'})}</span><span>ระบบบริหารโรงเรียนบ้านป่าเด็ง</span></div>
-  <script>window.onload=()=>setTimeout(()=>window.print(),300)<\/script></body></html>`;
+  <script>window.onload=()=>setTimeout(()=>window.print(),300)<\/script><script src="${location.origin}/js/doc-back.js"><\/script></body></html>`;
   const w=window.open('','_blank');
   if(!w){const f=document.createElement('iframe');f.style.cssText='position:fixed;width:0;height:0;border:0';document.body.append(f);f.contentDocument.open();f.contentDocument.write(html.replace(/<script>[\s\S]*?<\/script>/,''));f.contentDocument.close();setTimeout(()=>{f.contentWindow.print();setTimeout(()=>f.remove(),2000)},400);return;}
   w.document.open();w.document.write(html);w.document.close();
