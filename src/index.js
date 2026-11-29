@@ -18,6 +18,7 @@ import {handleOfficialDutyRoute} from './routes/official-duty.js';
 import {handleSupervisionRoute,supervisionMaintenance} from './routes/supervision.js';
 import {handleTeachingWorksRoute} from './routes/teaching-works.js';
 import {handleLessonPlansRoute} from './routes/lesson-plans.js';
+import {handleEbooksRoute} from './routes/ebooks.js';
 import {handleProjectFilesRoute} from './routes/project-files.js';
 import {handleActivitySsoRoute} from './routes/activity-sso.js';
 import {handleTeachingMediaSsoRoute} from './routes/teachingmedia-sso.js';
@@ -5067,6 +5068,8 @@ const app = {
       if(psSsoResponse)return psSsoResponse;
       const lessonPlansResponse=await handleLessonPlansRoute(request,env,pathname,method,TEACHING_WORKS_DRIVE);
       if(lessonPlansResponse)return lessonPlansResponse;
+      const ebooksResponse=await handleEbooksRoute(request,env,pathname,method,TEACHING_WORKS_DRIVE);
+      if(ebooksResponse)return ebooksResponse;
       const teachingWorksResponse=await handleTeachingWorksRoute(request,env,pathname,method,TEACHING_WORKS_DRIVE);
       const projectFilesResponse=await handleProjectFilesRoute(request,env,pathname,method,TEACHING_WORKS_DRIVE);
       if(projectFilesResponse)return projectFilesResponse;
