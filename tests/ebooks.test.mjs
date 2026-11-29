@@ -5,6 +5,8 @@ import {fixture,call} from './notifications.test.mjs';
 import {ensurePersonnelData} from '../src/lib/personnel-data.js';
 import {ensureDepartmentStaff} from '../src/routes/department-staff.js';
 import {groupBooks,DEFAULT_EBOOK_FOLDER_ID} from '../src/routes/ebooks.js';
+import worker from '../src/index.js';
+import {signJWT} from '../src/lib/crypto.js';
 
 const ROOT=DEFAULT_EBOOK_FOLDER_ID;
 const DOCX='application/vnd.openxmlformats-officedocument.wordprocessingml.document';
@@ -16,17 +18,19 @@ const TREE={
   {id:'folderCurr001',name:'หลักสูตร',mimeType:'application/vnd.google-apps.folder'}],
  folderCurr001:[{id:'pdfCurr000001',name:'หลักสูตรสถานศึกษา.pdf',mimeType:'application/pdf',size:'10',modifiedTime:'2026-09-07T00:00:00Z'}],
 };
-let calls=[];
+let calls=[],uploads=[],bodies=[];
 const realFetch=globalThis.fetch;
 globalThis.fetch=async(url,init={})=>{url=String(url);
  if(!/googleapis|oauth2/.test(url))return realFetch(url,init);
- const method=init.method||'GET';calls.push(`${method} ${url}`);
+ const method=init.method||'GET';calls.push(`${method} ${url}`);if(method==='PATCH')bodies.push([url,JSON.parse(init.body)]);
  if(url.includes('oauth2'))return Response.json({access_token:'tok',expires_in:3600});
  if(url.includes('/files?q=')){const q=decodeURIComponent(url.split('q=')[1].split('&')[0]);
   if(q.includes("name = '"))return Response.json({files:[]});
   const parent=/'([^']+)' in parents/.exec(q)[1];return Response.json({files:TREE[parent]||[]});}
  if(url.includes('/copy'))return Response.json({id:'tmpCopy000001'});
  if(url.includes('/export?'))return new Response('%PDF-converted');
+ if(url.includes('uploadType=resumable'))return new Response(null,{headers:{Location:'https://upload.googleapis.test/session1'}});
+ if(url.includes('upload.googleapis.test/session')){uploads.push({type:init.headers['Content-Type'],size:(await new Response(init.body).arrayBuffer()).byteLength});return Response.json({id:'upNew00000001'});}
  if(url.includes('/upload/'))return Response.json({id:'convPdf000001'});
  if(method==='POST')return Response.json({id:'newFolder0001'});
  if(method==='DELETE')return new Response(null,{status:204});
@@ -86,4 +90,43 @@ test('E-book: คลังจากโฟลเดอร์ Drive, เปิด 
  assert(!calls.some(c=>c.includes('/copy')),'ครั้งที่สองใช้ PDF ที่แปลงไว้');
  assert.equal((await call(env,'/api/ebooks/read/xlsx000000001')).status,404);
  assert.equal((await call(env,'/api/ebooks/file/someOtherDriveFile1')).status,404);
+});
+
+async function upload(env,user,fields,files){
+ const fd=new FormData();for(const [k,v] of Object.entries(fields))fd.append(k,v);
+ for(const [name,type,text] of files)fd.append('file',new File([text],name,{type}));
+ const token=await signJWT({sub:user},env.JWT_SECRET);
+ return worker.fetch(new Request('https://school.test/api/ebooks/books',{method:'POST',headers:{Cookie:`bpd_session=${token}`},body:fd}),env,{});
+}
+
+test('E-book: สร้างเล่ม (อัปโหลด PDF/Word ลงหมวด) ได้เฉพาะฝ่ายวิชาการ + admin',async()=>{
+ const env=await setup();calls=[];uploads=[];
+ assert.equal((await (await call(env,'/api/ebooks/permissions','GET',undefined,4)).json()).manage,false,'ผู้บริหารดูได้แต่สร้างไม่ได้');
+ assert.equal((await upload(env,4,{title:'x'},[['a.pdf','application/pdf','%PDF']])).status,403);
+ assert.equal((await upload(env,3,{title:'x'},[['a.pdf','application/pdf','%PDF']])).status,403);
+ assert.equal((await upload(env,1,{title:'x'},[['a.xlsx','application/vnd.ms-excel','x']])).status,400);
+ assert.equal((await upload(env,1,{title:'x'},[['a.pdf','application/pdf','1'],['b.pdf','application/pdf','2']])).status,400);
+ const dup=await upload(env,1,{title:'SAR2568-โรงเรียนบ้านป่าเด็ง',category:'เอกสารหลัก'},[['s.pdf','application/pdf','%PDF']]);
+ assert.equal(dup.status,409);
+ const res=await upload(env,1,{title:'คู่มือครู 2569',category:'คู่มือ'},[['m.pdf','application/pdf','%PDF-1'],['m.docx',DOCX,'word']]);
+ assert.equal(res.status,201,await res.clone().text());
+ const out=await res.json();assert.equal(out.category,'คู่มือ');assert.equal(out.ids.length,2);
+ assert(calls.some(c=>c.startsWith('POST')&&c.includes('/files?fields=id')),'สร้างโฟลเดอร์หมวดใหม่');
+ assert.equal(calls.filter(c=>c.includes('uploadType=resumable')).length,2);
+ assert.deepEqual(uploads.map(u=>u.type),['application/pdf',DOCX]);
+});
+
+test('E-book: แก้ชื่อ/ย้ายหมวด/ลบ (ลงถังขยะ Drive) และสิทธิ์',async()=>{
+ const env=await setup();bodies=[];calls=[];
+ assert.equal((await call(env,'/api/ebooks/books/pdfSAR0000001','PATCH',{title:'ใหม่'},4)).status,403);
+ assert.equal((await call(env,'/api/ebooks/books/notInLibrary1','PATCH',{title:'ใหม่'},1)).status,404);
+ const up=await call(env,'/api/ebooks/books/pdfSAR0000001','PATCH',{title:'SAR 2568 ฉบับสมบูรณ์',category:'หลักสูตร'},1);
+ assert.equal(up.status,200,await up.clone().text());
+ const moved=bodies.filter(([u])=>u.includes('addParents=folderCurr001')&&u.includes(`removeParents=${ROOT}`));
+ assert.equal(moved.length,2);assert.deepEqual(moved.map(([,b])=>b.name).sort(),['SAR 2568 ฉบับสมบูรณ์.docx','SAR 2568 ฉบับสมบูรณ์.pdf']);
+ assert.equal((await call(env,'/api/ebooks/books/docSar6700001','PATCH',{title:'SAR2568 โรงเรียนบ้านป่าเด็ง'},1)).status,409,'ชื่อซ้ำในหมวดเดียวกัน');
+ bodies=[];
+ assert.equal((await call(env,'/api/ebooks/books/pdfSAR0000001','DELETE',undefined,1)).status,200);
+ assert.deepEqual(bodies.map(([u,b])=>[/files\/([^?]+)/.exec(u)[1],b.trashed]),[['pdfSAR0000001',true],['docSAR0000001',true]]);
+ assert(!calls.some(c=>c.startsWith('DELETE')&&/pdfSAR|docSAR/.test(c)),'ไม่ลบถาวร');
 });

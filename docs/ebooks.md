@@ -16,8 +16,15 @@
 - Word ที่ไม่มี PDF: เปิดครั้งแรกระบบคัดลอกเป็น Google Docs ชั่วคราว → export PDF → เก็บใน Drive ของระบบ `GOOGLE_DRIVE_FOLDER_ID/E-book ฝ่ายวิชาการ/ไฟล์อ่าน (แปลงจาก Word อัตโนมัติ)` แล้วลบสำเนาชั่วคราว · บันทึกใน `ebook_pdf_cache` และแปลงใหม่เมื่อ `modifiedTime` ของต้นฉบับเปลี่ยน
 - Google Drive export PDF ได้ไม่เกิน 10 MB — ไฟล์ Word ที่ใหญ่เกินจะแจ้งให้ดาวน์โหลด Word หรือบันทึก PDF ชื่อเดียวกันไว้ในโฟลเดอร์
 
+## สร้าง / แก้ไข / ลบ
+
+- ปุ่ม **สร้าง e-book** (สมาชิกฝ่ายวิชาการ + superadmin): เลือก PDF หรือ Word 1 ไฟล์ หรือ PDF + Word ของเล่มเดียวกัน (รวม ≤ 80 MB) ตั้งชื่อเล่ม เลือกหมวดเดิม/หมวดใหม่ → อัปโหลดแบบ resumable ลงโฟลเดอร์หมวด (หมวดใหม่ = สร้างโฟลเดอร์ย่อยใต้โฟลเดอร์ E-book) ชื่อไฟล์ = ชื่อเล่ม + นามสกุล
+- ปุ่มแก้ไขบนปก: แก้ชื่อ (เปลี่ยนชื่อไฟล์ทั้ง PDF/Word) · ย้ายหมวด (ย้ายโฟลเดอร์) · ลบ = ย้ายลงถังขยะ Drive (กู้คืนได้ 30 วัน) และลบ PDF ที่แปลงไว้ · ชื่อซ้ำในหมวดเดียวกัน (แบบไฟล์เดียวกัน) ตอบ 409
+- ทุกการสร้าง/แก้/ลบ บันทึก `audit_logs` (resource = `ebook`)
+- บัญชี Drive ของระบบต้องมีสิทธิ์แก้ไขโฟลเดอร์ E-book
+
 ## สิทธิ์และ API
 
 - ดูได้: สมาชิกฝ่ายวิชาการ (`department_staff` academic หรือ `personnel_records.departments`), ผู้บริหาร (`executive`), `superadmin` — อ่าน/ดาวน์โหลดอย่างเดียว
-- `GET /api/ebooks/permissions` · `GET /api/ebooks/library` · `GET /api/ebooks/read/:fileId` (PDF สำหรับอ่าน, `?download=1` = ดาวน์โหลด) · `GET /api/ebooks/file/:fileId` (ไฟล์ต้นฉบับ)
+- `GET /api/ebooks/permissions` (`view`, `manage`) · `POST /api/ebooks/books` (multipart: `file`×1–2, `title`, `category`) · `PATCH|DELETE /api/ebooks/books/:id` · `GET /api/ebooks/library` · `GET /api/ebooks/read/:fileId` (PDF สำหรับอ่าน, `?download=1` = ดาวน์โหลด) · `GET /api/ebooks/file/:fileId` (ไฟล์ต้นฉบับ)
 - เปิดได้เฉพาะไฟล์ที่อยู่ในโฟลเดอร์ E-book เท่านั้น (ตรวจจากรายการที่สแกนทุกครั้ง)
