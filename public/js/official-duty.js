@@ -80,6 +80,8 @@
    input.click();return;
   }
   if(b.dataset.dutyFile){
+   // จอสัมผัส: เปิดผ่านหน้าดูไฟล์ที่มีปุ่มกลับ/ปัดซ้ายไปขวาเพื่อกลับ
+   if('ontouchstart' in window||navigator.maxTouchPoints>0){const v='/doc-view.html?src='+encodeURIComponent('/api/official-duties/'+id+'/file');if(!window.open(v,'_blank'))location.href=v;return;}
    const win=window.open('','_blank');
    try{const res=await fetch('/api/official-duties/'+id+'/file',{credentials:'same-origin',cache:'no-store'});
     if(!res.ok){const d=await res.json().catch(()=>({}));throw Error(d.error||'เปิดไฟล์ไม่สำเร็จ');}

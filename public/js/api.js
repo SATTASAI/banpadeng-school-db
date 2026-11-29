@@ -274,3 +274,22 @@ function workingFiscalYear(){
     (document.head || document.documentElement).appendChild(script);
   }
 })();
+
+// จอสัมผัส: ไฟล์แนบ (PDF/รูป) ที่เปิดแท็บใหม่ ให้เปิดผ่านหน้าดูไฟล์ที่มีปุ่มกลับและปัดจากซ้ายไปขวาเพื่อกลับ
+// (หน้าเอกสารพิมพ์ที่ระบบสร้างเป็น HTML มีปุ่มกลับในตัวอยู่แล้ว จึงเปิดตรง)
+(() => {
+  if (window.__docLinks || typeof navigator === "undefined" || !("ontouchstart" in window || navigator.maxTouchPoints > 0)) return;
+  window.__docLinks = true;
+  const HTML_DOC = /\/(document|payment-document|memo)$|\/procurement\/cases\/\d+\/documents\/[^/]+$/;
+  document.addEventListener("click", (event) => {
+    const link = event.target.closest?.('a[target="_blank"][href]');
+    if (!link || link.hasAttribute("download") || event.defaultPrevented) return;
+    let url;
+    try { url = new URL(link.getAttribute("href"), location.href); } catch { return; }
+    if (url.origin !== location.origin || !url.pathname.startsWith("/api/") || /sso/i.test(url.pathname) || HTML_DOC.test(url.pathname)) return;
+    event.preventDefault();
+    const name = (link.textContent || "").trim().slice(0, 120);
+    const viewer = `/doc-view.html?src=${encodeURIComponent(url.pathname + url.search)}${name ? `&name=${encodeURIComponent(name)}` : ""}`;
+    if (!window.open(viewer, "_blank")) location.href = viewer;
+  }, true);
+})();

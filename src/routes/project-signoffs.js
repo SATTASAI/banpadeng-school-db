@@ -247,6 +247,6 @@ ${signBlock(names.budgetDeputy, "", at("budget_deputy"), signed("budget_deputy")
 <tr><td colspan="4" class="c b">รวมเงินทั้งสิ้น (${esc(bahtText(row.amount))})</td><td class="r b">${baht(row.amount)}</td><td></td></tr></tbody></table>
 <div style="margin-left:45%;margin-top:18px">${signBlock(row.requester_name, "ผู้รับผิดชอบงาน/โครงการ", row.submitted_at, Boolean(row.submitted_at))}<div class="sign">ตำแหน่ง ${fill(position, 7)}</div></div>
 <div class="ref">อ้างอิงคำขอ ${esc(row.request_no)}</div>
-</section></body></html>`;
+</section><script src="/js/doc-back.js" defer></script></body></html>`;
   return { row, html };
 }

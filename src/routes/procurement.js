@@ -709,7 +709,7 @@ table{width:100%;border-collapse:collapse;margin:6px 0;font-size:15pt}th,td{bord
 
 function page(title, body, draft) {
   return new Response(`<!doctype html><html lang="th"><head><meta charset="utf-8"><title>${escapeHtml(title)}</title><style>${DOC_STYLE}</style></head><body>
-<div class="toolbar"><button onclick="print()">พิมพ์ / บันทึกเป็น PDF</button></div>${draft ? `<div class="watermark">${escapeHtml(draft)}</div>` : ""}<div class="page">${body}</div></body></html>`,
+<div class="toolbar"><button onclick="print()">พิมพ์ / บันทึกเป็น PDF</button></div>${draft ? `<div class="watermark">${escapeHtml(draft)}</div>` : ""}<div class="page">${body}</div><script src="/js/doc-back.js" defer></script></body></html>`,
   { headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" } });
 }
 

@@ -143,7 +143,7 @@ table.list th,table.list td{font-size:13px}table.wk td{height:58px;font-size:12.
   const html=`<!doctype html><html lang="th"><head><meta charset="utf-8"><title>${esc(title)}</title>
 <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;700&display=swap" rel="stylesheet">
 <style>@page{size:A4 ${landscape?'landscape':'portrait'};margin:14mm 15mm}${DOC_CSS}@media screen{body{padding:20px;max-width:${landscape?1120:820}px;margin:auto}}</style></head><body>${body}
-<script>Promise.all([document.fonts?document.fonts.ready:0,...[...document.images].map(i=>i.complete?0:new Promise(r=>{i.onload=i.onerror=r;}))]).then(()=>setTimeout(()=>print(),200));<\/script></body></html>`;
+<script>Promise.all([document.fonts?document.fonts.ready:0,...[...document.images].map(i=>i.complete?0:new Promise(r=>{i.onload=i.onerror=r;}))]).then(()=>setTimeout(()=>print(),200));<\/script><script src="${location.origin}/js/doc-back.js"><\/script></body></html>`;
   const w=window.open('','_blank');if(!w){toast('เบราว์เซอร์บล็อกหน้าต่างพิมพ์ กรุณาอนุญาตป๊อปอัป',true);return;}
   w.document.open();w.document.write(html);w.document.close();
  }
