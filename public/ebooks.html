@@ -1,0 +1,303 @@
+<!doctype html>
+<html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>E-book วิชาการ — โรงเรียนบ้านป่าเด็ง</title>
+<link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32.png" />
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+<link rel="manifest" href="/manifest.webmanifest" />
+<meta name="theme-color" content="#1E5FC0" />
+<meta name="apple-mobile-web-app-title" content="บ้านป่าเด็ง" />
+<link rel="stylesheet" href="/css/style.css">
+<link rel="stylesheet" href="/css/teaching-works.css">
+<style>
+.eb-head h1{display:flex;align-items:center;gap:10px}
+.eb-info{position:relative;display:inline-grid;place-items:center;width:28px;height:28px;border-radius:50%;border:1px solid #cbd6f3;background:linear-gradient(145deg,#fff,#e9efff);color:#3f51c9;font:700 14px/1 inherit;cursor:pointer;box-shadow:2px 2px 6px rgba(40,60,140,.12),-2px -2px 6px #fff}
+.eb-info span{display:none;position:absolute;left:0;top:34px;z-index:5;width:min(320px,80vw);padding:10px 12px;border-radius:12px;background:#1f2a5c;color:#fff;font-size:13px;font-weight:400;line-height:1.55;text-align:left;box-shadow:0 10px 30px rgba(20,30,80,.25)}
+.eb-info:hover span,.eb-info:focus span,.eb-info[aria-expanded=true] span{display:block}
+.eb-search{min-width:240px}
+.eb-cats{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 18px}
+.eb-chip{min-height:40px;padding:8px 14px;border:1px solid #d3dcf5;border-radius:999px;background:linear-gradient(145deg,#fff,#eef2ff);color:#33438f;font:inherit;font-weight:600;cursor:pointer;box-shadow:3px 3px 8px rgba(40,60,140,.08),-3px -3px 8px #fff}
+.eb-chip[aria-pressed=true]{background:linear-gradient(135deg,#3b4fd8,#2d7fd3);color:#fff;border-color:transparent}
+.eb-section{margin-bottom:26px}
+.eb-section h2{font-size:17px;color:#26346f;margin:0 0 12px;display:flex;align-items:center;gap:8px}
+.eb-section h2 small{color:#6b7488;font-weight:500;font-size:13px}
+.eb-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(176px,1fr));gap:18px}
+.eb-card{display:flex;flex-direction:column;gap:10px;min-width:0}
+.eb-cover{position:relative;aspect-ratio:3/4;width:100%;padding:18px 16px 18px 26px;border:0;border-radius:6px 14px 14px 6px;background:linear-gradient(150deg,var(--c1),var(--c2));color:#fff;text-align:left;cursor:pointer;display:flex;flex-direction:column;justify-content:space-between;overflow:hidden;box-shadow:6px 8px 18px rgba(25,35,90,.22),inset 8px 0 0 rgba(255,255,255,.14),inset 10px 0 0 rgba(0,0,0,.12);transition:transform .25s,box-shadow .25s}
+.eb-cover:hover,.eb-cover:focus-visible{transform:translateY(-4px) rotate(-.6deg);box-shadow:10px 14px 26px rgba(25,35,90,.3),inset 8px 0 0 rgba(255,255,255,.14),inset 10px 0 0 rgba(0,0,0,.12)}
+.eb-cover:focus-visible{outline:3px solid #2D7FD3;outline-offset:3px}
+.eb-cover::after{content:"";position:absolute;right:-30%;top:-20%;width:90%;aspect-ratio:1;border-radius:50%;background:rgba(255,255,255,.12)}
+.eb-cover small{font-size:11px;letter-spacing:.3px;opacity:.85}
+.eb-cover b{font-size:16px;line-height:1.35;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:6;-webkit-box-orient:vertical;overflow:hidden;position:relative;z-index:1}
+.eb-cover i{font-style:normal;font-size:11px;opacity:.85}
+.eb-name{font-size:14px;font-weight:600;color:#1d2650;overflow-wrap:anywhere;line-height:1.4}
+.eb-tags{display:flex;gap:6px;flex-wrap:wrap}
+.eb-tag{font-size:11px;padding:2px 8px;border-radius:999px;background:#eef2ff;color:#3f51c9}.eb-tag.word{background:#e8f4ff;color:#1f62a8}
+.eb-actions{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.eb-act{display:inline-flex;align-items:center;justify-content:center;gap:4px;min-height:40px;padding:6px 8px;border:1px solid #d3dcf5;border-radius:10px;background:linear-gradient(145deg,#fff,#eef2ff);color:#33438f;font:inherit;font-size:13px;font-weight:600;text-decoration:none;cursor:pointer;box-shadow:2px 2px 6px rgba(40,60,140,.08),-2px -2px 6px #fff}
+.eb-act:hover{background:linear-gradient(135deg,#3b4fd8,#2d7fd3);color:#fff;text-decoration:none}
+.eb-act.read{grid-column:1/-1;background:linear-gradient(135deg,#3b4fd8,#2d7fd3);color:#fff;border-color:transparent}
+.eb-act.read:hover{filter:brightness(1.08)}
+.eb-act:focus-visible{outline:3px solid #2D7FD3;outline-offset:2px}
+/* ตัวอ่าน */
+.eb-reader{position:fixed;inset:0;z-index:1000;display:flex;flex-direction:column;background:radial-gradient(circle at 50% 0,#2b3670,#141a3a 70%);color:#fff}
+.eb-reader[hidden]{display:none}
+.eb-bar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:10px 12px;padding-top:max(10px,env(safe-area-inset-top));background:rgba(10,14,40,.55);backdrop-filter:blur(8px)}
+.eb-bar strong{flex:1;min-width:120px;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.eb-btn,.eb-bar a{display:inline-flex;align-items:center;justify-content:center;gap:4px;min-height:40px;min-width:40px;padding:6px 12px;border:1px solid rgba(255,255,255,.22);border-radius:10px;background:rgba(255,255,255,.08);color:#fff;font:inherit;font-size:13px;font-weight:600;text-decoration:none;cursor:pointer}
+.eb-btn:hover,.eb-bar a:hover{background:rgba(255,255,255,.2);text-decoration:none}
+.eb-btn:focus-visible,.eb-bar a:focus-visible{outline:3px solid #8fb4ff;outline-offset:2px}
+.eb-mode{display:inline-flex;border-radius:10px;overflow:hidden;border:1px solid rgba(255,255,255,.22)}
+.eb-mode button{min-height:40px;padding:6px 12px;border:0;background:transparent;color:#cfd7ff;font:inherit;font-size:13px;font-weight:600;cursor:pointer}
+.eb-mode button[aria-pressed=true]{background:linear-gradient(135deg,#4c5ff0,#2d8ae0);color:#fff}
+.eb-pageno{font-size:13px;color:#cfd7ff;min-width:70px;text-align:center}
+.eb-stage{position:relative;flex:1;min-height:0;display:flex;align-items:center;justify-content:center;overflow:hidden;user-select:none;-webkit-user-select:none}
+.eb-stage.scroll{display:block;overflow:auto;-webkit-overflow-scrolling:touch}
+.eb-msg{max-width:420px;padding:24px;text-align:center;color:#dfe5ff;line-height:1.6}
+.eb-msg b{display:block;font-size:16px;margin-bottom:6px;color:#fff}
+.eb-prog{display:block;height:6px;border-radius:99px;background:rgba(255,255,255,.15);overflow:hidden;margin-top:12px}.eb-prog i{display:block;height:100%;width:0;background:linear-gradient(90deg,#6f82ff,#4fb3ff);transition:width .2s}
+.eb-book{position:relative;perspective:2400px;display:flex;filter:drop-shadow(0 18px 30px rgba(0,0,0,.45))}
+.eb-p{position:relative;width:var(--pw);height:var(--ph);background:#fff;overflow:hidden}
+.eb-p img,.eb-face img{display:block;width:100%;height:100%;object-fit:contain;background:#fff}
+.eb-p.left{border-radius:6px 0 0 6px}.eb-p.right{border-radius:0 6px 6px 0}.eb-p.only{border-radius:6px}
+.eb-p.left::after{content:"";position:absolute;inset:0 0 0 auto;width:40px;background:linear-gradient(90deg,transparent,rgba(0,0,0,.14))}
+.eb-p.right::after{content:"";position:absolute;inset:0 auto 0 0;width:40px;background:linear-gradient(270deg,transparent,rgba(0,0,0,.14))}
+.eb-p.blank{background:transparent}.eb-p.blank img{display:none}.eb-p.blank::after{display:none}
+.eb-leaf{position:absolute;top:0;width:var(--pw);height:var(--ph);transform-style:preserve-3d;transition:transform .7s cubic-bezier(.35,.6,.3,1);z-index:3;pointer-events:none}
+.eb-leaf[hidden]{display:none}
+.eb-leaf.r{left:var(--pw);transform-origin:left center}.eb-leaf.l{left:0;transform-origin:right center}.eb-leaf.s{left:0;transform-origin:left center}
+.eb-face{position:absolute;inset:0;backface-visibility:hidden;-webkit-backface-visibility:hidden;background:#fff;overflow:hidden}
+.eb-face.back{transform:rotateY(180deg)}
+.eb-face.blank img{display:none}.eb-face.blank{background:linear-gradient(90deg,#eef0f6,#fff)}
+.eb-face::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,rgba(0,0,0,.12),transparent 30%);pointer-events:none}
+.eb-nav{position:absolute;top:50%;transform:translateY(-50%);z-index:5;width:48px;height:64px;border:0;border-radius:14px;background:rgba(255,255,255,.12);color:#fff;font-size:30px;cursor:pointer}
+.eb-nav:hover{background:rgba(255,255,255,.24)}.eb-nav:disabled{opacity:.25;cursor:default}
+.eb-nav.prev{left:8px}.eb-nav.next{right:8px}
+.eb-foot{display:flex;align-items:center;gap:10px;padding:8px 16px;padding-bottom:max(10px,env(safe-area-inset-bottom));background:rgba(10,14,40,.55)}
+.eb-foot[hidden]{display:none}
+.eb-foot #seek{flex:1;width:auto;min-height:0;margin:0;padding:0;border:0;border-radius:0;background:transparent;box-shadow:none;accent-color:#6f82ff}
+.eb-scroll{display:grid;justify-items:center;gap:14px;padding:16px 10px 40px}
+.eb-sp{position:relative;background:#fff;border-radius:4px;box-shadow:0 8px 22px rgba(0,0,0,.35);overflow:hidden}
+.eb-sp img{display:block;width:100%;height:100%}
+.eb-sp span{position:absolute;inset:auto 8px 6px auto;font-size:11px;color:#8a90a8}
+@media(max-width:720px){
+  .tw-head h1{font-size:24px}.eb-search{width:100%;min-width:0}.tw-actions{width:100%}
+  .eb-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+  .eb-cover{padding:14px 12px 14px 20px}.eb-cover b{font-size:14px}
+  .eb-bar{gap:6px}.eb-bar strong{order:-1;flex-basis:calc(100% - 60px)}
+  .eb-mode button,.eb-btn,.eb-bar a{padding:6px 9px}.eb-pageno{min-width:0;flex:1}
+  .eb-nav{width:38px;height:54px;font-size:24px;background:rgba(255,255,255,.08)}
+}
+</style>
+</head>
+<body>
+<main class="tw-page">
+  <header class="tw-head eb-head">
+    <div><h1>E-book วิชาการ <button type="button" class="eb-info" id="info" aria-expanded="false" aria-label="รายละเอียด">i<span>ดึงเอกสารจากโฟลเดอร์ Google Drive ของฝ่ายวิชาการอัตโนมัติ (โฟลเดอร์ย่อย = หมวด) · อ่านได้แบบพลิกหน้าหรือเลื่อนอ่าน · ไฟล์ Word จะแปลงเป็น PDF ให้ครั้งแรกที่เปิดอ่าน · ดาวน์โหลดได้ทั้ง PDF และ Word</span></button></h1></div>
+    <div class="tw-actions"><input id="search" class="eb-search" type="search" placeholder="ค้นหาชื่อเอกสาร" aria-label="ค้นหาชื่อเอกสาร"></div>
+  </header>
+  <div class="tw-error" id="error" role="alert"></div>
+  <nav id="cats" class="eb-cats" aria-label="หมวดเอกสาร"></nav>
+  <section id="shelf"><p class="tw-note">กำลังโหลด…</p></section>
+</main>
+
+<div id="reader" class="eb-reader" hidden role="dialog" aria-modal="true" aria-labelledby="rTitle">
+  <div class="eb-bar">
+    <button type="button" class="eb-btn" id="close" aria-label="ปิดหนังสือ">✕</button>
+    <strong id="rTitle"></strong>
+    <div class="eb-mode" role="group" aria-label="รูปแบบการอ่าน"><button type="button" data-mode="flip">พลิกหน้า</button><button type="button" data-mode="scroll">เลื่อนอ่าน</button></div>
+    <span class="eb-pageno" id="rPage" aria-live="polite"></span>
+    <span id="zoom" hidden><button type="button" class="eb-btn" id="zoomOut" aria-label="ย่อ">−</button> <button type="button" class="eb-btn" id="zoomIn" aria-label="ขยาย">+</button></span>
+    <a id="dlPdf" href="#" download>PDF ↓</a>
+    <a id="dlWord" href="#" download hidden>Word ↓</a>
+  </div>
+  <div class="eb-stage" id="stage"></div>
+  <div class="eb-foot" id="foot" hidden><input type="range" id="seek" min="1" value="1" aria-label="ไปหน้า"></div>
+</div>
+
+<script src="/js/api.js"></script>
+<script>
+(()=>{
+const $=id=>document.getElementById(id);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const size=n=>!n?'':n<1048576?`${Math.max(1,Math.round(n/1024))} KB`:`${(n/1048576).toFixed(1)} MB`;
+const PALETTE=[['#3b4fd8','#2d8ae0'],['#5048c9','#8a6fe8'],['#1f6fb8','#33b0d6'],['#2d4a9e','#4f7fe0'],['#3a3f99','#6f6be0'],['#17608f','#2fa4c4']];
+const hash=s=>[...String(s)].reduce((h,c)=>(h*31+c.charCodeAt(0))>>>0,7);
+const store={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{localStorage.setItem(k,v)}catch{}}};
+let books=[],cat='all';
+function showError(m=''){const e=$('error');e.textContent=m;e.style.display=m?'block':'none';}
+const pdfHref=b=>b.pdf?`/api/ebooks/file/${encodeURIComponent(b.pdf.id)}`:`/api/ebooks/read/${encodeURIComponent(b.id)}?download=1`;
+const wordHref=b=>b.word?`/api/ebooks/file/${encodeURIComponent(b.word.id)}`:'';
+
+// ---------- ชั้นหนังสือ ----------
+function card(b){
+  const [c1,c2]=PALETTE[hash(b.category)%PALETTE.length];
+  const tags=[b.pdf?`<span class="eb-tag">PDF ${size(b.pdf.size)}</span>`:'',b.word?`<span class="eb-tag word">Word ${size(b.word.size)}</span>`:''].join('');
+  return `<article class="eb-card"><button type="button" class="eb-cover" data-open="${esc(b.id)}" style="--c1:${c1};--c2:${c2}" aria-label="อ่าน ${esc(b.title)}"><small>${esc(b.category)}</small><b>${esc(b.title)}</b><i>โรงเรียนบ้านป่าเด็ง</i></button>
+    <div class="eb-name">${esc(b.title)}</div><div class="eb-tags">${tags}</div>
+    <div class="eb-actions"><button type="button" class="eb-act read" data-open="${esc(b.id)}">อ่าน</button><a class="eb-act" href="${pdfHref(b)}" download aria-label="ดาวน์โหลด PDF ${esc(b.title)}">PDF ↓</a>${b.word?`<a class="eb-act" href="${wordHref(b)}" download aria-label="ดาวน์โหลด Word ${esc(b.title)}">Word ↓</a>`:''}</div></article>`;
+}
+function render(){
+  const cats=[...new Set(books.map(b=>b.category))];
+  $('cats').innerHTML=cats.length>1?[['all','ทั้งหมด'],...cats.map(c=>[c,c])].map(([v,l])=>`<button type="button" class="eb-chip" data-cat="${esc(v)}" aria-pressed="${cat===v}">${esc(l)}</button>`).join(''):'';
+  const term=$('search').value.trim().toLowerCase();
+  const list=books.filter(b=>(cat==='all'||b.category===cat)&&(!term||b.title.toLowerCase().includes(term)));
+  if(!books.length){$('shelf').innerHTML='<div class="tw-empty"><b>ยังไม่มีเอกสารในโฟลเดอร์ E-book</b></div>';return;}
+  if(!list.length){$('shelf').innerHTML='<div class="tw-empty"><b>ไม่พบเอกสาร</b></div>';return;}
+  const groups=new Map();for(const b of list){if(!groups.has(b.category))groups.set(b.category,[]);groups.get(b.category).push(b);}
+  $('shelf').innerHTML=[...groups].map(([c,bs])=>`<section class="eb-section"><h2>${esc(c)} <small>${bs.length} เล่ม</small></h2><div class="eb-grid">${bs.map(card).join('')}</div></section>`).join('');
+}
+$('cats').onclick=e=>{const b=e.target.closest('[data-cat]');if(!b)return;cat=b.dataset.cat;render();};
+$('search').oninput=render;
+$('shelf').onclick=e=>{const b=e.target.closest('[data-open]');if(b)openBook(books.find(x=>x.id===b.dataset.open));};
+$('info').onclick=e=>{const b=e.currentTarget;b.setAttribute('aria-expanded',b.getAttribute('aria-expanded')==='true'?'false':'true');};
+
+// ---------- ตัวอ่าน ----------
+const BASE='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/';
+let pdfLib=null;
+function loadPdfLib(){return pdfLib||=new Promise((ok,no)=>{const s=document.createElement('script');s.src=BASE+'pdf.min.js';
+  s.onload=()=>{window.pdfjsLib.GlobalWorkerOptions.workerSrc=BASE+'pdf.worker.min.js';ok(window.pdfjsLib)};s.onerror=()=>{pdfLib=null;no(new Error('โหลดตัวแสดง PDF ไม่สำเร็จ'))};document.head.appendChild(s)});}
+const R={doc:null,book:null,mode:store.get('ebook_mode')==='scroll'?'scroll':'flip',page:1,zoom:1,aspect:1.414,urls:new Map(),busy:false,run:0,observer:null};
+const dpr=()=>Math.min(window.devicePixelRatio||1,2);
+const stage=$('stage');
+
+async function pageUrl(n,w){
+  const key=`${n}@${Math.round(w*dpr())}`;
+  if(R.urls.has(key)){const u=R.urls.get(key);R.urls.delete(key);R.urls.set(key,u);return u;}
+  const run=R.run,page=await R.doc.getPage(n),vp1=page.getViewport({scale:1}),vp=page.getViewport({scale:w*dpr()/vp1.width});
+  const c=document.createElement('canvas');c.width=Math.ceil(vp.width);c.height=Math.ceil(vp.height);
+  await page.render({canvasContext:c.getContext('2d'),viewport:vp}).promise;
+  const blob=await new Promise(r=>c.toBlob(r,'image/jpeg',.92));c.width=c.height=0;
+  const url=URL.createObjectURL(blob);
+  if(run!==R.run){URL.revokeObjectURL(url);throw new Error('cancelled');}
+  R.urls.set(key,url);
+  while(R.urls.size>36){const [k,u]=R.urls.entries().next().value;URL.revokeObjectURL(u);R.urls.delete(k);}
+  return url;
+}
+function setImg(el,n,w){
+  if(!el)return Promise.resolve();
+  if(!n){el.classList.add('blank');el.querySelector('img').removeAttribute('src');return Promise.resolve();}
+  el.classList.remove('blank');
+  return pageUrl(n,w).then(u=>new Promise(ok=>{const img=el.querySelector('img');if(img.src===u)return ok();img.onload=img.onerror=()=>ok();img.src=u;})).catch(()=>{});
+}
+function message(title,detail='',progress=false){stage.className='eb-stage';stage.innerHTML=`<div class="eb-msg"><b>${esc(title)}</b>${esc(detail)}${progress?'<span class="eb-prog"><i id="prog"></i></span>':''}</div>`;}
+
+async function fetchPdf(book){
+  const res=await fetch(`/api/ebooks/read/${encodeURIComponent(book.id)}`,{credentials:'same-origin'});
+  if(!res.ok){let m='';try{m=(await res.json()).error}catch{}throw new Error(m||`เปิดไฟล์ไม่สำเร็จ (${res.status})`);}
+  const total=Number(res.headers.get('Content-Length'))||book.pdf?.size||0;
+  if(!res.body||!total)return new Uint8Array(await res.arrayBuffer());
+  const reader=res.body.getReader(),parts=[];let got=0;
+  for(;;){const {done,value}=await reader.read();if(done)break;parts.push(value);got+=value.length;const p=$('prog');if(p)p.style.width=Math.min(100,got/total*100)+'%';}
+  const out=new Uint8Array(got);let o=0;for(const p of parts){out.set(p,o);o+=p.length;}return out;
+}
+
+async function openBook(book){
+  if(!book)return;
+  closeBook(true);
+  R.book=book;R.page=1;R.zoom=1;const run=++R.run;
+  $('reader').hidden=false;document.body.style.overflow='hidden';
+  $('rTitle').textContent=book.title;$('rPage').textContent='';$('foot').hidden=true;$('zoom').hidden=true;
+  $('dlPdf').href=pdfHref(book);$('dlWord').hidden=!book.word;if(book.word)$('dlWord').href=wordHref(book);
+  setModeButtons();
+  message(book.needs_conversion?'กำลังแปลงไฟล์ Word เป็น PDF':'กำลังเปิดหนังสือ',book.needs_conversion?'ครั้งแรกอาจใช้เวลา 1–2 นาที ครั้งต่อไปจะเปิดได้ทันที':'',true);
+  $('close').focus();
+  try{
+    const [lib,data]=await Promise.all([loadPdfLib(),fetchPdf(book)]);
+    if(run!==R.run)return;
+    R.doc=await lib.getDocument({data}).promise;
+    if(run!==R.run){R.doc.destroy();R.doc=null;return;}
+    const vp=(await R.doc.getPage(1)).getViewport({scale:1});R.aspect=vp.height/vp.width;
+    $('seek').max=R.doc.numPages;
+    draw();
+  }catch(e){if(run===R.run)message('เปิดหนังสือไม่สำเร็จ',e.message);}
+}
+function closeBook(keep){
+  R.run++;R.observer?.disconnect();R.observer=null;
+  for(const u of R.urls.values())URL.revokeObjectURL(u);R.urls.clear();
+  if(R.doc){R.doc.destroy();R.doc=null;}
+  stage.innerHTML='';R.busy=false;
+  if(!keep){$('reader').hidden=true;document.body.style.overflow='';}
+}
+function setModeButtons(){document.querySelectorAll('.eb-mode button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.mode===R.mode));}
+function draw(){if(!R.doc)return;R.observer?.disconnect();R.observer=null;R.busy=false;setModeButtons();R.mode==='flip'?drawFlip():drawScroll();}
+
+// --- โหมดพลิกหน้า ---
+const two=()=>stage.clientWidth>=760&&stage.clientWidth>stage.clientHeight*1.05;
+function spreads(){const n=R.doc.numPages;if(!two())return Array.from({length:n},(_,i)=>[i+1]);const s=[[null,1]];for(let i=2;i<=n;i+=2)s.push([i,i+1<=n?i+1:null]);return s;}
+const spreadIndex=list=>Math.max(0,list.findIndex(s=>s.includes(R.page)));
+let F=null;
+function drawFlip(){
+  stage.className='eb-stage';$('zoom').hidden=true;$('foot').hidden=false;
+  const isTwo=two(),W=stage.clientWidth-(isTwo?120:24),H=stage.clientHeight-24;
+  const pw=Math.floor(Math.max(120,Math.min(isTwo?W/2:W,H/R.aspect))),ph=Math.floor(pw*R.aspect);
+  stage.innerHTML=`<button type="button" class="eb-nav prev" aria-label="หน้าก่อน">‹</button>
+    <div class="eb-book" style="--pw:${pw}px;--ph:${ph}px">${isTwo?'<div class="eb-p left"><img alt=""></div><div class="eb-p right"><img alt=""></div>':'<div class="eb-p only"><img alt=""></div>'}
+    <div class="eb-leaf" hidden><div class="eb-face front"><img alt=""></div><div class="eb-face back"><img alt=""></div></div></div>
+    <button type="button" class="eb-nav next" aria-label="หน้าถัดไป">›</button>`;
+  F={two:isTwo,pw,list:spreads(),book:stage.querySelector('.eb-book'),leaf:stage.querySelector('.eb-leaf'),
+    left:stage.querySelector('.eb-p.left'),right:stage.querySelector('.eb-p.right')||stage.querySelector('.eb-p.only')};
+  F.idx=spreadIndex(F.list);
+  stage.querySelector('.prev').onclick=()=>turn(-1);stage.querySelector('.next').onclick=()=>turn(1);
+  F.book.onclick=e=>{const r=F.book.getBoundingClientRect();turn(e.clientX<r.left+r.width/2?-1:1);};
+  showSpread();
+}
+function showSpread(){
+  const s=F.list[F.idx];
+  if(F.two){setImg(F.left,s[0],F.pw);setImg(F.right,s[1],F.pw);}else setImg(F.right,s[0],F.pw);
+  R.page=s.find(Boolean);updatePage();
+  for(const d of [1,-1,2])for(const n of F.list[F.idx+d]||[])if(n)pageUrl(n,F.pw).catch(()=>{});
+}
+function updatePage(){
+  const s=R.mode==='flip'&&F?F.list[F.idx].filter(Boolean):[R.page];
+  $('rPage').textContent=`${s.join('–')} / ${R.doc.numPages}`;$('seek').value=R.page;
+  if(R.mode==='flip'&&F){stage.querySelector('.prev').disabled=F.idx===0;stage.querySelector('.next').disabled=F.idx>=F.list.length-1;}
+}
+async function turn(dir){
+  if(!F||R.busy)return;const j=F.idx+dir;if(j<0||j>=F.list.length)return;
+  R.busy=true;const cur=F.list[F.idx],nxt=F.list[j],leaf=F.leaf,front=leaf.querySelector('.front'),back=leaf.querySelector('.back');
+  const reduce=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let start='rotateY(0deg)',end,after;
+  if(F.two&&dir>0){leaf.className='eb-leaf r';await Promise.all([setImg(front,cur[1],F.pw),setImg(back,nxt[0],F.pw),setImg(F.right,nxt[1],F.pw)]);end='rotateY(-180deg)';after=()=>setImg(F.left,nxt[0],F.pw);}
+  else if(F.two){leaf.className='eb-leaf l';await Promise.all([setImg(front,cur[0],F.pw),setImg(back,nxt[1],F.pw),setImg(F.left,nxt[0],F.pw)]);end='rotateY(180deg)';after=()=>setImg(F.right,nxt[1],F.pw);}
+  else if(dir>0){leaf.className='eb-leaf s';await Promise.all([setImg(front,cur[0],F.pw),setImg(back,null),setImg(F.right,nxt[0],F.pw)]);end='rotateY(-180deg)';after=()=>{};}
+  else{leaf.className='eb-leaf s';await Promise.all([setImg(front,nxt[0],F.pw),setImg(back,null)]);start='rotateY(-180deg)';end='rotateY(0deg)';after=()=>setImg(F.right,nxt[0],F.pw);}
+  if(!F||leaf!==F.leaf){R.busy=false;return;}
+  const finish=async()=>{await after();leaf.hidden=true;F.idx=j;showSpread();R.busy=false;};
+  if(reduce){finish();return;}
+  leaf.style.transition='none';leaf.style.transform=start;leaf.hidden=false;void leaf.offsetWidth;
+  leaf.style.transition='';requestAnimationFrame(()=>{leaf.style.transform=end;});
+  let done=false;const once=()=>{if(done)return;done=true;finish();};
+  leaf.addEventListener('transitionend',once,{once:true});setTimeout(once,900);
+}
+function jump(n){R.page=n;if(R.mode==='flip'&&F){F.idx=spreadIndex(F.list);showSpread();}else stage.querySelector(`[data-n="${n}"]`)?.scrollIntoView({block:'start'});}
+
+// --- โหมดเลื่อนอ่าน ---
+function drawScroll(){
+  stage.className='eb-stage scroll';$('zoom').hidden=false;$('foot').hidden=true;F=null;
+  const w=Math.floor(Math.min(stage.clientWidth-20,900)*R.zoom),h=Math.floor(w*R.aspect),keep=R.page;
+  stage.innerHTML=`<div class="eb-scroll">${Array.from({length:R.doc.numPages},(_,i)=>`<div class="eb-sp" data-n="${i+1}" style="width:${w}px;height:${h}px"><img alt="หน้า ${i+1}"><span>${i+1}</span></div>`).join('')}</div>`;
+  R.observer=new IntersectionObserver(entries=>{for(const e of entries){const el=e.target,n=Number(el.dataset.n),img=el.querySelector('img');
+    if(e.isIntersecting){if(!img.src)pageUrl(n,w).then(u=>{img.src=u;el.style.height='auto';}).catch(()=>{});}
+    else if(img.src&&Math.abs(n-R.page)>6){img.removeAttribute('src');el.style.height=`${h}px`;}}},{root:stage,rootMargin:'800px 0px'});
+  stage.querySelectorAll('.eb-sp').forEach(el=>R.observer.observe(el));
+  stage.onscroll=()=>{const top=stage.getBoundingClientRect().top+stage.clientHeight/3;const el=[...stage.querySelectorAll('.eb-sp')].find(x=>x.getBoundingClientRect().bottom>top);if(el){R.page=Number(el.dataset.n);updatePage();}};
+  stage.querySelector(`[data-n="${keep}"]`)?.scrollIntoView({block:'start'});updatePage();
+}
+
+// --- ควบคุม ---
+document.querySelectorAll('.eb-mode button').forEach(b=>b.onclick=()=>{R.mode=b.dataset.mode;store.set('ebook_mode',R.mode);stage.onscroll=null;draw();});
+$('zoomIn').onclick=()=>{R.zoom=Math.min(3,R.zoom+.25);draw();};
+$('zoomOut').onclick=()=>{R.zoom=Math.max(.5,R.zoom-.25);draw();};
+$('seek').oninput=e=>jump(Number(e.target.value));
+$('close').onclick=()=>closeBook(false);
+document.addEventListener('keydown',e=>{if($('reader').hidden)return;if(e.key==='Escape')closeBook(false);else if(R.mode==='flip'&&e.key==='ArrowRight')turn(1);else if(R.mode==='flip'&&e.key==='ArrowLeft')turn(-1);});
+let tx=null;stage.addEventListener('touchstart',e=>{tx=e.touches.length===1?e.touches[0].clientX:null;},{passive:true});
+stage.addEventListener('touchend',e=>{if(tx===null||R.mode!=='flip')return;const dx=e.changedTouches[0].clientX-tx;tx=null;if(Math.abs(dx)>45)turn(dx<0?1:-1);});
+let rt;window.addEventListener('resize',()=>{clearTimeout(rt);rt=setTimeout(()=>{if(R.doc&&!$('reader').hidden){stage.onscroll=null;draw();}},250);});
+
+apiRequest('/api/ebooks/permissions').then(p=>{
+  if(!p.view){$('shelf').innerHTML='<div class="tw-empty"><b>เฉพาะฝ่ายวิชาการ ผู้บริหาร และผู้ดูแลระบบ</b></div>';return;}
+  return apiRequest('/api/ebooks/library').then(d=>{books=d.books||[];render();});
+}).catch(e=>{showError(e.message);$('shelf').innerHTML='';});
+})();
+</script></body></html>
