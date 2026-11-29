@@ -117,7 +117,7 @@
  const DOC_CSS=`body{font-family:'TH Sarabun New','Sarabun',sans-serif;font-size:14px;line-height:1.35;color:#000;margin:0}
 h1{text-align:center;font-size:20px;margin:0 0 4px}.c{text-align:center}.r{text-align:right}.info{line-height:1.9}.u{border-bottom:1px dotted #000;padding:0 6px}
 table{width:100%;border-collapse:collapse;margin:6px 0}th,td{border:1px solid #000;padding:1px 6px;vertical-align:top}th{background:#f2f2f2}
-td.sec{font-weight:700;background:#fafafa}.w{width:44px}.wn{width:70px}.note{width:70px}.brk{break-before:page;page-break-before:always;margin:0;height:0}
+td.sec{font-weight:700;background:#fafafa}.w{width:44px}.wn{width:70px}.note{width:70px}.pg{display:block}.pg+.pg{break-before:page;page-break-before:always}
 table.sign{margin-top:18px;page-break-inside:avoid;break-inside:avoid}table.sign td{border:0;text-align:center;line-height:1.8;padding:0 4px}
 table.crit{width:auto;margin:2px 0}table.crit td{border:0;padding:0 8px 0 0;font-size:13px}.sugg{border:1px solid #000;min-height:56px;padding:6px;white-space:pre-wrap}
 table.list th,table.list td{font-size:13px}table.wk td{height:58px;font-size:12.5px}table.wk .it{margin-bottom:3px}table.wk .off{color:#666;text-align:center}.sm{font-size:12px;color:#333}`;
@@ -131,6 +131,7 @@ table.list th,table.list td{font-size:13px}table.wk td{height:58px;font-size:12.
    return;
   }
   if(kind==='word'){
+   body=body.split('</div><div class="pg">').join('</div><br clear="all" style="mso-special-character:line-break;page-break-before:always"><div class="pg">');
    const size=landscape?'29.7cm 21cm':'21cm 29.7cm';
    const html=`<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns="http://www.w3.org/TR/REC-html40"><head><meta charset="utf-8"><title>${esc(title)}</title>
 <!--[if gte mso 9]><xml><w:WordDocument><w:View>Print</w:View><w:Zoom>100</w:Zoom></w:WordDocument></xml><![endif]-->
@@ -146,7 +147,8 @@ table.list th,table.list td{font-size:13px}table.wk td{height:58px;font-size:12.
   const w=window.open('','_blank');if(!w){toast('เบราว์เซอร์บล็อกหน้าต่างพิมพ์ กรุณาอนุญาตป๊อปอัป',true);return;}
   w.document.open();w.document.write(html);w.document.close();
  }
- const BRK='<div class="brk"></div>';
+ // แต่ละหน้าของเอกสารเป็นบล็อกที่มีเนื้อหา (.pg) แล้วขึ้นหน้าใหม่ก่อนบล็อกถัดไป — div เปล่าสูง 0 ถูก Safari/iPhone และ Word ข้ามการขึ้นหน้า
+ const pg=h=>`<div class="pg">${h}</div>`;
  // แบบนิเทศการสอนตามแบบฟอร์มโรงเรียน (ช่องลงชื่อผู้รับการนิเทศ/ผู้นิเทศ)
  function formBody(r,{round,director}={}){
   const e=r.evaluation;if(!e)return '';
@@ -165,29 +167,27 @@ table.list th,table.list td{font-size:13px}table.wk td{height:58px;font-size:12.
   // ลายเซ็นผู้ลงนาม (ล็อคจากหน้าตั้งค่าผู้อนุมัติ) วางบนเส้นลงชื่อ
   const sigs=director?.signatures||{},DOTS='.................................';
   const sign=uid=>{const d=uid&&sigs[uid];return d&&/^data:image\/png;base64,/.test(d)?`<img class="sig" src="${d}" alt="ลายเซ็น" style="height:38px;max-width:150px;vertical-align:bottom">`:DOTS;};
-  return `<h1>แบบนิเทศการสอน${round?` ครั้งที่ ${TH(round)}`:''}</h1>
+  return pg(`<h1>แบบนิเทศการสอน${round?` ครั้งที่ ${TH(round)}`:''}</h1>
 <div class="c">ภาคเรียนที่ <span class="u">${r.term_number?TH(r.term_number):'&nbsp;&nbsp;&nbsp;'}</span> ปีการศึกษา <span class="u">${r.year_be?TH(r.year_be):'&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;'}</span></div>
 <div class="info">ชื่อผู้รับการนิเทศการสอน <span class="u">${esc(r.teacher_name)}</span><br>
 ชื่อวิชา <span class="u">${esc(r.subject)}</span> ระดับชั้น <span class="u">${esc(classLabel(r))||'-'}</span><br>
 วันที่สอน <span class="u">${TH(d)}</span> คาบที่ <span class="u">${TH(r.period)}</span></div>
 <p style="margin:4px 0">คำชี้แจง ทำเครื่องหมาย ✓ ในช่องระดับคะแนน เพื่อแสดงผลการปฏิบัติการสอนในสถานศึกษาของครู (๓ = ดีมาก, ๒ = พอใช้, ๑ = ควรปรับปรุง)</p>
 <table><thead><tr><th rowspan="2">รายการวัดและประเมิน</th><th colspan="3">ระดับคะแนน</th><th rowspan="2" class="note">หมายเหตุ</th></tr><tr><th class="w">๓</th><th class="w">๒</th><th class="w">๑</th></tr></thead>
-<tbody>${rows3}<tr><td class="c"><b>รวมด้านที่ ๑–๓</b></td><td colspan="4" class="c"><b>${TH(sum3)} / ${TH(max3)}</b></td></tr></tbody></table>
-${BRK}
-<table><thead><tr><th colspan="4" style="text-align:left">${esc(env[0]?.section||'')}</th></tr><tr><th>รายการประเมิน</th><th class="wn">ปฏิบัติ (๒)</th><th class="wn">ไม่ปฏิบัติ (๐)</th><th class="note">หมายเหตุ</th></tr></thead>
+<tbody>${rows3}<tr><td class="c"><b>รวมด้านที่ ๑–๓</b></td><td colspan="4" class="c"><b>${TH(sum3)} / ${TH(max3)}</b></td></tr></tbody></table>`)+pg(`<table><thead><tr><th colspan="4" style="text-align:left">${esc(env[0]?.section||'')}</th></tr><tr><th>รายการประเมิน</th><th class="wn">ปฏิบัติ (๒)</th><th class="wn">ไม่ปฏิบัติ (๐)</th><th class="note">หมายเหตุ</th></tr></thead>
 <tbody>${rows4}<tr><td class="c"><b>รวมด้านที่ ๔</b></td><td colspan="3" class="c"><b>${TH(sum4)} / ${TH(max4)}</b></td></tr></tbody></table>
 <p style="margin:8px 0 2px"><b>สรุปผลการนิเทศ</b> คะแนนรวม <b>${TH(e.total)}</b> คะแนน จาก ${TH(max3+max4)} คะแนน ระดับคุณภาพ <b>${esc(e.level)}</b></p>
 <table class="crit"><tr><td><b>เกณฑ์</b></td>${levels.map(([a,b])=>`<td>${TH(a)} = ${b}${b===e.level?' ✓':''}</td>`).join('')}</tr></table>
 <p style="margin:8px 0 2px"><b>ข้อเสนอแนะของผู้นิเทศ</b></p><div class="sugg">${e.suggestion?esc(e.suggestion):''}</div>
 <table class="sign"><tr><td>ลงชื่อ .................................<br>(${esc(r.teacher_name)})<br>ผู้รับการนิเทศ${r.teacher_position?` · ${esc(r.teacher_position)}`:''}</td>
 <td>ลงชื่อ ${sign(e.evaluator_user_id)}<br>(${esc(e.evaluator_name)})<br>ผู้นิเทศ${e.evaluator_position?` · ${esc(e.evaluator_position)}`:''}</td>
-${sameDir?'':`<td>ลงชื่อ ${sign(director?.user_id)}<br>(${director?.name?esc(director.name):'.................................'})<br>${esc(director?.position||'ผู้อำนวยการโรงเรียนบ้านป่าเด็ง')}</td>`}</tr></table>${photoPage(r)}`;
+${sameDir?'':`<td>ลงชื่อ ${sign(director?.user_id)}<br>(${director?.name?esc(director.name):'.................................'})<br>${esc(director?.position||'ผู้อำนวยการโรงเรียนบ้านป่าเด็ง')}</td>`}</tr></table>`)+photoPage(r);
  }
  // ภาพประกอบท้ายแบบนิเทศ (ภาพการนิเทศของผู้นิเทศ) — ขึ้นหน้าใหม่
  function photoPage(r){
   const list=Array.isArray(r.visit_photos)?r.visit_photos:[];if(!list.length)return '';
-  return `${BRK}<h1 style="font-size:18px">ภาพประกอบการนิเทศการสอน</h1><div class="c sm">${esc(r.teacher_name)} · วันที่ ${TH(parse(r.visit_date).toLocaleDateString('th-TH',{day:'numeric',month:'long',year:'numeric'}))} คาบที่ ${TH(r.period)}</div>
-<table class="photos" style="margin-top:10px">${list.map((f,i)=>`<tr><td class="c" style="border:0;padding:6px 0"><img class="vp" src="${esc(location.origin+f.url)}" alt="ภาพการนิเทศ ${i+1}" style="max-width:100%;max-height:105mm;width:auto;height:auto;border:1px solid #999"><div class="sm">ภาพที่ ${TH(i+1)}</div></td></tr>`).join('')}</table>`;
+  return pg(`<h1 style="font-size:18px">ภาพประกอบการนิเทศการสอน</h1><div class="c sm">${esc(r.teacher_name)} · วันที่ ${TH(parse(r.visit_date).toLocaleDateString('th-TH',{day:'numeric',month:'long',year:'numeric'}))} คาบที่ ${TH(r.period)}</div>
+<table class="photos" style="margin-top:10px">${list.map((f,i)=>`<tr><td class="c" style="border:0;padding:6px 0"><img class="vp" src="${esc(location.origin+f.url)}" alt="ภาพการนิเทศ ${i+1}" style="max-width:100%;max-height:105mm;width:auto;height:auto;border:1px solid #999"><div class="sm">ภาพที่ ${TH(i+1)}</div></td></tr>`).join('')}</table>`);
  }
  function printForm(r,opts={},kind='pdf'){
   if(!r?.evaluation)return;
@@ -196,7 +196,7 @@ ${sameDir?'':`<td>ลงชื่อ ${sign(director?.user_id)}<br>(${director?.
  // รวมแบบนิเทศหลายรายการในไฟล์เดียว (ขึ้นหน้าใหม่ทุกคน) — roundOf(r) คืนครั้งที่นิเทศ
  function printForms(list,{director,roundOf,title}={},kind='pdf'){
   const rows=list.filter(r=>r.evaluation);if(!rows.length)return toast('ยังไม่มีผลการนิเทศให้พิมพ์',true);
-  output(kind,title||'รวมแบบนิเทศการสอน',rows.map(r=>formBody(r,{director,round:roundOf?roundOf(r):null})).join(BRK));
+  output(kind,title||'รวมแบบนิเทศการสอน',rows.map(r=>formBody(r,{director,round:roundOf?roundOf(r):null})).join(''));
  }
  function modal(html){
   close();const wrap=document.createElement('div');wrap.className='sv-overlay';wrap.id='svModal';
