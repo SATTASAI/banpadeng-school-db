@@ -12,6 +12,11 @@ export async function ensureFeedbackSchema(env){
    id INTEGER PRIMARY KEY AUTOINCREMENT,
    message TEXT NOT NULL,
    created_at TEXT NOT NULL)`),
+  // จุดอ่านล่าสุดของแอดมินแต่ละคน (จุดแดงแท็บข้อเสนอแนะในหน้าข้อความ) — เก็บแค่ id ล่าสุดที่เห็น ไม่ผูกกับผู้ส่ง
+  env.DB.prepare(`CREATE TABLE IF NOT EXISTS anonymous_feedback_seen (
+   user_id INTEGER PRIMARY KEY,
+   last_id INTEGER NOT NULL DEFAULT 0,
+   seen_at TEXT NOT NULL DEFAULT (datetime('now')))`),
   env.DB.prepare(`CREATE TABLE IF NOT EXISTS anonymous_feedback_quota (
    token TEXT PRIMARY KEY,
    day TEXT NOT NULL,
@@ -34,10 +39,28 @@ export function cleanFeedback(text){
 }
 
 export async function handleFeedbackRoute(request,env,pathname,method){
- if(pathname!=='/api/feedback')return null;
+ if(pathname!=='/api/feedback'&&pathname!=='/api/feedback/unread'&&pathname!=='/api/feedback/seen')return null;
  const user=await getCurrentUser(request,env);
  if(!user?.id)return jsonResponse({error:'กรุณาเข้าสู่ระบบ'},401);
  await ensureFeedbackSchema(env);
+ // แท็บข้อเสนอแนะในหน้าข้อความ (มือถือ) เฉพาะแอดมิน: มีข้อเสนอแนะใหม่ที่ยังไม่เห็นไหม
+ if(pathname==='/api/feedback/unread'&&method==='GET'){
+  if(!isAdmin(user))return jsonResponse({admin:false,unread:false},200,{'Cache-Control':'no-store'});
+  const row=await env.DB.prepare('SELECT (SELECT COALESCE(MAX(id),0) FROM anonymous_feedback) AS latest,(SELECT last_id FROM anonymous_feedback_seen WHERE user_id=?) AS seen').bind(user.id).first();
+  const latest=Number(row?.latest||0),seen=Number(row?.seen||0);
+  return jsonResponse({admin:true,unread:latest>seen,latest_id:latest},200,{'Cache-Control':'no-store'});
+ }
+ if(pathname==='/api/feedback/seen'&&method==='POST'){
+  if(!isAdmin(user))return jsonResponse({error:'เฉพาะผู้ดูแลระบบ'},403);
+  if(user.view_as)return jsonResponse({ok:true,skipped:true});
+  const body=await request.json().catch(()=>({}));
+  const latest=Number((await env.DB.prepare('SELECT COALESCE(MAX(id),0) AS n FROM anonymous_feedback').first())?.n||0);
+  const id=Math.min(Math.max(0,Math.trunc(Number(body?.id)||0)),latest);
+  await env.DB.prepare(`INSERT INTO anonymous_feedback_seen (user_id,last_id,seen_at) VALUES (?,?,datetime('now'))
+   ON CONFLICT(user_id) DO UPDATE SET last_id=MAX(last_id,excluded.last_id),seen_at=excluded.seen_at`).bind(user.id,id).run();
+  return jsonResponse({ok:true});
+ }
+ if(pathname!=='/api/feedback')return jsonResponse({error:'Method not allowed'},405);
  if(method==='GET'){
   if(!isAdmin(user))return jsonResponse({canRead:false,max:FEEDBACK_MAX_LENGTH},200,{'Cache-Control':'no-store'});
   const {results}=await env.DB.prepare('SELECT id,message,created_at FROM anonymous_feedback ORDER BY id DESC LIMIT 200').all();

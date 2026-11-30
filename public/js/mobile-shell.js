@@ -192,7 +192,21 @@
   chatFrame.title = 'ห้องข้อความโรงเรียน';
   chatFrame.referrerPolicy = 'no-referrer';
   chatFrame.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox');
-  chatPanel.prepend(chatFrame);
+  // แอดมิน: สลับ 2 หน้า ซ้าย = ข้อความ (แชท) ขวา = ข้อเสนอแนะ (ไม่ระบุชื่อ) · จุดแดงที่มุมเมื่อมีของใหม่ (คำสั่งผู้ใช้ 30 พ.ย. 2569)
+  const chatTabs = document.createElement('div');
+  chatTabs.className = 'mobile-chat-tabs';
+  chatTabs.setAttribute('role', 'tablist');
+  chatTabs.hidden = true;
+  chatTabs.innerHTML = '<button type="button" role="tab" data-pane="chat" aria-selected="true">ข้อความ<i class="mct-dot" hidden></i></button><button type="button" role="tab" data-pane="feedback" aria-selected="false">ข้อเสนอแนะ<i class="mct-dot" hidden></i></button>';
+  const chatBody = document.createElement('div');
+  chatBody.className = 'mobile-chat-body';
+  chatBody.append(chatFrame, chatStatus);
+  const feedbackPane = document.createElement('div');
+  feedbackPane.className = 'mobile-chat-feedback';
+  feedbackPane.setAttribute('role', 'tabpanel');
+  feedbackPane.hidden = true;
+  feedbackPane.innerHTML = '<p class="mcf-note">ข้อเสนอแนะไม่ระบุชื่อ · เวลาเป็นค่าโดยประมาณ</p><div class="mcf-list" aria-live="polite"></div>';
+  chatPanel.append(chatTabs, chatBody, feedbackPane);
   document.body.append(chatPanel);
   const chatButton = bar.querySelector('[data-tab=messages]');
   chatButton.setAttribute('aria-controls', chatPanel.id);
@@ -200,7 +214,9 @@
   let chatTyping = false, chatOpen = false, chatLoaded = false, chatConnecting = false, chatTimeout, previousTab = 'home';
   const background = document.querySelector('.layout');
   let backgroundWasInert = false;
-  const sendChatVisibility = () => chatFrame.contentWindow?.postMessage({ type: 'school-chat-visibility', visible: chatOpen }, chatOrigin);
+  let chatPane = 'chat', feedbackAdmin = false, feedbackUnread = false, feedbackLatest = 0, chatUnread = false, feedbackLoading = false;
+  // แชทนับว่า "เห็นแล้ว" เฉพาะตอนแสดงหน้าข้อความ ไม่ใช่ตอนอยู่หน้าข้อเสนอแนะ
+  const sendChatVisibility = () => chatFrame.contentWindow?.postMessage({ type: 'school-chat-visibility', visible: chatOpen && chatPane === 'chat' }, chatOrigin);
   const positionChat = () => {
     if (!chatOpen) return;
     const viewport = window.visualViewport;
@@ -262,6 +278,7 @@
     setActive('messages');
     sendChatVisibility();
     if (!chatLoaded) connectChat();
+    if (chatPane === 'feedback') loadFeedback();
   };
   const closeChat = () => {
     if (!chatOpen) return;
@@ -323,20 +340,76 @@
   // Chat unread state is independent of the bell. Opening the tab alone does not clear it.
   const messageButton = bar.querySelector('[data-tab=messages]');
   let messageLoading = false;
-  const setMessageUnread = (unread) => {
+  const paintMessageDots = () => {
+    const unread = chatUnread || (feedbackAdmin && feedbackUnread);
     dotOn(messageButton, unread);
     messageButton.querySelector('.mt-dot')?.setAttribute('aria-hidden', 'true');
-    messageButton.setAttribute('aria-label', unread ? 'ข้อความ มีข้อความที่ยังไม่อ่าน' : 'ข้อความ');
+    messageButton.setAttribute('aria-label', unread ? (chatUnread ? 'ข้อความ มีข้อความที่ยังไม่อ่าน' : 'ข้อความ มีข้อเสนอแนะใหม่') : 'ข้อความ');
+    chatTabs.querySelector('[data-pane=chat] .mct-dot').hidden = !chatUnread;
+    chatTabs.querySelector('[data-pane=feedback] .mct-dot').hidden = !feedbackUnread;
+  };
+  const setMessageUnread = (unread) => { chatUnread = unread; paintMessageDots(); };
+  const fmtFeedbackTime = (t) => { const d = new Date(String(t).replace(' ', 'T') + 'Z'); return isNaN(d) ? String(t || '') : d.toLocaleString('th-TH', { timeZone: 'Asia/Bangkok', day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }); };
+  const markFeedbackSeen = async (id) => {
+    if (!id) return;
+    feedbackUnread = false; paintMessageDots();
+    try { await apiRequest('/api/feedback/seen', { method: 'POST', body: { id } }); } catch {}
+  };
+  const loadFeedback = async () => {
+    if (!feedbackAdmin || feedbackLoading) return;
+    feedbackLoading = true;
+    const list = feedbackPane.querySelector('.mcf-list');
+    if (!list.childElementCount) list.innerHTML = '<p class="mcf-empty">กำลังโหลดข้อเสนอแนะ…</p>';
+    try {
+      const data = await apiRequest('/api/feedback');
+      const items = data.items || [];
+      list.replaceChildren(...(items.length ? items.map((x) => {
+        const card = document.createElement('article'); card.className = 'mcf-item';
+        const p = document.createElement('p'); p.textContent = x.message;
+        const time = document.createElement('time'); time.textContent = fmtFeedbackTime(x.created_at);
+        card.append(p, time); return card;
+      }) : [Object.assign(document.createElement('p'), { className: 'mcf-empty', textContent: 'ยังไม่มีข้อเสนอแนะ' })]));
+      if (chatOpen && chatPane === 'feedback') markFeedbackSeen(Math.max(feedbackLatest, ...items.map((x) => Number(x.id) || 0)));
+    } catch (error) {
+      list.innerHTML = '';
+      list.append(Object.assign(document.createElement('p'), { className: 'mcf-empty', textContent: error.message || 'โหลดข้อเสนอแนะไม่สำเร็จ' }));
+    } finally { feedbackLoading = false; }
+  };
+  const showPane = (pane) => {
+    chatPane = pane === 'feedback' && feedbackAdmin ? 'feedback' : 'chat';
+    chatTabs.querySelectorAll('[data-pane]').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.pane === chatPane)));
+    chatBody.hidden = chatPane !== 'chat';
+    feedbackPane.hidden = chatPane !== 'feedback';
+    sendChatVisibility();
+    if (chatPane === 'feedback') loadFeedback();
+  };
+  chatTabs.addEventListener('click', (e) => { const b = e.target.closest('[data-pane]'); if (b) showPane(b.dataset.pane); });
+  const refreshFeedback = async () => {
+    try {
+      const data = await apiRequest('/api/feedback/unread');
+      const wasAdmin = feedbackAdmin;
+      feedbackAdmin = data.admin === true;
+      chatTabs.hidden = !feedbackAdmin;
+      chatPanel.classList.toggle('has-tabs', feedbackAdmin);
+      if (!feedbackAdmin && chatPane !== 'chat') showPane('chat');
+      const newer = Number(data.latest_id || 0) > feedbackLatest;
+      feedbackLatest = Number(data.latest_id || 0);
+      feedbackUnread = feedbackAdmin && data.unread === true;
+      if (feedbackAdmin && chatOpen && chatPane === 'feedback' && (newer || feedbackUnread)) loadFeedback();
+      if (wasAdmin !== feedbackAdmin) positionChat();
+    } catch (error) {
+      if (error.status === 401) { feedbackAdmin = false; feedbackUnread = false; chatTabs.hidden = true; }
+    }
   };
   const refreshMessages = async () => {
     if (!phone.matches || document.hidden || messageLoading || typeof apiRequest !== 'function') return;
     messageLoading = true;
     try {
-      const data = await apiRequest('/api/push/chat-unread');
-      setMessageUnread(data.unread === true);
-    } catch (error) {
-      if (error.status === 401) setMessageUnread(false);
-      // Keep the last known state during a connection failure.
+      const [chat] = await Promise.allSettled([apiRequest('/api/push/chat-unread'), refreshFeedback()]);
+      if (chat.status === 'fulfilled') chatUnread = chat.value.unread === true;
+      else if (chat.reason?.status === 401) chatUnread = false;
+      // Keep the last known chat state during a connection failure.
+      paintMessageDots();
     } finally { messageLoading = false; }
   };
   refreshMessages();

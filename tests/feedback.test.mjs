@@ -24,3 +24,22 @@ test('anonymous feedback: anyone sends, no sender stored, admins read and get no
  assert.equal((await call(env,'/api/feedback','POST',{message:'เกิน'},2)).status,429);
  assert.equal((await call(env,'/api/feedback','POST',{message:'คนอื่นยังส่งได้'},3)).status,201);
 });
+
+test('หน้าข้อความ (แอดมิน): จุดแดงข้อเสนอแนะใหม่ · กดดูแล้วหาย · ครูทั่วไปไม่เห็นแท็บ',async()=>{
+ const env=await fixture();
+ const unread=async(u=1)=>(await call(env,'/api/feedback/unread','GET',undefined,u)).json();
+ assert.deepEqual(await unread(2),{admin:false,unread:false},'ครูทั่วไปไม่ใช่แอดมิน');
+ assert.equal((await call(env,'/api/feedback/seen','POST',{id:1},2)).status,403);
+ assert.equal((await unread()).unread,false,'ยังไม่มีข้อเสนอแนะ');
+ await call(env,'/api/feedback','POST',{message:'ข้อเสนอ 1'},2);
+ let u=await unread();assert.equal(u.admin,true);assert.equal(u.unread,true);
+ assert.equal((await call(env,'/api/feedback/seen','POST',{id:u.latest_id})).status,200);
+ assert.equal((await unread()).unread,false,'เห็นแล้ว');
+ await call(env,'/api/feedback/seen','POST',{id:0});
+ assert.equal((await unread()).unread,false,'ย้อนจุดอ่านไม่ได้');
+ await call(env,'/api/feedback','POST',{message:'ข้อเสนอ 2'},3);
+ assert.equal((await unread()).unread,true,'ข้อเสนอแนะใหม่ขึ้นจุดแดงอีก');
+ await call(env,'/api/feedback/seen','POST',{id:999});
+ assert.equal(env.raw.prepare('SELECT last_id FROM anonymous_feedback_seen WHERE user_id=1').get().last_id,2,'ไม่เกิน id ล่าสุดจริง');
+ assert.deepEqual(env.raw.prepare('PRAGMA table_info(anonymous_feedback)').all().map(c=>c.name),['id','message','created_at'],'ไม่เพิ่มคอลัมน์ผู้ส่ง');
+});
