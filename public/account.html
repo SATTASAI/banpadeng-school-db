@@ -32,6 +32,10 @@
     html.embedded .account-page>a[href="/dashboard.html"]{display:none}
     /* กันหน้าล้นจอมือถือ: ตารางสอน (min-width 640px) ต้องเลื่อนภายในกรอบของมันเอง */
     .account-page{min-width:0;overflow-x:hidden}.account-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.account-card{min-width:0;overflow-wrap:anywhere}.tt-wrap{max-width:100%;-webkit-overflow-scrolling:touch}
+    .fbk-card{grid-column:1/-1}.fbk-head{display:flex;justify-content:space-between;gap:12px;align-items:flex-start}.fbk-head h2{margin:0 0 4px}.fbk-head p{margin:0}.fbk-total{font-size:22px;color:var(--color-forest-900,#163e67);white-space:nowrap}
+    .fbk-tools{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:14px 0 10px}.fbk-tools input[type=search]{flex:1;min-width:180px}.fbk-tools input{padding:8px 10px;border:1px solid var(--color-border);border-radius:10px;font:inherit;background:var(--color-surface)}.fbk-tools label{display:flex;gap:6px;align-items:center;font-size:13px;color:var(--color-text-muted)}.fbk-tools .btn{width:auto}
+    .fbk-list{display:grid;gap:8px;max-height:420px;overflow:auto;-webkit-overflow-scrolling:touch;padding-right:2px}.fbk-item{padding:10px 12px;border:1px solid var(--color-border);border-radius:12px;background:var(--color-surface-2,#fafcfe)}.fbk-item p{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.6}.fbk-item time{display:block;margin-top:4px;font-size:12px;color:var(--color-text-muted)}.fbk-empty{padding:14px;border:1px dashed var(--color-border);border-radius:12px;text-align:center;color:var(--color-text-muted)}
+    .fbk-msg{margin:0 0 8px;font-size:13px;color:#9e3131}
     @media(max-width:700px){.account-grid{grid-template-columns:minmax(0,1fr)}.account-card{padding:16px}.tt-head select{width:100%}}
     .tm-btns{display:flex;gap:10px;flex-wrap:wrap}.btn-plan{background:linear-gradient(135deg,#F59E0B,#EA580C)!important;box-shadow:0 6px 16px rgba(234,88,12,.28)!important}
     .tm-card{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;background:linear-gradient(135deg,#eef4ff,#f6f0ff);border-color:#cfdcf7}.tm-card h2{margin:0 0 4px}.tm-card p{margin:0}.btn-tm{width:auto;display:inline-flex;align-items:center;gap:8px;padding:11px 18px;border-radius:12px;background:linear-gradient(135deg,#4F6BED,#7B4FE0);border:0;color:#fff;font-weight:650;text-decoration:none;box-shadow:0 6px 16px rgba(79,107,237,.28)}.btn-tm:hover{filter:brightness(1.06);color:#fff}
@@ -53,6 +57,12 @@
       <section class="account-card rec-card" id="myRecords">
         <div><h2>ผลงานและการอบรมของฉัน</h2><p class="muted">บันทึกผลงานและรายงานการอบรมพร้อมไฟล์หลักฐาน (เก็บใน Google Drive) ฝ่ายบุคคลดูและดาวน์โหลดได้</p></div>
         <div class="rec-btns"><a class="btn rec-works" href="/teacher-records.html?kind=works&amp;view=mine">🏆 ผลงานของฉัน</a><a class="btn rec-training" href="/teacher-records.html?kind=training&amp;view=mine">🎓 บันทึกการอบรม</a></div>
+      </section>
+      <section class="account-card fbk-card" id="feedbackStore" hidden>
+        <div class="fbk-head"><div><h2>💬 ข้อเสนอแนะที่ได้รับ (ไม่ระบุชื่อ)</h2><p class="muted">จุดเก็บข้อเสนอแนะทั้งหมด เฉพาะผู้ดูแลระบบ · ระบบไม่เก็บชื่อผู้ส่ง · วันที่เป็นค่าโดยประมาณ</p></div><strong class="fbk-total" id="fbkTotal">—</strong></div>
+        <div class="fbk-tools"><input type="search" id="fbkSearch" placeholder="ค้นหาข้อเสนอแนะ" autocomplete="off"><label>ตั้งแต่<input type="date" id="fbkFrom"></label><label>ถึง<input type="date" id="fbkTo"></label><button type="button" class="btn" id="fbkPdf">สรุป PDF</button><button type="button" class="btn" id="fbkDocx">สรุป DOCX</button></div>
+        <p class="fbk-msg" id="fbkMsg" role="status" hidden></p>
+        <div class="fbk-list" id="fbkList"></div>
       </section>
       <section class="account-card tt-card" id="myTimetable">
         <div class="tt-head"><div><h2>ตารางสอนของฉัน</h2><p class="muted">คาบสอนของคุณจากตารางสอนที่ฝ่ายวิชาการเผยแพร่</p></div><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><select id="ttTerm" aria-label="ภาคเรียน"></select><button class="btn" id="ttPdf" type="button" hidden>ดาวน์โหลด PDF</button></div></div>
@@ -133,6 +143,27 @@
   <script src="/js/web-push.js"></script>
   <script src="/js/rank-choice.js"></script>
   <script src="/js/timetable-pdf.js"></script>
+  <script src="/js/feedback-export.js"></script>
+  <script>
+  // จุดเก็บข้อเสนอแนะ (เฉพาะแอดมิน): รายการ + ค้นหา + ช่วงวันที่ + สรุปตาราง PDF/DOCX
+  (()=>{const $=id=>document.getElementById(id);let items=[];
+   const fmt=t=>{const d=new Date(String(t).replace(' ','T')+'Z');return isNaN(d)?String(t||''):d.toLocaleString('th-TH',{timeZone:'Asia/Bangkok',day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'})+' (โดยประมาณ)'};
+   const say=t=>{$('fbkMsg').hidden=!t;$('fbkMsg').textContent=t||''};
+   const range=()=>({from:$('fbkFrom').value,to:$('fbkTo').value});
+   function render(){const q=$('fbkSearch').value.trim(),list=items.filter(x=>!q||String(x.message).includes(q));
+    $('fbkList').replaceChildren(...(list.length?list.map(x=>{const a=document.createElement('article');a.className='fbk-item';const p=document.createElement('p');p.textContent=x.message;const t=document.createElement('time');t.textContent=fmt(x.created_at);a.append(p,t);return a;}):[Object.assign(document.createElement('div'),{className:'fbk-empty',textContent:items.length?'ไม่พบข้อเสนอแนะที่ค้นหา':'ยังไม่มีข้อเสนอแนะในช่วงนี้'})]));}
+   async function load(){const {from,to}=range(),qs=new URLSearchParams({all:'1'});if(from)qs.set('from',from);if(to)qs.set('to',to);
+    const data=await apiRequest('/api/feedback?'+qs);if(!data.canRead)return false;
+    items=data.items||[];$('feedbackStore').hidden=false;$('fbkTotal').textContent=(from||to?items.length+' / ':'')+(data.total??items.length)+' รายการ';say('');render();return true;}
+   async function exportAs(format,btn){const {from,to}=range();if(from&&to&&from>to)return say('วันที่เริ่มต้องไม่เกินวันที่สิ้นสุด');
+    btn.disabled=true;const label=btn.textContent;btn.textContent='กำลังสร้าง…';
+    try{await load();await FeedbackExport.exportFile(format,items,{from,to});}catch(e){say(e.message||'สร้างไฟล์ไม่สำเร็จ');}finally{btn.disabled=false;btn.textContent=label;}}
+   $('fbkSearch').addEventListener('input',render);
+   ['fbkFrom','fbkTo'].forEach(id=>$(id).addEventListener('change',()=>{const {from,to}=range();if(from&&to&&from>to)return say('วันที่เริ่มต้องไม่เกินวันที่สิ้นสุด');load().catch(e=>say(e.message));}));
+   $('fbkPdf').onclick=e=>exportAs('pdf',e.currentTarget);$('fbkDocx').onclick=e=>exportAs('docx',e.currentTarget);
+   load().catch(()=>{});
+  })();
+  </script>
   <script>
     const escapeHtml=value=>String(value??"").replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;").replaceAll('"',"&quot;").replaceAll("'","&#39;");
     const roleLabel={teacher:"ครู",staff:"เจ้าหน้าที่",executive:"ผู้บริหาร",superadmin:"ผู้ดูแลระบบ"};
