@@ -35,7 +35,7 @@ import { handleStudentInsuranceRoute } from './routes/student-insurance.js';
 import { handleLearningBasesRoute } from './routes/learning-bases.js';
 import { handleScholarshipRoute, handleScholarshipVendor } from './routes/scholarships.js';
 import { handleMeritRoute } from './routes/student-merit.js';
-import { handleStudentTrackingRoute } from './routes/student-tracking.js';
+import { handleStudentTrackingRoute, trackingReminders } from './routes/student-tracking.js';
 import { handleTeacherRecordsRoute } from './routes/teacher-records.js';
 import { handleStaffDeletionRoute } from './routes/staff-deletion.js';
 import { stripGradeOwned, GRADE_OWNED_MESSAGE } from './lib/grade-owned.js';
@@ -5179,5 +5179,7 @@ export default {
     context.waitUntil(supervisionMaintenance(env, SUPERVISION_FILE_SERVICES).catch((error) => console.error("supervision maintenance", error))
       .then(() => dispatchLineNotifications(env, { trigger: "cron" })).catch((error) => console.error("line feed", error)));
     context.waitUntil(dispatchPushNotifications(env, { trigger: "cron" }).catch((error) => console.error("push feed", error)));
+    // ติดตามนักเรียน: เตือนเคสค้างเกิน 7 วัน (วันละครั้ง; รอบ push ถัดไปส่งขึ้นมือถือ)
+    context.waitUntil(trackingReminders(env).catch((error) => console.error("student tracking reminders", error?.message)));
   },
 };

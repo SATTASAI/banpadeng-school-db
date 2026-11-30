@@ -22,6 +22,13 @@
 - ลบเคส/บันทึก = soft delete พร้อมเหตุผล (`deleted_at`, `deleted_by`, `delete_reason`) ไฟล์ใน Drive คงอยู่ · ลบไฟล์ = ย้ายลงถังขยะ Drive (กู้ได้ 30 วัน)
 - ทุกการเปลี่ยนแปลงบันทึก `audit_logs` (resource = `student_tracking`) โดยไม่เก็บชื่อนักเรียน/เบอร์ผู้ปกครอง
 
+## แจ้งเตือน (school-notify)
+
+- เข้ากระดิ่งและมือถือ (Web Push ผ่าน school-notify, หมวด "ติดตามนักเรียน" ปิดได้ที่บัญชีของฉัน) ไม่ส่ง LINE · ธีมสีส้มในกระดิ่ง · กดแล้วเปิดเคส (`/student-tracking.html?case=<id>`)
+- เปิดเคสใหม่ · บันทึกการติดตามใหม่ · เปลี่ยนสถานะเคส → ผู้บริหาร (`executive`) + `superadmin` + ครูประจำชั้นของนักเรียน ยกเว้นผู้ทำรายการ
+- เคสที่ยังติดตามและไม่มีบันทึกการติดตามเกิน 7 วัน → เตือนครูประจำชั้น (cron วันละครั้งหลัง 08:00 น., เตือนซ้ำทุก 7 วันจนกว่าจะมีการติดตาม)
+- ข้อความไม่ใส่ชื่อนักเรียน บอกเฉพาะห้อง (แสดงบนหน้าจอล็อกได้) · ตาราง `student_tracking_notifications`, `student_tracking_state`
+
 ## API
 
 `GET /api/student-tracking/permissions` · `GET|POST /api/student-tracking` · `GET /api/student-tracking/students` (นักเรียนที่เปิดเคสได้) · `GET|PATCH|DELETE /api/student-tracking/:id` · `POST /api/student-tracking/:id/logs` (multipart) · `PATCH|DELETE /api/student-tracking/:id/logs/:logId` · `POST /api/student-tracking/:id/files` (multipart) · `GET|DELETE /api/student-tracking/files/:fileId`

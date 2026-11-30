@@ -3,6 +3,8 @@
 // ลบเคส/บันทึก = soft delete พร้อมเหตุผล · ลบไฟล์ = ลงถังขยะ Drive
 // สิทธิ์ (คำสั่งผู้ใช้ 30 พ.ย. 2569): บุคลากรทุกคนที่ล็อกอินดูได้ (ยกเว้น viewer)
 //   เปิด/แก้/ลบ = ครูประจำชั้น (เฉพาะนักเรียนห้องตน) + ผู้บริหาร (executive) + superadmin
+// แจ้งเตือน (กระดิ่ง + มือถือผ่าน school-notify, ไม่ส่ง LINE): เปิดเคส บันทึกการติดตาม เปลี่ยนสถานะ → ผู้บริหาร + superadmin + ครูประจำชั้น (ยกเว้นผู้ทำรายการ)
+//   เคสค้างไม่มีการติดตามเกิน 7 วัน → เตือนครูประจำชั้น (cron วันละครั้ง) · ข้อความไม่ใส่ชื่อนักเรียน บอกแค่ห้อง (คำสั่งผู้ใช้ 30 พ.ย. 2569)
 // ไฟล์เก็บใน Google Drive ของระบบ: GOOGLE_DRIVE_FOLDER_ID / ติดตามนักเรียน / <ชั้น>-<ห้อง> / <เลขประจำตัว> <ชื่อ>
 import { getCurrentUser, isAdmin, jsonResponse } from "../lib/auth.js";
 import { homeroomRooms, roomKey } from "../lib/student-access.js";
@@ -48,6 +50,14 @@ export async function ensureTrackingSchema(env) {
       created_by INTEGER, created_at TEXT NOT NULL DEFAULT (datetime('now')))`,
     "CREATE INDEX IF NOT EXISTS idx_student_tracking_files_case ON student_tracking_files(case_id)",
     "CREATE TABLE IF NOT EXISTS student_tracking_folders (key TEXT PRIMARY KEY, folder_id TEXT NOT NULL)",
+    `CREATE TABLE IF NOT EXISTS student_tracking_notifications (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      case_id INTEGER NOT NULL REFERENCES student_tracking_cases(id) ON DELETE CASCADE,
+      user_id INTEGER NOT NULL REFERENCES users(id), kind TEXT NOT NULL, message TEXT NOT NULL,
+      actor_id INTEGER, read_at TEXT, created_at TEXT NOT NULL DEFAULT (datetime('now')))`,
+    "CREATE INDEX IF NOT EXISTS idx_student_tracking_notifications_user ON student_tracking_notifications(user_id, created_at)",
+    "CREATE INDEX IF NOT EXISTS idx_student_tracking_notifications_case ON student_tracking_notifications(case_id, kind, created_at)",
+    "CREATE TABLE IF NOT EXISTS student_tracking_state (key TEXT PRIMARY KEY, value TEXT)",
   ]) await env.DB.prepare(sql).run();
   // ลบแบบ soft delete พร้อมเหตุผล (กติกา AGENTS.md) — เพิ่มคอลัมน์แบบตรวจก่อน รันซ้ำได้
   for (const table of ["student_tracking_cases", "student_tracking_logs", "student_tracking_files"]) {
@@ -126,6 +136,73 @@ async function candidates(env, acc) {
   return list.map((s) => ({ ...s, guardians: guardians.get(s.id) || [] }));
 }
 
+// ---------- แจ้งเตือน ----------
+const roomLabel = (row) => `${row.grade_level || row.student_grade || "ไม่ระบุชั้น"}${(row.classroom || row.student_room) ? `/${row.classroom || row.student_room}` : ""}`;
+// ครูประจำชั้นของห้อง: gr_homerooms ปีที่เปิดใช้ + learner_class_assignments ภาคปัจจุบัน (เหมือน homeroomRooms)
+export async function homeroomTeachers(env, grade, room) {
+  const ids = new Set(), g = String(grade ?? "").trim(), r = String(room ?? "").trim();
+  const { results: tables } = await env.DB.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name IN ('gr_homerooms','learner_class_assignments')").all().catch(() => ({ results: [] }));
+  const have = new Set(tables.map((t) => t.name));
+  if (have.has("gr_homerooms")) {
+    const { results } = await env.DB.prepare(`SELECT h.user_id FROM gr_homerooms h JOIN academic_years y ON y.id = h.academic_year_id
+      WHERE y.status = 'active' AND TRIM(h.grade_level) = ? AND TRIM(COALESCE(h.classroom,'')) = ?`).bind(g, r).all().catch(() => ({ results: [] }));
+    for (const x of results) ids.add(Number(x.user_id));
+  }
+  if (have.has("learner_class_assignments")) {
+    const { results } = await env.DB.prepare(`SELECT a.teacher_user_id AS user_id FROM learner_class_assignments a JOIN academic_terms t ON t.id = a.academic_term_id
+      WHERE t.status = 'active' AND TRIM(a.grade_level) = ? AND TRIM(COALESCE(a.classroom,'')) = ?`).bind(g, r).all().catch(() => ({ results: [] }));
+    for (const x of results) ids.add(Number(x.user_id));
+  }
+  ids.delete(0);
+  return [...ids];
+}
+async function recipients(env, row, { leaders = true } = {}) {
+  const ids = new Set(await homeroomTeachers(env, row.student_grade ?? row.grade_level, row.student_room ?? row.classroom));
+  if (leaders) {
+    const { results } = await env.DB.prepare("SELECT id FROM users WHERE role IN ('executive','superadmin') AND COALESCE(status,'active') = 'active' AND deleted_at IS NULL").all();
+    for (const u of results) ids.add(Number(u.id));
+  }
+  if (!ids.size) return [];
+  const list = [...ids];
+  const { results } = await env.DB.prepare(`SELECT id FROM users WHERE id IN (${list.map(() => "?").join(",")}) AND role IS NOT NULL AND role NOT IN ('','viewer') AND COALESCE(status,'active') = 'active' AND deleted_at IS NULL`).bind(...list).all();
+  return results.map((u) => Number(u.id));
+}
+async function notify(env, row, kind, message, actorId, opts) {
+  try {
+    const users = (await recipients(env, row, opts)).filter((id) => id !== Number(actorId || 0));
+    if (!users.length) return 0;
+    await env.DB.batch(users.map((uid) => env.DB.prepare("INSERT INTO student_tracking_notifications (case_id, user_id, kind, message, actor_id) VALUES (?,?,?,?,?)").bind(row.id, uid, kind, message, actorId || null)));
+    return users.length;
+  } catch (e) { console.error("student tracking notify", e?.message); return 0; }
+}
+
+// เตือนเคสค้าง: เคสที่ยังติดตาม ไม่มีบันทึกการติดตาม (หรือเปิดเคสแล้วไม่มีบันทึก) เกิน 7 วัน → ครูประจำชั้น · ทำวันละครั้งหลัง 08:00 น.
+export const STALE_DAYS = 7;
+export async function trackingReminders(env, now = Date.now()) {
+  const bkk = new Date(now + 7 * 3600e3), today = bkk.toISOString().slice(0, 10);
+  if (bkk.getUTCHours() < 8) return 0;
+  const exists = await env.DB.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='student_tracking_cases'").first();
+  if (!exists) return 0;
+  await ensureTrackingSchema(env);
+  const last = await env.DB.prepare("SELECT value FROM student_tracking_state WHERE key = 'stale_run'").first();
+  if (last?.value === today) return 0;
+  await env.DB.prepare("INSERT INTO student_tracking_state (key, value) VALUES ('stale_run', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").bind(today).run();
+  const cutoff = new Date(Date.parse(today) - STALE_DAYS * 864e5).toISOString().slice(0, 10);
+  const { results } = await env.DB.prepare(`SELECT c.id, c.grade_level, c.classroom, s.grade_level AS student_grade, s.classroom AS student_room,
+      COALESCE((SELECT MAX(l.log_date) FROM student_tracking_logs l WHERE l.case_id = c.id AND l.deleted_at IS NULL), date(c.created_at, '+7 hours')) AS last_activity
+    FROM student_tracking_cases c JOIN students s ON s.id = c.student_id
+    WHERE c.deleted_at IS NULL AND c.status IN ('tracking','contacted') LIMIT 500`).all();
+  let sent = 0;
+  for (const row of results) {
+    if (!row.last_activity || row.last_activity > cutoff) continue;
+    const recent = await env.DB.prepare("SELECT 1 FROM student_tracking_notifications WHERE case_id = ? AND kind = 'stale' AND created_at >= datetime('now', ?) LIMIT 1").bind(row.id, `-${STALE_DAYS} days`).first();
+    if (recent) continue;
+    const days = Math.round((Date.parse(today) - Date.parse(row.last_activity)) / 864e5);
+    sent += await notify(env, row, "stale", `นักเรียน ${roomLabel(row)} · ไม่มีการติดตามมา ${days} วัน โปรดติดตามต่อ`, null, { leaders: false });
+  }
+  return sent;
+}
+
 async function createCase(request, env, user, acc) {
   const body = await request.json().catch(() => ({}));
   const student = await env.DB.prepare("SELECT id, student_code, full_name, grade_level, classroom FROM students WHERE id = ?").bind(Number(body.student_id) || 0).first();
@@ -140,6 +217,7 @@ async function createCase(request, env, user, acc) {
     fields.contact_name, fields.contact_relation, fields.contact_phone, fields.notes, user.id, user.id).run();
   const id = Number(r.meta.last_row_id);
   await audit(env, user, "create", id, { student_id: student.id, reason: fields.reason, status: fields.status });
+  await notify(env, { id, grade_level: student.grade_level, classroom: student.classroom }, "create", `เปิดเคสติดตามนักเรียน ${roomLabel(student)} · ${fields.reason}`, user.id);
   return jsonResponse({ ok: true, id }, 201);
 }
 
@@ -156,6 +234,7 @@ async function updateCase(request, env, user, row) {
   await env.DB.prepare(`UPDATE student_tracking_cases SET ${keys.map((k) => `${k} = ?`).join(", ")}, updated_by = ?, updated_at = datetime('now') WHERE id = ?`)
     .bind(...keys.map((k) => fields[k]), user.id, row.id).run();
   await audit(env, user, "update", row.id, { fields: keys, status: fields.status });
+  if (fields.status && fields.status !== row.status) await notify(env, row, "status", `นักเรียน ${roomLabel(row)} · สถานะ: ${TRACKING_STATUSES[fields.status]}`, user.id);
   return jsonResponse({ ok: true });
 }
 
@@ -256,6 +335,8 @@ async function addLog(request, env, user, drive, row) {
   if (TRACKING_STATUSES[status] && status !== row.status) await env.DB.prepare("UPDATE student_tracking_cases SET status = ?, updated_by = ?, updated_at = datetime('now') WHERE id = ?").bind(status, user.id, row.id).run();
   else await env.DB.prepare("UPDATE student_tracking_cases SET updated_by = ?, updated_at = datetime('now') WHERE id = ?").bind(user.id, row.id).run();
   await audit(env, user, "log_create", row.id, { log_id: logId, method, date, status: TRACKING_STATUSES[status] ? status : undefined });
+  const changed = TRACKING_STATUSES[status] && status !== row.status;
+  await notify(env, row, "log", `บันทึกการติดตามนักเรียน ${roomLabel(row)} · ${method}${changed ? ` · สถานะ: ${TRACKING_STATUSES[status]}` : ""}`, user.id);
   try { await saveFiles(env, drive, user, row, picked.files, logId); }
   catch (e) { await audit(env, user, "file_error", row.id, { error: e.message }); return jsonResponse({ ok: true, id: logId, warning: `บันทึกการติดตามแล้ว แต่อัปโหลดไฟล์ไม่สำเร็จ: ${e.message}` }, 201); }
   return jsonResponse({ ok: true, id: logId }, 201);

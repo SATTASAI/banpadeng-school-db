@@ -195,7 +195,8 @@ $('newCase').onclick=async()=>{
       catch(x){if(x.status===409&&x.data?.case_id&&confirm(`${x.message} — เปิดเคสเดิม?`)){$('newDlg').close();openCase(x.data.case_id)}else throw x}})};
   $('newDlg').showModal();
 };
-load();
+// เปิดจากแจ้งเตือน: /student-tracking.html?case=<id>
+load().then(()=>{const id=Number(new URLSearchParams(location.search).get('case'));if(id&&data)openCase(id)});
 })();
 </script>
 </body></html>
