@@ -1,7 +1,7 @@
 // เมนูฝ่ายงานที่ผู้ใช้มองเห็น: เห็นเฉพาะฝ่ายที่ตนสังกัด
 // superadmin / ผู้บริหาร (role executive หรือตำแหน่ง ผอ./รอง ผอ.) เห็นทุกฝ่าย
 // ครูที่สอนอนุบาล (มีวิชาสอนชั้นอนุบาล / เป็นครูประจำชั้นอนุบาล / อยู่ในฝ่ายปฐมวัย) เห็นฝ่ายปฐมวัยเพิ่ม
-// ซ่อนเฉพาะเมนู ไม่ได้กันการเปิดหน้าโดยตรง
+// กติกาเดียวกันนี้ใช้กันการเปิดหน้า/เรียก API ของฝ่ายโดยตรงด้วย (src/lib/department-access.js)
 import {getCurrentUser,jsonResponse,isAdmin} from '../lib/auth.js';
 import {DEPARTMENTS,ensureDepartmentStaff,belongsToDepartment,isSchoolExecutive} from './department-staff.js';
 import {supervisionPermissions} from './supervision.js';

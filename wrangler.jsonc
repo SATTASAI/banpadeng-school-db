@@ -36,5 +36,27 @@
       "database_name": "banpadeng-school-bank-db",
       "database_id": "899e0c19-96c0-48f6-ada8-b06c7b628aca"
     }
-  ]
+  ],
+  // ระบบทดสอบ (staging): push สาขา staging → .github/workflows/deploy-staging.yml deploy ด้วย `wrangler deploy --env staging`
+  // ใช้ D1 แยก (ไม่มีข้อมูลจริง) ไม่ผูกฐานธนาคาร/R2 ไม่มี cron และไม่ตั้ง secret แจ้งเตือน (LINE/Web Push) จึงไม่ส่งแจ้งเตือนถึงครูจริง
+  "env": {
+    "staging": {
+      "name": "banpadeng-school-db-staging",
+      "keep_vars": true,
+      "workers_dev": true,
+      "routes": [{ "pattern": "system-staging.banpadengschool.ac.th", "custom_domain": true }],
+      "triggers": { "crons": [] },
+      "vars": {
+        "FILE_STORAGE_PROVIDER": "drive"
+      },
+      "version_metadata": { "binding": "CF_VERSION_METADATA" },
+      "d1_databases": [
+        {
+          "binding": "DB",
+          "database_name": "banpadeng_school_db_staging",
+          "database_id": "36011445-22e1-4064-b311-a06fbf47c283"
+        }
+      ]
+    }
+  }
 }

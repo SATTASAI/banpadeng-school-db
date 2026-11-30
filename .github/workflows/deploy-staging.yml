@@ -1,0 +1,42 @@
+name: Deploy staging Worker
+
+# ระบบทดสอบ: push สาขา staging → test → ตั้งโครงสร้างฐานทดสอบ → deploy ไป system-staging.banpadengschool.ac.th
+# ไม่แตะระบบจริง (Worker/D1 แยก ดู env.staging ใน wrangler.jsonc)
+on:
+  push:
+    branches: [staging]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cloudflare-staging
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_STAGING_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm ci --ignore-scripts
+      - run: node --check src/index.js
+      - run: node --test tests/*.test.mjs
+      - name: Check Cloudflare token
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ]; then
+            echo "::error::ยังไม่ได้ตั้ง GitHub secret CLOUDFLARE_STAGING_TOKEN (ดู docs/staging.md)"
+            exit 1
+          fi
+      # schema.sql ใช้ IF NOT EXISTS ทั้งไฟล์ รันซ้ำได้ — ทำกับฐานทดสอบเท่านั้น
+      - name: Apply schema to staging D1
+        run: npx --yes wrangler@4 d1 execute banpadeng_school_db_staging --env staging --remote --file schema.sql
+      - name: Deploy staging
+        run: npx --yes wrangler@4 deploy --env staging
