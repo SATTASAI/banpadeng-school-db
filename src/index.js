@@ -5066,7 +5066,7 @@ const app = {
       if(tmSsoResponse)return tmSsoResponse;
       const psSsoResponse=await handlePublicServiceSsoRoute(request,env,pathname,method);
       if(psSsoResponse)return psSsoResponse;
-      const lessonPlansResponse=await handleLessonPlansRoute(request,env,pathname,method,TEACHING_WORKS_DRIVE);
+      const lessonPlansResponse=await handleLessonPlansRoute(request,env,pathname,method,TEACHING_WORKS_DRIVE,context);
       if(lessonPlansResponse)return lessonPlansResponse;
       const ebooksResponse=await handleEbooksRoute(request,env,pathname,method,TEACHING_WORKS_DRIVE);
       if(ebooksResponse)return ebooksResponse;

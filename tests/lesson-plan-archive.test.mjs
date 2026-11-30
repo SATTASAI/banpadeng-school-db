@@ -2,11 +2,17 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {fixture,call} from './notifications.test.mjs';
+import worker from '../src/index.js';
+import {signJWT} from '../src/lib/crypto.js';
 import {parseTerm,parseUnit,nameKey,matchTeacher,DEFAULT_ARCHIVE_FOLDER_ID} from '../src/routes/lesson-plan-archive.js';
 
 const ROOT=DEFAULT_ARCHIVE_FOLDER_ID,F='application/vnd.google-apps.folder',DOCX='application/vnd.openxmlformats-officedocument.wordprocessingml.document';
 const folder=(id,name)=>({id,name,mimeType:F});
 const file=(id,name,mimeType=DOCX)=>({id,name,mimeType,size:'1000',modifiedTime:'2025-12-15T04:08:40Z'});
+// เปิดหน้าครั้งแรก: ตอบทันทีแล้วดึงจาก Drive เบื้องหลัง (ctx.waitUntil) — รอให้เสร็จก่อนเปิดครั้งถัดไป
+async function openBg(env,path,user=1){const jobs=[];const token=await signJWT({sub:user},env.JWT_SECRET);
+ const r=await worker.fetch(new Request('https://school.test'+path,{headers:{Cookie:`bpd_session=${token}`}}),env,{waitUntil:(p)=>jobs.push(p)});
+ const body=await r.json();await Promise.all(jobs);return {body,jobs:jobs.length};}
 let TREE;
 const reset=()=>{TREE={
  [ROOT]:[folder('gThai0000001','กลุ่มสาระการเรียนรู้ภาษาไทย'),folder('gKinder00001','ปฐมวัย')],
@@ -54,6 +60,9 @@ test('อ่านภาคเรียน/หน่วยจากชื่อ�
 
 test('ปี 2568 แสดงเป็นภาคเรียนย้อนหลัง ซิงค์จาก Drive อัตโนมัติครั้งแรก: ครู→กลุ่มสาระ→หน่วย→ไฟล์',async()=>{
  const env=await setup();reset();
+ const first=await openBg(env,'/api/lesson-plans/progress?term_id=-25682');
+ assert.equal(first.body.archive.syncing,true,'ครั้งแรกไม่รอ Drive');assert.equal(first.body.archive.files,0);assert.equal(first.jobs,1);
+ assert.equal((await openBg(env,'/api/lesson-plans/progress?term_id=-25682')).jobs,0,'ดึงสำเร็จแล้วไม่ดึงซ้ำ');
  const d=await (await call(env,'/api/lesson-plans/progress?term_id=-25682')).json();
  assert.deepEqual(d.terms.filter(t=>t.status==='archive'&&t.year_be===2568).map(t=>t.id),[-25682,-25681]);
  assert.equal(d.term.year_be,2568);assert.equal(d.archive.files,5,'ไม่รวมไฟล์ปี 2569');assert.equal(d.archive.can_sync,true);
@@ -111,6 +120,7 @@ test('ปีที่มีภาคเรียนจริง (2569): รว�
   d=await (await call(env,'/api/lesson-plans/progress')).json();term=d.terms.find(t=>t.year_be===2569&&t.term_number===1&&t.id>0);
  }
  assert(!d.terms.some(t=>t.year_be===2569&&t.status==='archive'),'ปีที่มีภาคจริงไม่สร้างภาคเสมือนซ้ำ');
+ await openBg(env,`/api/lesson-plans/progress?term_id=${term.id}`);
  d=await (await call(env,`/api/lesson-plans/progress?term_id=${term.id}`)).json();
  assert.equal(d.archive.year_be,2569);assert.equal(d.archive.files,1);
  const t=d.teachers.find(x=>x.user_id===3);

@@ -17,6 +17,6 @@
 - ปีที่มีภาคเรียนจริงใน `academic_terms` (เช่น 2569): ไฟล์จาก Drive รวมเข้ากับไฟล์ที่ครูอัพผ่าน teachingmedia ในภาคนั้น วิชาจาก Drive มีป้าย "(Drive)"
 - ซิงค์ไม่สำเร็จ: บันทึกสาเหตุใน `lesson_plan_archive_state.error` และลองใหม่อัตโนมัติเมื่อเปิดหน้าจนกว่าจะสำเร็จ
 - ปีย้อนหลังที่ไม่มีใน `academic_terms` แสดงเป็นภาคเรียนเสมือน id = -(ปี×10+ภาค) เช่น -25681 · ไม่สร้างแถวใน `academic_terms`
-- ซิงค์อัตโนมัติครั้งแรกที่เปิดปีนั้น · ปุ่ม "ซิงค์จาก Drive" (superadmin + หัวหน้าฝ่ายวิชาการ) → `POST /api/lesson-plans/archive-sync {term_id}` เพิ่ม/อัปเดต/ลบรายการที่ไม่อยู่ใน Drive แล้ว · ไม่แก้ไฟล์ใน Drive
+- ซิงค์อัตโนมัติครั้งแรกที่เปิดปีนั้นแบบเบื้องหลัง (`ctx.waitUntil`) หน้าไม่รอ Drive แสดงรายการที่มีทันที (เว้น 5 นาทีก่อนลองใหม่ต่อเครื่อง) · ปุ่ม "ซิงค์จาก Drive" (superadmin + หัวหน้าฝ่ายวิชาการ) → `POST /api/lesson-plans/archive-sync {term_id}` เพิ่ม/อัปเดต/ลบรายการที่ไม่อยู่ใน Drive แล้ว · ไม่แก้ไฟล์ใน Drive
 - ดูไฟล์: `GET /api/lesson-plans/preview/a<id>` (Office แปลง PDF ครั้งแรก, Google Docs export PDF) · ดาวน์โหลด `GET /api/lesson-plans/files/a<id>?download=1` (Google Docs/Sheets/Slides เป็นไฟล์ Office)
 - บัญชี Drive ของระบบต้องเปิดโฟลเดอร์ "แผนการสอน" ได้

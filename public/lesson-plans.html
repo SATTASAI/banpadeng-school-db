@@ -100,7 +100,7 @@ function render(){
   $('cards').innerHTML='';
   if(!data.term){$('body').innerHTML='<p class="tw-note">ยังไม่มีภาคเรียนในระบบ</p>';return;}
   const t=data.teachers,done=t.filter(x=>x.files).length,files=t.reduce((n,x)=>n+x.files,0),a=data.archive;
-  const banner=a?`<div class="lp-archive${a.error?' err':''}"><span>${a.error?esc(a.error):`แผนการสอนปีการศึกษา ${a.year_be} จากโฟลเดอร์ Google Drive "แผนการสอน" · ${a.files} ไฟล์${a.unmatched?` · ${a.unmatched} โฟลเดอร์ครูไม่พบบัญชีในระบบ (แสดงตามชื่อโฟลเดอร์)`:''}${a.synced_at?` · ซิงค์ล่าสุด ${esc(when(a.synced_at))}`:''}`}</span>${a.can_sync?'<button type="button" id="sync">ซิงค์จาก Drive</button>':''}</div>`:'';
+  const banner=a?`<div class="lp-archive${a.error?' err':''}"><span>${a.error?esc(a.error):`แผนการสอนปีการศึกษา ${a.year_be} จากโฟลเดอร์ Google Drive "แผนการสอน" · ${a.files} ไฟล์${a.unmatched?` · ${a.unmatched} โฟลเดอร์ครูไม่พบบัญชีในระบบ (แสดงตามชื่อโฟลเดอร์)`:''}${a.synced_at?` · ซิงค์ล่าสุด ${esc(when(a.synced_at))}`:''}${a.syncing?' · กำลังดึงรายการจาก Drive เบื้องหลัง เปิดหน้าใหม่ภายหลังเพื่อดูไฟล์ล่าสุด':''}`}</span>${a.can_sync?'<button type="button" id="sync">ซิงค์จาก Drive</button>':''}</div>`:'';
   $('cards').innerHTML=`<div class="tw-card"><span>อัพโหลดแล้ว</span><strong>${done} / ${t.length} คน</strong>${bar(done,t.length)}</div>
     <div class="tw-card"><span>ยังไม่อัพโหลด</span><strong>${t.length-done} คน</strong></div>
     <div class="tw-card"><span>ไฟล์แผนฯ ทั้งหมด</span><strong>${files} ไฟล์</strong></div>`;
