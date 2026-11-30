@@ -25,7 +25,7 @@ export async function canViewLessonPlans(env, user) {
 async function resolveTerm(env, termId) {
   const { results: real } = await env.DB.prepare(`SELECT t.id, t.term_number, t.status, y.year_be FROM academic_terms t
     JOIN academic_years y ON y.id = t.academic_year_id ORDER BY y.year_be DESC, t.term_number DESC`).all();
-  const terms = [...real, ...archiveTerms(env, real)];
+  const terms = [...real, ...archiveTerms(env)];
   const term = termId ? terms.find((t) => t.id === Number(termId)) : (terms.find((t) => t.status === 'active') || terms[0]);
   return { term: term || null, terms };
 }
@@ -64,20 +64,7 @@ async function progress(env, url, opts) {
     return { user_id: t.user_id, full_name: t.full_name, files: t.files, last_at: t.last_at || null, subjects,
       units: subjects.reduce((n, s) => n + s.units.length, 0), subjects_done: subjects.filter((s) => s.units.length).length };
   }).sort((a, b) => a.full_name.localeCompare(b.full_name, 'th'));
-  // ปีที่มีโฟลเดอร์ใน Drive "แผนการสอน" ด้วย (เช่น 2569): รวมไฟล์จาก Drive เข้ากับไฟล์ที่ครูอัพผ่าน teachingmedia
-  if (!archiveYears(env).includes(Number(term.year_be))) return jsonResponse({ term, terms, teachers: list });
-  const { archive, teachers: driveTeachers } = await loadArchive(env, term, opts);
-  for (const d of driveTeachers) {
-    const t = d.user_id > 0 && list.find((x) => x.user_id === d.user_id);
-    if (!t) { list.push(d); continue; }
-    t.subjects.push(...d.subjects.map((s) => ({ ...s, label: `${s.label} (Drive)` })));
-    t.files += d.files;
-    t.units += d.units;
-    t.subjects_done = t.subjects.filter((s) => s.units.length).length;
-    if (d.last_at && (!t.last_at || d.last_at > t.last_at)) t.last_at = d.last_at;
-  }
-  list.sort((a, b) => a.full_name.localeCompare(b.full_name, 'th'));
-  return jsonResponse({ term, terms, teachers: list, archive });
+  return jsonResponse({ term, terms, teachers: list });
 }
 
 // โหลดไฟล์จากโฟลเดอร์ Drive "แผนการสอน" ของปีนั้น — ยังไม่เคยดึงสำเร็จ = เริ่มดึงเบื้องหลัง แล้วตอบจากรายการที่มีทันที (ผิดพลาดบันทึกสาเหตุไว้)

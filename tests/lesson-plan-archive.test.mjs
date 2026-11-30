@@ -109,27 +109,26 @@ test('มองไม่เห็นโฟลเดอร์: บอกสาเ
  SCOPE='https://www.googleapis.com/auth/drive';reset();
 });
 
-test('ปีที่มีภาคเรียนจริง (2569): รวมไฟล์จากโฟลเดอร์ Drive เข้ากับไฟล์ที่ครูอัพผ่าน teachingmedia · ซิงค์ไม่สำเร็จบันทึกสาเหตุ',async()=>{
+test('ปีที่มีภาคเรียนจริง (2569): ไฟล์จาก Drive "แผนการสอน" เป็นงานย้อนหลัง ไม่ปนกับภาคจริง · ไม่ระบุภาค = ภาค 1 · ซิงค์ไม่สำเร็จบันทึกสาเหตุ',async()=>{
  const env=await setup();reset();
+ env.raw.exec(`INSERT OR IGNORE INTO academic_years(year_be,label,start_date,end_date,status) VALUES(2569,'ปีการศึกษา 2569','2026-05-16','2027-03-31','active')`);
+ const y=env.raw.prepare('SELECT id FROM academic_years WHERE year_be=2569').get().id;
+ if(!env.raw.prepare('SELECT 1 FROM academic_terms WHERE academic_year_id=? AND term_number=1').get(y))env.raw.exec(`INSERT INTO academic_terms(academic_year_id,term_number,name,start_date,end_date,status) VALUES(${y},1,'ภาค 1','2026-05-16','2026-10-10','closed')`);
  let d=await (await call(env,'/api/lesson-plans/progress')).json();
- let term=d.terms.find(t=>t.year_be===2569&&t.term_number===1&&t.id>0);
- if(!term){
-  env.raw.exec(`INSERT OR IGNORE INTO academic_years(year_be,label,start_date,end_date,status) VALUES(2569,'ปีการศึกษา 2569','2026-05-16','2027-03-31','active')`);
-  const y=env.raw.prepare('SELECT id FROM academic_years WHERE year_be=2569').get().id;
-  env.raw.exec(`INSERT INTO academic_terms(academic_year_id,term_number,name,start_date,end_date,status) VALUES(${y},1,'ภาค 1','2026-05-16','2026-10-10','closed')`);
-  d=await (await call(env,'/api/lesson-plans/progress')).json();term=d.terms.find(t=>t.year_be===2569&&t.term_number===1&&t.id>0);
- }
- assert(!d.terms.some(t=>t.year_be===2569&&t.status==='archive'),'ปีที่มีภาคจริงไม่สร้างภาคเสมือนซ้ำ');
- await openBg(env,`/api/lesson-plans/progress?term_id=${term.id}`);
+ const term=d.terms.find(t=>t.year_be===2569&&t.term_number===1&&t.id>0);
+ assert.deepEqual(d.terms.filter(t=>t.year_be===2569&&t.status==='archive').map(t=>t.id),[-25692,-25691],'ปีที่มีภาคจริงก็มีภาคย้อนหลังจาก Drive');
+ await openBg(env,'/api/lesson-plans/progress?term_id=-25691');
  d=await (await call(env,`/api/lesson-plans/progress?term_id=${term.id}`)).json();
+ assert.equal(d.archive,undefined,'ภาคจริงไม่รวมไฟล์จาก Drive');assert(!d.teachers.some(x=>x.user_id===3&&x.files));
+ d=await (await call(env,'/api/lesson-plans/progress?term_id=-25691')).json();
  assert.equal(d.archive.year_be,2569);assert.equal(d.archive.files,1);
- const t=d.teachers.find(x=>x.user_id===3);
- assert.ok(t,'ครู ข จากโฟลเดอร์ Drive 2569');
- assert.deepEqual(t.subjects.flatMap(s=>s.units.flatMap(u=>u.files.map(f=>f.file_name))),['ไม่ควรเข้า.docx']);
- assert.equal((await call(env,'/api/lesson-plans/archive-sync','POST',{term_id:term.id},1)).status,200);
+ assert.deepEqual(d.teachers.find(x=>x.user_id===3).subjects.flatMap(s=>s.units.flatMap(u=>u.files.map(f=>f.file_name))),['ไม่ควรเข้า.docx'],'ไม่ระบุภาค → ภาค 1');
+ d=await (await call(env,'/api/lesson-plans/progress?term_id=-25692')).json();
+ assert(!d.teachers.some(x=>x.user_id===3),'ไม่ระบุภาคไม่แสดงในภาค 2');
+ assert.equal((await call(env,'/api/lesson-plans/archive-sync','POST',{term_id:-25692},1)).status,200);
  // ซิงค์ไม่สำเร็จ → บันทึกสาเหตุใน lesson_plan_archive_state
  TREE[ROOT]=[];SCOPE='https://www.googleapis.com/auth/drive.file';
- assert.equal((await call(env,'/api/lesson-plans/archive-sync','POST',{term_id:term.id},1)).status,502);
+ assert.equal((await call(env,'/api/lesson-plans/archive-sync','POST',{term_id:-25692},1)).status,502);
  assert.match(env.raw.prepare('SELECT error FROM lesson_plan_archive_state WHERE year_be=2569').get().error,/drive\.file/);
  SCOPE='https://www.googleapis.com/auth/drive';reset();
 });
