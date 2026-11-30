@@ -27,6 +27,11 @@ export function parseUnit(text) {
   return m ? Number(m[1]) : null;
 }
 const PREFIX = /^(?:ว่าที่\s*(?:ร\.?\s*ต\.?|ร้อยตรี)\s*(?:หญิง)?|นางสาว|น\.\s*ส\.|นาง|นาย|ครู|คุณ|mrs?\.?|ms\.?|miss)\s*/i;
+// ชื่อโฟลเดอร์ครูมักมีคำเกิน เช่น "แผนการสอนนางสาว… ป.2", "ชรินทร์ คงชาติ (การงานป6)", "นาย… แผนคณิต ป6"
+export function folderPersonName(name) {
+  return norm(name).replace(/\([^)]*\)/g, ' ').replace(/^แผน(?:การสอน|การจัดการเรียนรู้)?\s*/, '')
+    .replace(/\s*(?:แผน\S*|ป\.?\s*\d+|อ\.?\s*\d+|ชั้น\S*)(?:\s.*)?$/, '').replace(/\s+/g, ' ').trim();
+}
 export function nameKey(name) {
   let s = norm(name);
   for (let i = 0; i < 3; i++) s = s.replace(PREFIX, '');
@@ -73,14 +78,33 @@ async function listChildren(drive, token, parents) {
 }
 
 async function teacherIndex(env) {
-  const map = new Map(), dup = new Set();
-  const add = (name, id) => { const k = nameKey(name); if (!k) return; if (map.has(k) && map.get(k) !== id) dup.add(k); else map.set(k, id); };
+  const map = new Map(), dup = new Set(), first = new Map();
+  const add = (name, id) => {
+    const k = nameKey(name); if (!k) return;
+    if (map.has(k) && map.get(k) !== id) dup.add(k); else map.set(k, id);
+    const f = nameKey(String(name).replace(PREFIX, '').trim().split(/\s+/)[0]);
+    if (f) first.set(f, first.has(f) && first.get(f) !== id ? 0 : id);
+  };
   const { results: users } = await env.DB.prepare("SELECT id, full_name FROM users").all().catch(() => ({ results: [] }));
   for (const u of users) add(u.full_name, u.id);
   const { results: personnel } = await env.DB.prepare(`SELECT a.user_id, p.full_name FROM personnel_accounts a JOIN personnel_records p ON p.id = a.personnel_id`).all().catch(() => ({ results: [] }));
   for (const p of personnel) add(p.full_name, p.user_id);
   for (const k of dup) map.delete(k);
-  return map;
+  return { map, first };
+}
+
+// จับคู่ชื่อโฟลเดอร์ครูกับบัญชี: ชื่อเต็มตรง → ชื่อในบัญชีอยู่ในชื่อโฟลเดอร์ (คนเดียว) → ชื่อต้นตรงคนเดียว (โฟลเดอร์มีแค่ชื่อต้น)
+export function matchTeacher(index, folder) {
+  if (!folder) return null;
+  const person = folderPersonName(folder), key = nameKey(person) || nameKey(folder);
+  if (!key) return null;
+  if (index.map.has(key)) return index.map.get(key);
+  const whole = nameKey(folder);
+  const inside = [...index.map.entries()].filter(([k]) => (k.length >= 6 && (key.includes(k) || whole.includes(k))) || (key.length >= 8 && k.includes(key)));
+  const ids = [...new Set(inside.map(([, id]) => id))];
+  if (ids.length === 1) return ids[0];
+  if (!/\s/.test(person.replace(PREFIX, '').trim())) { const id = index.first.get(key); if (id) return id; }
+  return null;
 }
 
 // อธิบายสาเหตุที่มองไม่เห็นโฟลเดอร์: สิทธิ์ OAuth แบบ drive.file / บัญชีไม่มีสิทธิ์เปิดโฟลเดอร์ / โฟลเดอร์ว่าง
@@ -126,7 +150,7 @@ export async function syncArchive(env, drive, year) {
     const trail = [...f.path, f.name].join(' / ');
     return [year, f.id, clean(f.name), f.mimeType || null, ext || null, category, Number(f.size) || null,
       parseTerm(trail), parseUnit([...f.path].reverse().join(' / ')) ?? parseUnit(f.name),
-      clean(f.group) || null, f.teacher || null, f.teacher ? teachers.get(nameKey(f.teacher)) ?? null : null,
+      clean(f.group) || null, f.teacher || null, matchTeacher(teachers, f.teacher),
       f.path.join(' / ') || null, f.modifiedTime || null, now, run];
   });
   const upsert = `INSERT INTO lesson_plan_archive_files (year_be, drive_file_id, file_name, mime_type, ext, category, file_size, term_number, unit_no,
@@ -167,8 +191,13 @@ export function archiveTerms(env, realTerms) {
 // ครู → วิชา (กลุ่มสาระ) → หน่วย → ไฟล์ ของภาคเรียนนั้น (ไฟล์ที่ไม่ระบุภาคแสดงทุกภาคของปี)
 export async function archiveTeachers(env, year, termNumber) {
   await ensureArchiveSchema(env);
-  const { results } = await env.DB.prepare(`SELECT f.*, u.full_name FROM lesson_plan_archive_files f LEFT JOIN users u ON u.id = f.user_id
+  const { results } = await env.DB.prepare(`SELECT f.* FROM lesson_plan_archive_files f
     WHERE f.year_be = ? AND (f.term_number = ? OR f.term_number IS NULL) ORDER BY f.subject_group, f.unit_no, f.file_name`).bind(year, termNumber).all();
+  // จับคู่ครูตอนแสดงผลด้วย (บัญชี/กติกาจับคู่ที่เพิ่มภายหลังมีผลทันทีโดยไม่ต้องซิงค์ใหม่)
+  const index = await teacherIndex(env), names = new Map();
+  const { results: users } = await env.DB.prepare('SELECT id, full_name FROM users').all().catch(() => ({ results: [] }));
+  for (const u of users) names.set(u.id, u.full_name);
+  for (const r of results) { r.user_id = matchTeacher(index, r.teacher_folder) ?? r.user_id; r.full_name = r.user_id ? names.get(r.user_id) : null; }
   const teachers = new Map();
   for (const r of results) {
     const key = r.user_id ? `u${r.user_id}` : `f${r.teacher_folder || ''}`;
