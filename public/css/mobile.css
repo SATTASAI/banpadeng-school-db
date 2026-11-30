@@ -284,27 +284,18 @@
  .mobile-nav-backdrop{transition:opacity .38s cubic-bezier(.32,.72,0,1)}
 }
 @media(max-width:720px) and (prefers-reduced-motion:reduce){.layout>.sidebar,.mobile-nav-open .layout>.sidebar,.mobile-nav-backdrop{transition:none}}
-/* หน้าข้อความ (แอดมิน): สลับ ข้อความ | ข้อเสนอแนะ + จุดแดงที่มุม */
+/* หน้าข้อความ (แอดมิน): สวิตช์อยู่ใต้ชื่อห้องในแชท · หน้าข้อเสนอแนะทับส่วนข้อความ ต่อจากหัวห้อง (top มาจาก school-chat-header) */
 @media(max-width:720px){
- .mobile-chat-tabs{display:flex;gap:6px;padding:8px 12px;background:#fff;border-bottom:1px solid #e3eaf2;flex-shrink:0}
- .mobile-chat-tabs[hidden]{display:none}
- .mobile-chat-tabs button{position:relative;flex:1;border:0;border-radius:12px;padding:9px 10px;font:inherit;font-size:14px;font-weight:600;color:#4b6378;background:#eef3f8;cursor:pointer}
- .mobile-chat-tabs button[aria-selected=true]{background:#1e5fc0;color:#fff;box-shadow:0 4px 12px #1e5fc033}
- .mct-dot{position:absolute;top:5px;right:8px;width:10px;height:10px;border-radius:50%;background:#ef4444;border:2px solid #fff}
- .mct-dot[hidden]{display:none}
  .mobile-chat-body{position:relative;flex:1;min-height:0;display:flex;flex-direction:column}
- .mobile-chat-body[hidden]{display:none}
- .mobile-chat-feedback{flex:1;min-height:0;overflow:auto;-webkit-overflow-scrolling:touch;padding:12px 14px 20px;background:#f3f6fa}
+ .mobile-chat-feedback{position:absolute;left:0;right:0;top:96px;bottom:0;overflow:auto;-webkit-overflow-scrolling:touch;padding:12px 14px 20px;background:#f2f2f7;z-index:2}
  .mobile-chat-feedback[hidden]{display:none}
- .mcf-note{margin:0 0 10px;font-size:12px;color:#7a8ea2}
+ .mcf-note{margin:0 0 10px;font-size:12px;color:#7a8ea2;text-align:center}
  .mcf-list{display:grid;gap:10px}
- .mcf-item{padding:12px 14px;border:1px solid #dbe5ef;border-radius:16px;background:#fff}
- .mcf-item p{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;color:#203047;line-height:1.6;font-size:15px}
- .mcf-item time{display:block;margin-top:6px;font-size:12px;color:#8496a8}
- .mcf-empty{margin:0;padding:16px;border:1px dashed #cfdfec;border-radius:14px;color:#607991;background:#fafcfe;text-align:center}
- html[data-theme=dark] .mobile-chat-tabs{background:#121a24;border-color:#243246}
- html[data-theme=dark] .mobile-chat-tabs button:not([aria-selected=true]){background:#1b2634;color:#b8c7d8}
- html[data-theme=dark] .mct-dot{border-color:#121a24}
- html[data-theme=dark] .mobile-chat-feedback{background:#0f1620}
- html[data-theme=dark] .mcf-item{background:#16202d;border-color:#2a3a4e}html[data-theme=dark] .mcf-item p{color:#e3eaf3}
+ .mcf-item{padding:12px 14px;border:1px solid rgba(60,60,67,.13);border-radius:18px;background:#fff}
+ .mcf-item p{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;color:#1c1c1e;line-height:1.6;font-size:15px}
+ .mcf-item time{display:block;margin-top:6px;font-size:12px;color:#8a8a8e}
+ .mcf-empty{margin:0;padding:16px;border:1px dashed #cfd6e0;border-radius:14px;color:#6b7785;background:#fff;text-align:center}
+ html[data-theme=dark] .mobile-chat-feedback{background:#000}
+ html[data-theme=dark] .mcf-item{background:#1c1c1e;border-color:rgba(84,84,88,.55)}html[data-theme=dark] .mcf-item p{color:#f5f5f7}
+ html[data-theme=dark] .mcf-empty{background:#1c1c1e;border-color:#3a3a3c;color:#a1a1a6}
 }

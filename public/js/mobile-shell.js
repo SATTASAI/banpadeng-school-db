@@ -192,21 +192,18 @@
   chatFrame.title = 'ห้องข้อความโรงเรียน';
   chatFrame.referrerPolicy = 'no-referrer';
   chatFrame.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox');
-  // แอดมิน: สลับ 2 หน้า ซ้าย = ข้อความ (แชท) ขวา = ข้อเสนอแนะ (ไม่ระบุชื่อ) · จุดแดงที่มุมเมื่อมีของใหม่ (คำสั่งผู้ใช้ 30 พ.ย. 2569)
-  const chatTabs = document.createElement('div');
-  chatTabs.className = 'mobile-chat-tabs';
-  chatTabs.setAttribute('role', 'tablist');
-  chatTabs.hidden = true;
-  chatTabs.innerHTML = '<button type="button" role="tab" data-pane="chat" aria-selected="true">ข้อความ<i class="mct-dot" hidden></i></button><button type="button" role="tab" data-pane="feedback" aria-selected="false">ข้อเสนอแนะ<i class="mct-dot" hidden></i></button>';
+  // แอดมิน: สลับ 2 หน้า ข้อความ | ข้อเสนอแนะ — สวิตช์อยู่ใต้ชื่อห้องในแชท (school-notify) · หน้าข้อเสนอแนะวางทับต่อจากหัวห้อง (คำสั่งผู้ใช้ 30 พ.ย. 2569)
   const chatBody = document.createElement('div');
   chatBody.className = 'mobile-chat-body';
   chatBody.append(chatFrame, chatStatus);
   const feedbackPane = document.createElement('div');
   feedbackPane.className = 'mobile-chat-feedback';
   feedbackPane.setAttribute('role', 'tabpanel');
+  feedbackPane.setAttribute('aria-label', 'ข้อเสนอแนะ');
   feedbackPane.hidden = true;
   feedbackPane.innerHTML = '<p class="mcf-note">ข้อเสนอแนะไม่ระบุชื่อ · เวลาเป็นค่าโดยประมาณ</p><div class="mcf-list" aria-live="polite"></div>';
-  chatPanel.append(chatTabs, chatBody, feedbackPane);
+  chatBody.append(feedbackPane);
+  chatPanel.append(chatBody);
   document.body.append(chatPanel);
   const chatButton = bar.querySelector('[data-tab=messages]');
   chatButton.setAttribute('aria-controls', chatPanel.id);
@@ -217,6 +214,7 @@
   let chatPane = 'chat', feedbackAdmin = false, feedbackUnread = false, feedbackLatest = 0, chatUnread = false, feedbackLoading = false;
   // แชทนับว่า "เห็นแล้ว" เฉพาะตอนแสดงหน้าข้อความ ไม่ใช่ตอนอยู่หน้าข้อเสนอแนะ
   const sendChatVisibility = () => chatFrame.contentWindow?.postMessage({ type: 'school-chat-visibility', visible: chatOpen && chatPane === 'chat' }, chatOrigin);
+  const sendChatTabs = () => chatFrame.contentWindow?.postMessage({ type: 'school-chat-tabs', enabled: feedbackAdmin, pane: chatPane, chatDot: chatUnread, feedbackDot: feedbackUnread }, chatOrigin);
   const positionChat = () => {
     if (!chatOpen) return;
     const viewport = window.visualViewport;
@@ -301,10 +299,15 @@
       chatLoaded = true;
       chatStatus.hidden = true;
       sendChatVisibility();
+      sendChatTabs();
     } else if (event.data?.type === 'school-chat-focus' || event.data?.type === 'school-chat-blur') {
       chatTyping = event.data.type === 'school-chat-focus';
       // The keyboard animates in and out; re-measure while it settles.
       for (const ms of [0, 120, 300, 600]) setTimeout(positionChat, ms);
+    } else if (event.data?.type === 'school-chat-pane') showPane(event.data.pane);
+    else if (event.data?.type === 'school-chat-header') {
+      const top = Math.max(0, Math.min(400, Number(event.data.bottom) || 0));
+      feedbackPane.style.top = top + 'px';
     } else if (event.data?.type === 'school-chat-read') refreshMessages();
     else if (event.data?.type === 'school-chat-error') {
       clearTimeout(chatTimeout);
@@ -345,8 +348,7 @@
     dotOn(messageButton, unread);
     messageButton.querySelector('.mt-dot')?.setAttribute('aria-hidden', 'true');
     messageButton.setAttribute('aria-label', unread ? (chatUnread ? 'ข้อความ มีข้อความที่ยังไม่อ่าน' : 'ข้อความ มีข้อเสนอแนะใหม่') : 'ข้อความ');
-    chatTabs.querySelector('[data-pane=chat] .mct-dot').hidden = !chatUnread;
-    chatTabs.querySelector('[data-pane=feedback] .mct-dot').hidden = !feedbackUnread;
+    sendChatTabs();
   };
   const setMessageUnread = (unread) => { chatUnread = unread; paintMessageDots(); };
   const fmtFeedbackTime = (t) => { const d = new Date(String(t).replace(' ', 'T') + 'Z'); return isNaN(d) ? String(t || '') : d.toLocaleString('th-TH', { timeZone: 'Asia/Bangkok', day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }); };
@@ -377,28 +379,24 @@
   };
   const showPane = (pane) => {
     chatPane = pane === 'feedback' && feedbackAdmin ? 'feedback' : 'chat';
-    chatTabs.querySelectorAll('[data-pane]').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.pane === chatPane)));
-    chatBody.hidden = chatPane !== 'chat';
     feedbackPane.hidden = chatPane !== 'feedback';
     sendChatVisibility();
+    sendChatTabs();
     if (chatPane === 'feedback') loadFeedback();
   };
-  chatTabs.addEventListener('click', (e) => { const b = e.target.closest('[data-pane]'); if (b) showPane(b.dataset.pane); });
   const refreshFeedback = async () => {
     try {
       const data = await apiRequest('/api/feedback/unread');
       const wasAdmin = feedbackAdmin;
       feedbackAdmin = data.admin === true;
-      chatTabs.hidden = !feedbackAdmin;
-      chatPanel.classList.toggle('has-tabs', feedbackAdmin);
       if (!feedbackAdmin && chatPane !== 'chat') showPane('chat');
       const newer = Number(data.latest_id || 0) > feedbackLatest;
       feedbackLatest = Number(data.latest_id || 0);
       feedbackUnread = feedbackAdmin && data.unread === true;
       if (feedbackAdmin && chatOpen && chatPane === 'feedback' && (newer || feedbackUnread)) loadFeedback();
-      if (wasAdmin !== feedbackAdmin) positionChat();
+      if (wasAdmin !== feedbackAdmin) sendChatTabs();
     } catch (error) {
-      if (error.status === 401) { feedbackAdmin = false; feedbackUnread = false; chatTabs.hidden = true; }
+      if (error.status === 401) { feedbackAdmin = false; feedbackUnread = false; if (chatPane !== 'chat') showPane('chat'); }
     }
   };
   const refreshMessages = async () => {
