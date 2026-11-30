@@ -50,6 +50,11 @@
   .tw-table .lp-empty-row,.tw-table .lp-empty{display:block}
 }
 .lp-muted{color:#6b7488;font-size:12.5px}
+.lp-archive{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:0 0 14px;padding:12px 16px;border-radius:14px;background:#eef2ff;border:1px solid #c7d2fe;color:#312e81;font-size:14px}
+.lp-archive span{flex:1;min-width:220px}
+.lp-archive button{min-height:40px;padding:8px 16px;border:0;border-radius:10px;background:linear-gradient(110deg,#4f46e5,#7c3aed);color:#fff;font:inherit;font-weight:700;cursor:pointer}
+.lp-archive button:disabled{opacity:.6;cursor:wait}
+.lp-archive.err{background:#fef2f2;border-color:#fecaca;color:#991b1b}
 </style>
 </head>
 <body>
@@ -69,10 +74,10 @@ const $=id=>document.getElementById(id);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const when=s=>s?new Date(s.replace(' ','T')+'Z').toLocaleString('th-TH',{dateStyle:'medium',timeStyle:'short'}):'';
 const size=n=>!n?'':n<1048576?`${Math.max(1,Math.round(n/1024))} KB`:`${(n/1048576).toFixed(1)} MB`;
-const termText=t=>`${t.year_be} ภาคเรียนที่ ${t.term_number}${t.status==='active'?' (ปัจจุบัน)':t.status==='closed'?' (ปิดแล้ว)':''}`;
+const termText=t=>`${t.year_be} ภาคเรียนที่ ${t.term_number}${t.status==='active'?' (ปัจจุบัน)':t.status==='closed'?' (ปิดแล้ว)':t.status==='archive'?' (ย้อนหลังจาก Drive)':''}`;
 const bar=(d,t)=>`<i class="tw-bar"><b style="width:${t?Math.round(d/t*100):0}%"></b></i>`;
 const viewUrl=f=>['document','spreadsheet','presentation'].includes(f.category)?`/api/lesson-plans/preview/${f.id}`:`/api/lesson-plans/files/${f.id}`;
-let data=null,version=0;const open=new Set();
+let data=null,version=0,canSync=false;const open=new Set();
 function showError(m=''){const e=$('error');e.textContent=m;e.style.display=m?'block':'none';}
 
 async function load(){
@@ -88,31 +93,33 @@ async function load(){
 }
 
 function detail(t){
-  return t.subjects.map(s=>`<div class="lp-subject"><b>${esc(s.label)}</b>${s.units.length?s.units.map(u=>`<div class="lp-unit"><span>หน่วยที่ ${u.unit_no}</span><div class="lp-files">${u.files.map(f=>`<div class="lp-file-card"><strong>${esc(f.file_name)}</strong><span class="lp-muted">${size(f.file_size)} · ${when(f.created_at)}</span><div class="lp-file-actions"><a class="lp-file-action" href="${viewUrl(f)}" target="_blank" rel="noopener" aria-label="ดู ${esc(f.file_name)}">ดูแผน ↗</a><a class="lp-file-action download" href="/api/lesson-plans/files/${f.id}?download=1" aria-label="ดาวน์โหลด ${esc(f.file_name)}">ดาวน์โหลด ↓</a></div></div>`).join('')}</div></div>`).join(''):'<span class="lp-muted">ยังไม่อัพโหลด</span>'}</div>`).join('')||'<span class="lp-muted">ไม่มีข้อมูลรายวิชา</span>';
+  return t.subjects.map(s=>`<div class="lp-subject"><b>${esc(s.label)}</b>${s.units.length?s.units.map(u=>`<div class="lp-unit"><span>${u.unit_no?`หน่วยที่ ${u.unit_no}`:'ไม่ระบุหน่วย'}</span><div class="lp-files">${u.files.map(f=>`<div class="lp-file-card"><strong>${esc(f.file_name)}</strong><span class="lp-muted">${size(f.file_size)} · ${when(f.created_at)}</span><div class="lp-file-actions"><a class="lp-file-action" href="${viewUrl(f)}" target="_blank" rel="noopener" aria-label="ดู ${esc(f.file_name)}">ดูแผน ↗</a><a class="lp-file-action download" href="/api/lesson-plans/files/${f.id}?download=1" aria-label="ดาวน์โหลด ${esc(f.file_name)}">ดาวน์โหลด ↓</a></div></div>`).join('')}</div></div>`).join(''):'<span class="lp-muted">ยังไม่อัพโหลด</span>'}</div>`).join('')||'<span class="lp-muted">ไม่มีข้อมูลรายวิชา</span>';
 }
 
 function render(){
   $('cards').innerHTML='';
   if(!data.term){$('body').innerHTML='<p class="tw-note">ยังไม่มีภาคเรียนในระบบ</p>';return;}
-  const t=data.teachers,done=t.filter(x=>x.files).length,files=t.reduce((n,x)=>n+x.files,0);
+  const t=data.teachers,done=t.filter(x=>x.files).length,files=t.reduce((n,x)=>n+x.files,0),a=data.archive;
+  const banner=a?`<div class="lp-archive${a.error?' err':''}"><span>${a.error?esc(a.error):`แผนการสอนปีการศึกษา ${a.year_be} จากโฟลเดอร์ Google Drive "แผนการสอน" · ${a.files} ไฟล์${a.unmatched?` · ${a.unmatched} โฟลเดอร์ครูไม่พบบัญชีในระบบ (แสดงตามชื่อโฟลเดอร์)`:''}${a.synced_at?` · ซิงค์ล่าสุด ${esc(when(a.synced_at))}`:''}`}</span>${a.can_sync?'<button type="button" id="sync">ซิงค์จาก Drive</button>':''}</div>`:'';
   $('cards').innerHTML=`<div class="tw-card"><span>อัพโหลดแล้ว</span><strong>${done} / ${t.length} คน</strong>${bar(done,t.length)}</div>
     <div class="tw-card"><span>ยังไม่อัพโหลด</span><strong>${t.length-done} คน</strong></div>
     <div class="tw-card"><span>ไฟล์แผนฯ ทั้งหมด</span><strong>${files} ไฟล์</strong></div>`;
-  if(!t.length){$('body').innerHTML='<div class="tw-empty"><b>ยังไม่มีข้อมูลครูผู้สอนของภาคเรียนนี้</b></div>';return;}
-  $('body').innerHTML=`<div class="tw-filter"><input id="search" type="search" placeholder="ค้นหาชื่อครู / วิชา"><label><input type="checkbox" id="pending"> แสดงเฉพาะที่ยังไม่อัพโหลด</label></div>
+  if(!t.length){$('body').innerHTML=banner+'<div class="tw-empty"><b>ยังไม่มีข้อมูลครูผู้สอนของภาคเรียนนี้</b></div>';bindSync();return;}
+  $('body').innerHTML=banner+`<div class="tw-filter"><input id="search" type="search" placeholder="ค้นหาชื่อครู / วิชา"><label><input type="checkbox" id="pending"> แสดงเฉพาะที่ยังไม่อัพโหลด</label></div>
     <div class="tw-table lp-table"><table><thead><tr><th>ที่</th><th>ครู</th><th>วิชาที่อัพแล้ว</th><th>หน่วย</th><th>ไฟล์</th><th>ล่าสุด</th><th>สถานะ</th><th></th></tr></thead><tbody id="rows"></tbody></table></div>`;
   const rows=()=>{
     const q=$('search').value.trim(),pending=$('pending').checked;
     const list=t.filter(x=>(!q||(x.full_name+' '+x.subjects.map(s=>s.label).join(' ')).includes(q))&&(!pending||!x.files));
-    $('rows').innerHTML=list.map((x,i)=>`<tr class="lp-teacher"><td class="lp-number">${i+1}</td><td class="lp-name"><b>${esc(x.full_name)}</b></td><td class="lp-stat" data-label="วิชาที่อัพแล้ว">${x.subjects_done} / ${x.subjects.length}</td><td class="lp-stat" data-label="หน่วย">${x.units}</td><td class="lp-stat" data-label="ไฟล์">${x.files}</td><td class="lp-latest" data-label="ล่าสุด">${when(x.last_at)||'—'}</td>
+    $('rows').innerHTML=list.map((x,i)=>`<tr class="lp-teacher"><td class="lp-number">${i+1}</td><td class="lp-name"><b>${esc(x.full_name)}</b>${x.matched===false?' <span class="lp-muted">(ชื่อโฟลเดอร์ · ไม่พบบัญชีในระบบ)</span>':''}</td><td class="lp-stat" data-label="วิชาที่อัพแล้ว">${x.subjects_done} / ${x.subjects.length}</td><td class="lp-stat" data-label="หน่วย">${x.units}</td><td class="lp-stat" data-label="ไฟล์">${x.files}</td><td class="lp-latest" data-label="ล่าสุด">${when(x.last_at)||'—'}</td>
       <td class="lp-status">${x.files?'<span class="tw-badge ok">อัพโหลดแล้ว</span>':'<span class="tw-badge">ยังไม่อัพโหลด</span>'}</td>
       <td class="lp-action"><button class="lp-toggle" data-id="${x.user_id}" aria-expanded="${open.has(x.user_id)}" ${open.has(x.user_id)?`aria-controls="lp-detail-${x.user_id}"`:''} aria-label="${open.has(x.user_id)?'ซ่อนแผนของ':'ดูแผนของ'} ${esc(x.full_name)}">${open.has(x.user_id)?'ซ่อน':'ดูแผนฯ'}</button></td></tr>
       ${open.has(x.user_id)?`<tr class="lp-detail" id="lp-detail-${x.user_id}"><td class="lp-spacer"></td><td colspan="7">${detail(x)}</td></tr>`:''}`).join('')||'<tr class="lp-empty-row"><td class="lp-empty" colspan="8">ไม่พบข้อมูล</td></tr>';
   };
   $('search').oninput=rows;$('pending').onchange=rows;
   $('rows').onclick=e=>{const b=e.target.closest('[data-id]');if(!b)return;const id=Number(b.dataset.id);open.has(id)?open.delete(id):open.add(id);rows();$('rows').querySelector(`[data-id="${id}"]`)?.focus({preventScroll:true});};
-  rows();
+  rows();bindSync();
 }
+function bindSync(){const b=$('sync');if(!b)return;b.onclick=async()=>{b.disabled=true;b.textContent='กำลังซิงค์…';try{await apiRequest('/api/lesson-plans/archive-sync',{method:'POST',body:{term_id:Number($('term').value)},timeoutMs:120000});await load();}catch(e){showError(e.message);b.disabled=false;b.textContent='ซิงค์จาก Drive';}};}
 $('term').onchange=()=>{open.clear();load();};
 apiRequest('/api/lesson-plans/permissions').then(p=>{
   if(!p.view){$('body').innerHTML='<div class="tw-empty"><b>เฉพาะผู้บริหาร หัวหน้าฝ่ายวิชาการ และผู้ดูแลระบบ</b><p>หน้านี้ใช้ติดตามการอัพโหลดแผนการจัดการเรียนรู้ของครูทั้งโรงเรียน</p></div>';return;}
