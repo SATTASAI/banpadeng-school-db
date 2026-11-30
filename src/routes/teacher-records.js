@@ -12,8 +12,7 @@ export const KINDS = { works: 'ผลงานครู', training: 'อบร�
 export const WORK_CATEGORIES = ['รางวัล', 'เกียรติบัตร', 'ผลงานวิชาการ', 'นวัตกรรม', 'อื่น ๆ'];
 export const WORK_LEVELS = ['โรงเรียน', 'เครือข่าย/อำเภอ', 'เขตพื้นที่', 'จังหวัด', 'ภาค', 'ชาติ', 'นานาชาติ'];
 export const TRAINING_MODES = ['onsite', 'online', 'hybrid'];
-const MAX_FILES = 20, IMAGE_MAX = 10 * 1024 * 1024, PDF_MAX = 30 * 1024 * 1024;
-const IMAGE_TYPES = { 'image/jpeg': [0xff, 0xd8, 0xff], 'image/png': [0x89, 0x50, 0x4e, 0x47], 'image/webp': null, 'image/heic': null, 'image/heif': null };
+const MAX_FILES = 20, FILE_MAX = 30 * 1024 * 1024;
 
 const ready = new WeakSet();
 export async function ensureTeacherRecordsSchema(env) {
@@ -73,30 +72,26 @@ export function normalizeRecord(kind, input) {
   }
   return { record: r };
 }
-// ชนิดไฟล์จากนามสกุล เมื่อเบราว์เซอร์ไม่ส่ง type มา (เช่น iPhone เลือก HEIC/PDF จากแอปไฟล์)
-const EXT_TYPES = { pdf: 'application/pdf', jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp', heic: 'image/heic', heif: 'image/heif' };
+// รับไฟล์ได้ทุกชนิด ไม่เกิน 30 MB ต่อไฟล์ (คำสั่งผู้ใช้ 30 พ.ย. 2569) — ชนิดไฟล์ใช้จากเบราว์เซอร์ ถ้าไม่ส่งมาดูจากนามสกุล
+const EXT_TYPES = {
+  pdf: 'application/pdf', jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp', gif: 'image/gif', heic: 'image/heic', heif: 'image/heif',
+  doc: 'application/msword', docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  xls: 'application/vnd.ms-excel', xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  ppt: 'application/vnd.ms-powerpoint', pptx: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+  mp4: 'video/mp4', mov: 'video/quicktime', m4a: 'audio/mp4', mp3: 'audio/mpeg', wav: 'audio/wav', zip: 'application/zip', rar: 'application/vnd.rar', txt: 'text/plain', csv: 'text/csv',
+};
 export async function checkFile(file) {
   if (!file || typeof file === 'string' || typeof file.arrayBuffer !== 'function' || !file.size) return { error: 'ไฟล์ว่างหรือไม่สมบูรณ์' };
+  if (file.size > FILE_MAX) return { error: 'ไฟล์ต้องไม่เกิน 30 MB' };
   const ext = (/\.([a-z0-9]{1,5})$/i.exec(String(file.name || ''))?.[1] || '').toLowerCase();
-  let mimeType = String(file.type || '').toLowerCase();
-  if (!mimeType || mimeType === 'application/octet-stream') mimeType = EXT_TYPES[ext] || mimeType;
+  let mimeType = String(file.type || '').toLowerCase().split(';')[0].trim();
+  if (!mimeType || mimeType === 'application/octet-stream') mimeType = EXT_TYPES[ext] || 'application/octet-stream';
   if (mimeType === 'image/jpg') mimeType = 'image/jpeg';
-  const head = new Uint8Array(await file.slice(0, 8).arrayBuffer());
-  if (mimeType === 'application/pdf') {
-    // หัวไฟล์ %PDF- อยู่ที่ใดก็ได้ใน 1024 ไบต์แรก (ตามมาตรฐาน PDF) — บางแอปใส่ไบต์นำหน้า
-    const lead = new Uint8Array(await file.slice(0, 1024).arrayBuffer()), sig = [0x25, 0x50, 0x44, 0x46, 0x2d];
-    let found = false;
-    for (let i = 0; i + sig.length <= lead.length && !found; i++) found = sig.every((b, j) => lead[i + j] === b);
-    if (!found) return { error: 'ไฟล์ PDF ไม่ถูกต้อง' };
-    if (file.size > PDF_MAX) return { error: 'PDF ต้องไม่เกิน 30 MB' };
-    return { mimeType };
-  }
-  if (!(mimeType in IMAGE_TYPES)) return { error: 'รับเฉพาะไฟล์ภาพ (JPG, PNG, WEBP, HEIC) และ PDF' };
-  const sig = IMAGE_TYPES[mimeType];
-  if (sig && !sig.every((b, i) => head[i] === b)) return { error: 'ชนิดไฟล์ไม่ตรงกับเนื้อหาไฟล์' };
-  if (file.size > IMAGE_MAX) return { error: 'ภาพต้องไม่เกิน 10 MB' };
+  if (!/^[a-z0-9.+-]+\/[a-z0-9.+-]+$/.test(mimeType)) mimeType = 'application/octet-stream';
   return { mimeType };
 }
+// เปิดในเบราว์เซอร์ได้เฉพาะชนิดที่ปลอดภัย (ไม่รวม HTML/SVG/สคริปต์) — ชนิดอื่นดาวน์โหลดเท่านั้น
+export const INLINE_SAFE = /^(image\/(jpeg|png|webp|gif)|application\/pdf|video\/(mp4|quicktime|webm)|audio\/(mp4|mpeg|wav|ogg|webm))$/;
 
 async function readJson(request) { try { return await request.json(); } catch { return null; } }
 async function audit(env, user, action, details) {
@@ -239,9 +234,9 @@ async function serveFile(env, user, perms, fid, url, drive) {
   if (!perms.manage && row.user_id !== user.id) return jsonResponse({ error: 'ไม่มีสิทธิ์เปิดไฟล์นี้' }, 403);
   const res = await drive.request(await drive.token(env), `/files/${encodeURIComponent(row.drive_file_id)}?alt=media&supportsAllDrives=true`);
   if (!res.ok) return new Response('ไม่พบไฟล์ใน Google Drive', { status: 502 });
-  const disposition = url.searchParams.has('download') ? 'attachment' : 'inline';
+  const disposition = url.searchParams.has('download') || !INLINE_SAFE.test(row.mime_type || '') ? 'attachment' : 'inline';
   return new Response(res.body, { headers: {
-    'Content-Type': row.mime_type, 'Cache-Control': 'private, max-age=300', 'X-Content-Type-Options': 'nosniff',
+    'Content-Type': INLINE_SAFE.test(row.mime_type || '') ? row.mime_type : 'application/octet-stream', 'Cache-Control': 'private, max-age=300', 'X-Content-Type-Options': 'nosniff',
     'Content-Disposition': `${disposition}; filename="file-${row.id}"; filename*=UTF-8''${encodeURIComponent(row.file_name)}`,
   } });
 }
