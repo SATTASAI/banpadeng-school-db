@@ -73,12 +73,21 @@ export function normalizeRecord(kind, input) {
   }
   return { record: r };
 }
+// ชนิดไฟล์จากนามสกุล เมื่อเบราว์เซอร์ไม่ส่ง type มา (เช่น iPhone เลือก HEIC/PDF จากแอปไฟล์)
+const EXT_TYPES = { pdf: 'application/pdf', jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp', heic: 'image/heic', heif: 'image/heif' };
 export async function checkFile(file) {
   if (!file || typeof file === 'string' || typeof file.arrayBuffer !== 'function' || !file.size) return { error: 'ไฟล์ว่างหรือไม่สมบูรณ์' };
-  const mimeType = String(file.type || '').toLowerCase();
+  const ext = (/\.([a-z0-9]{1,5})$/i.exec(String(file.name || ''))?.[1] || '').toLowerCase();
+  let mimeType = String(file.type || '').toLowerCase();
+  if (!mimeType || mimeType === 'application/octet-stream') mimeType = EXT_TYPES[ext] || mimeType;
+  if (mimeType === 'image/jpg') mimeType = 'image/jpeg';
   const head = new Uint8Array(await file.slice(0, 8).arrayBuffer());
   if (mimeType === 'application/pdf') {
-    if (String.fromCharCode(...head.slice(0, 5)) !== '%PDF-') return { error: 'ไฟล์ PDF ไม่ถูกต้อง' };
+    // หัวไฟล์ %PDF- อยู่ที่ใดก็ได้ใน 1024 ไบต์แรก (ตามมาตรฐาน PDF) — บางแอปใส่ไบต์นำหน้า
+    const lead = new Uint8Array(await file.slice(0, 1024).arrayBuffer()), sig = [0x25, 0x50, 0x44, 0x46, 0x2d];
+    let found = false;
+    for (let i = 0; i + sig.length <= lead.length && !found; i++) found = sig.every((b, j) => lead[i + j] === b);
+    if (!found) return { error: 'ไฟล์ PDF ไม่ถูกต้อง' };
     if (file.size > PDF_MAX) return { error: 'PDF ต้องไม่เกิน 30 MB' };
     return { mimeType };
   }
@@ -204,9 +213,12 @@ async function handleUpload(request, env, user, kind, id, drive) {
   const form = await request.formData().catch(() => null);
   const file = form?.get('file');
   const check = await checkFile(file);
-  if (check.error) return jsonResponse({ error: check.error }, 400);
+  // บันทึกสาเหตุที่ไม่ผ่าน (ชนิด/ขนาดไฟล์ ไม่เก็บชื่อไฟล์) ไว้ตรวจย้อนหลัง
+  const reject = (error, status) => audit(env, user, `${kind}_file_reject`, { id, error: String(error).slice(0, 200), type: String(file?.type || ''), size: Number(file?.size || 0) }).then(() => jsonResponse({ error }, status));
+  if (!form) return reject('อ่านไฟล์ที่ส่งมาไม่ได้ กรุณาลองใหม่', 400);
+  if (check.error) return reject(check.error, 400);
   const have = (await env.DB.prepare('SELECT COUNT(*) AS n FROM teacher_record_files WHERE record_id = ?').bind(id).first()).n;
-  if (have >= MAX_FILES) return jsonResponse({ error: `แนบไฟล์ได้ไม่เกิน ${MAX_FILES} ไฟล์ต่อรายการ` }, 400);
+  if (have >= MAX_FILES) return reject(`แนบไฟล์ได้ไม่เกิน ${MAX_FILES} ไฟล์ต่อรายการ`, 400);
   try {
     const token = await drive.token(env);
     let folder = await findOrCreateFolder(env, drive, token, env.TEACHER_RECORDS_PARENT_ID || SCHOOL_FOLDER_ID, KINDS[kind]);
@@ -214,7 +226,7 @@ async function handleUpload(request, env, user, kind, id, drive) {
     const name = safeName(file.name);
     const up = await uploadToDrive(drive, token, folder, name, check.mimeType, new Uint8Array(await file.arrayBuffer()));
     await env.DB.prepare('INSERT INTO teacher_record_files (record_id, drive_file_id, file_name, mime_type, file_size) VALUES (?,?,?,?,?)').bind(id, up.id, name, check.mimeType, file.size).run();
-  } catch (e) { return jsonResponse({ error: e.message || 'อัปโหลดไม่สำเร็จ' }, 502); }
+  } catch (e) { return reject(e.message || 'อัปโหลดไม่สำเร็จ', 502); }
   await audit(env, user, `${kind}_file_upload`, { id });
   return jsonResponse({ ok: true });
 }
