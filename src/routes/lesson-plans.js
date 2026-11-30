@@ -3,6 +3,7 @@
 // อ่านอย่างเดียว: ดูไฟล์/ดาวน์โหลดได้ แก้ไขหรือลบไม่ได้ (ครูจัดการแผนฯ ของตนเองใน teachingmedia)
 import { getCurrentUser, jsonResponse } from '../lib/auth.js';
 import { teachingMaster } from '../lib/teaching-master.js';
+import { archiveTerms, archiveTeachers, archiveRow, archiveState, syncArchive, fromVirtualTermId, googleExport } from './lesson-plan-archive.js';
 
 const OFFICE = { document: 'application/vnd.google-apps.document', spreadsheet: 'application/vnd.google-apps.spreadsheet', presentation: 'application/vnd.google-apps.presentation' };
 const PREVIEW_FOLDER_NAME = '_ตัวอย่างไฟล์ (ระบบ)';
@@ -22,8 +23,9 @@ export async function canViewLessonPlans(env, user) {
 }
 
 async function resolveTerm(env, termId) {
-  const { results: terms } = await env.DB.prepare(`SELECT t.id, t.term_number, t.status, y.year_be FROM academic_terms t
+  const { results: real } = await env.DB.prepare(`SELECT t.id, t.term_number, t.status, y.year_be FROM academic_terms t
     JOIN academic_years y ON y.id = t.academic_year_id ORDER BY y.year_be DESC, t.term_number DESC`).all();
+  const terms = [...real, ...archiveTerms(env, real)];
   const term = termId ? terms.find((t) => t.id === Number(termId)) : (terms.find((t) => t.status === 'active') || terms[0]);
   return { term: term || null, terms };
 }
@@ -31,9 +33,10 @@ async function resolveTerm(env, termId) {
 const norm = (v) => String(v ?? '').normalize('NFC').replace(/\s+/g, ' ').trim();
 const subjectLabel = (s) => `${s.subject_name}${s.subject_code ? ` (${s.subject_code})` : ''}${s.grade_level ? ` ${s.grade_level}` : ''}`;
 
-async function progress(env, url) {
+async function progress(env, url, opts) {
   const { term, terms } = await resolveTerm(env, url.searchParams.get('term_id'));
   if (!term) return jsonResponse({ term: null, terms, teachers: [] });
+  if (term.status === 'archive') return archiveProgress(env, term, terms, opts);
   const master = await teachingMaster(env, { termId: term.id });
   const teachers = new Map();
   const teacher = (id, name) => { if (!teachers.has(id)) teachers.set(id, { user_id: id, full_name: name || '', subjects: new Map(), files: 0 }); return teachers.get(id); };
@@ -64,6 +67,17 @@ async function progress(env, url) {
   return jsonResponse({ term, terms, teachers: list });
 }
 
+// ปีย้อนหลังจากโฟลเดอร์ Drive "แผนการสอน" — ซิงค์อัตโนมัติครั้งแรกที่เปิด และกดซิงค์ใหม่ได้
+async function archiveProgress(env, term, terms, { drive, canSync }) {
+  let state = await archiveState(env, term.year_be), syncError = null;
+  if (!state && !drive.ready(env)) {
+    try { await syncArchive(env, drive, term.year_be); state = await archiveState(env, term.year_be); }
+    catch (e) { syncError = `ดึงรายการแผนการสอนจาก Google Drive ไม่สำเร็จ: ${String(e.message).slice(0, 150)}`; }
+  }
+  const teachers = await archiveTeachers(env, term.year_be, term.term_number);
+  return jsonResponse({ term, terms, teachers, archive: { year_be: term.year_be, synced_at: state?.synced_at || null, files: state?.files || 0, unmatched: state?.unmatched || 0, can_sync: canSync, error: syncError } });
+}
+
 const asciiName = (n) => String(n || 'file').replace(/[^\x20-\x7e]/g, '_').replace(/"/g, '');
 const disposition = (type, name) => `${type}; filename="${asciiName(name)}"; filename*=UTF-8''${encodeURIComponent(name || 'file')}`;
 
@@ -80,6 +94,11 @@ async function planRow(env, id) {
 }
 
 async function serveFile(env, drive, row, url) {
+  const exp = googleExport(row);
+  if (exp) {
+    const res = await drive.request(await drive.token(env), `/files/${encodeURIComponent(row.drive_file_id)}/export?mimeType=${encodeURIComponent(exp[1])}`);
+    return new Response(res.body, { headers: { 'Content-Type': exp[1], 'Content-Disposition': disposition('attachment', `${row.title}${exp[2]}`), 'Cache-Control': 'private, max-age=300', 'X-Content-Type-Options': 'nosniff' } });
+  }
   const res = await drive.request(await drive.token(env), `/files/${encodeURIComponent(row.drive_file_id)}?alt=media&supportsAllDrives=true`);
   const type = url.searchParams.has('download') ? null : inlineType(row);
   const headers = { 'Cache-Control': 'private, max-age=300', 'X-Content-Type-Options': 'nosniff' };
@@ -105,6 +124,10 @@ async function previewFolder(env, drive, token) {
 async function servePreview(env, drive, row, url) {
   if (!OFFICE[row.category] || TEXT_EXT.has(row.ext)) return serveFile(env, drive, row, url);
   const token = await drive.token(env);
+  if (googleExport(row)) {
+    const res = await drive.request(token, `/files/${encodeURIComponent(row.drive_file_id)}/export?mimeType=application/pdf`);
+    return new Response(res.body, { headers: { 'Content-Type': 'application/pdf', 'Content-Disposition': disposition('inline', `${row.title}.pdf`), 'Cache-Control': 'private, max-age=300', 'X-Content-Type-Options': 'nosniff' } });
+  }
   let pid = row.preview_drive_id;
   if (!pid) {
     const folder = await previewFolder(env, drive, token);
@@ -120,7 +143,7 @@ async function servePreview(env, drive, row, url) {
     } finally {
       await drive.request(token, `/files/${copy.id}?supportsAllDrives=true`, { method: 'DELETE' }).catch(() => {});
     }
-    await env.DB.prepare('UPDATE tm_lesson_plans SET preview_drive_id = ? WHERE id = ?').bind(pid, row.id).run();
+    await env.DB.prepare(`UPDATE ${row.archive ? 'lesson_plan_archive_files' : 'tm_lesson_plans'} SET preview_drive_id = ? WHERE id = ?`).bind(pid, row.id).run();
   }
   const res = await drive.request(token, `/files/${encodeURIComponent(pid)}?alt=media&supportsAllDrives=true`);
   return new Response(res.body, { headers: { 'Content-Type': 'application/pdf', 'Content-Disposition': disposition('inline', `${row.title}.pdf`), 'Cache-Control': 'private, max-age=300', 'X-Content-Type-Options': 'nosniff' } });
@@ -132,14 +155,26 @@ export async function handleLessonPlansRoute(request, env, pathname, method, dri
   if (!user) return jsonResponse({ error: 'กรุณาเข้าสู่ระบบ' }, 401);
   const allowed = await canViewLessonPlans(env, user);
   const sub = pathname.slice('/api/lesson-plans/'.length);
-  if (sub === 'permissions' && method === 'GET') return jsonResponse({ view: allowed });
+  // ซิงค์แผนการสอนย้อนหลังจาก Drive: superadmin + หัวหน้าฝ่ายวิชาการ (ผู้บริหารดูอย่างเดียว)
+  const canSync = allowed && user.role !== 'executive';
+  if (sub === 'permissions' && method === 'GET') return jsonResponse({ view: allowed, sync: canSync });
+  if (sub === 'archive-sync' && method === 'POST') {
+    if (!canSync) return jsonResponse({ error: 'ซิงค์ได้เฉพาะหัวหน้าฝ่ายวิชาการและผู้ดูแลระบบ' }, 403);
+    const body = await request.json().catch(() => ({}));
+    const virtual = fromVirtualTermId(body.term_id);
+    if (!virtual) return jsonResponse({ error: 'เลือกปีการศึกษาย้อนหลังก่อน' }, 400);
+    const driveError = drive.ready(env);
+    if (driveError) return jsonResponse({ error: driveError }, 503);
+    try { return jsonResponse(await syncArchive(env, drive, virtual.year_be)); }
+    catch (e) { return jsonResponse({ error: `ดึงรายการแผนการสอนจาก Google Drive ไม่สำเร็จ: ${String(e.message).slice(0, 150)}` }, 502); }
+  }
   if (method !== 'GET') return jsonResponse({ error: 'ดูได้อย่างเดียว แก้ไขหรือลบไม่ได้' }, 405);
   if (!allowed) return jsonResponse({ error: 'เฉพาะผู้บริหาร หัวหน้าฝ่ายวิชาการ และผู้ดูแลระบบ' }, 403);
   const url = new URL(request.url);
-  if (sub === 'progress') return progress(env, url);
-  const m = /^(files|preview)\/(\d+)$/.exec(sub);
+  if (sub === 'progress') return progress(env, url, { drive, canSync });
+  const m = /^(files|preview)\/(a?)(\d+)$/.exec(sub);
   if (m) {
-    const row = await planRow(env, Number(m[2]));
+    const row = m[2] ? await archiveRow(env, Number(m[3])).then((r) => r && { ...r, archive: true }) : await planRow(env, Number(m[3]));
     if (!row) return jsonResponse({ error: 'ไม่พบไฟล์' }, 404);
     const driveError = drive.ready(env);
     if (driveError) return jsonResponse({ error: driveError }, 503);
