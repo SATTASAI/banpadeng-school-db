@@ -4,7 +4,7 @@
 
 ## แหล่งข้อมูล
 
-- โฟลเดอร์ `LESSON_PLAN_ARCHIVE_FOLDER_ID` (ไม่ตั้ง = `1bCsera_5lcOGDCepUhPHerf0lIzvmMdB`) · ปี `LESSON_PLAN_ARCHIVE_YEARS` (ไม่ตั้ง = `2568`, คั่นด้วย ,)
+- โฟลเดอร์ `LESSON_PLAN_ARCHIVE_FOLDER_ID` (ไม่ตั้ง = `1bCsera_5lcOGDCepUhPHerf0lIzvmMdB`) · ปี `LESSON_PLAN_ARCHIVE_YEARS` (ไม่ตั้ง = `2568,2569`, คั่นด้วย ,)
 - โครงสร้าง: กลุ่มสาระ / โฟลเดอร์ที่ชื่อมีเลขปี (เช่น "ปีการศึกษา 2568") / ชื่อครู / (ภาคเรียน / หน่วย ... ลึกได้ 8 ชั้น) / ไฟล์
 - ภาคเรียน: อ่านจากชื่อโฟลเดอร์/ไฟล์ ("ภาคเรียนที่ 1", "เทอม ๒") ไม่พบ = แสดงทั้งภาค 1 และ 2 · หน่วย: "หน่วยที่ 3"/"หน่วยการเรียนรู้ที่ ๓" ไม่พบ = "ไม่ระบุหน่วย"
 - ครู: โฟลเดอร์ชั้นแรกใต้โฟลเดอร์ปี จับคู่ `users.full_name`/`personnel_records.full_name` ตามชื่อที่ตัดคำนำหน้า (นาย/นาง/นางสาว/น.ส./ครู/ว่าที่ ร.ต.) และช่องว่าง ต้องตรงคนเดียว · ไม่ตรงแสดงตามชื่อโฟลเดอร์ (id ติดลบ)
@@ -13,6 +13,8 @@
 ## การทำงาน
 
 - ตาราง `lesson_plan_archive_files` (รายการไฟล์ ไม่ได้คัดลอกไฟล์) และ `lesson_plan_archive_state` (ซิงค์ล่าสุด)
+- ปีที่มีภาคเรียนจริงใน `academic_terms` (เช่น 2569): ไฟล์จาก Drive รวมเข้ากับไฟล์ที่ครูอัพผ่าน teachingmedia ในภาคนั้น วิชาจาก Drive มีป้าย "(Drive)"
+- ซิงค์ไม่สำเร็จ: บันทึกสาเหตุใน `lesson_plan_archive_state.error` และลองใหม่อัตโนมัติเมื่อเปิดหน้าจนกว่าจะสำเร็จ
 - ปีย้อนหลังที่ไม่มีใน `academic_terms` แสดงเป็นภาคเรียนเสมือน id = -(ปี×10+ภาค) เช่น -25681 · ไม่สร้างแถวใน `academic_terms`
 - ซิงค์อัตโนมัติครั้งแรกที่เปิดปีนั้น · ปุ่ม "ซิงค์จาก Drive" (superadmin + หัวหน้าฝ่ายวิชาการ) → `POST /api/lesson-plans/archive-sync {term_id}` เพิ่ม/อัปเดต/ลบรายการที่ไม่อยู่ใน Drive แล้ว · ไม่แก้ไฟล์ใน Drive
 - ดูไฟล์: `GET /api/lesson-plans/preview/a<id>` (Office แปลง PDF ครั้งแรก, Google Docs export PDF) · ดาวน์โหลด `GET /api/lesson-plans/files/a<id>?download=1` (Google Docs/Sheets/Slides เป็นไฟล์ Office)
