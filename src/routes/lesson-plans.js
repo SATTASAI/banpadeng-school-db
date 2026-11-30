@@ -3,7 +3,7 @@
 // อ่านอย่างเดียว: ดูไฟล์/ดาวน์โหลดได้ แก้ไขหรือลบไม่ได้ (ครูจัดการแผนฯ ของตนเองใน teachingmedia)
 import { getCurrentUser, jsonResponse } from '../lib/auth.js';
 import { teachingMaster } from '../lib/teaching-master.js';
-import { archiveTerms, archiveTeachers, archiveRow, archiveState, syncArchive, fromVirtualTermId, googleExport } from './lesson-plan-archive.js';
+import { archiveTerms, archiveTeachers, archiveRow, archiveState, syncArchive, fromVirtualTermId, googleExport, archiveYears, recordSyncError } from './lesson-plan-archive.js';
 
 const OFFICE = { document: 'application/vnd.google-apps.document', spreadsheet: 'application/vnd.google-apps.spreadsheet', presentation: 'application/vnd.google-apps.presentation' };
 const PREVIEW_FOLDER_NAME = '_ตัวอย่างไฟล์ (ระบบ)';
@@ -64,18 +64,40 @@ async function progress(env, url, opts) {
     return { user_id: t.user_id, full_name: t.full_name, files: t.files, last_at: t.last_at || null, subjects,
       units: subjects.reduce((n, s) => n + s.units.length, 0), subjects_done: subjects.filter((s) => s.units.length).length };
   }).sort((a, b) => a.full_name.localeCompare(b.full_name, 'th'));
-  return jsonResponse({ term, terms, teachers: list });
+  // ปีที่มีโฟลเดอร์ใน Drive "แผนการสอน" ด้วย (เช่น 2569): รวมไฟล์จาก Drive เข้ากับไฟล์ที่ครูอัพผ่าน teachingmedia
+  if (!archiveYears(env).includes(Number(term.year_be))) return jsonResponse({ term, terms, teachers: list });
+  const { archive, teachers: driveTeachers } = await loadArchive(env, term, opts);
+  for (const d of driveTeachers) {
+    const t = d.user_id > 0 && list.find((x) => x.user_id === d.user_id);
+    if (!t) { list.push(d); continue; }
+    t.subjects.push(...d.subjects.map((s) => ({ ...s, label: `${s.label} (Drive)` })));
+    t.files += d.files;
+    t.units += d.units;
+    t.subjects_done = t.subjects.filter((s) => s.units.length).length;
+    if (d.last_at && (!t.last_at || d.last_at > t.last_at)) t.last_at = d.last_at;
+  }
+  list.sort((a, b) => a.full_name.localeCompare(b.full_name, 'th'));
+  return jsonResponse({ term, terms, teachers: list, archive });
+}
+
+// โหลดไฟล์จากโฟลเดอร์ Drive "แผนการสอน" ของปีนั้น — ซิงค์อัตโนมัติจนกว่าจะสำเร็จครั้งแรก (ผิดพลาดบันทึกสาเหตุไว้)
+async function loadArchive(env, term, { drive, canSync }) {
+  let state = await archiveState(env, term.year_be), syncError = null;
+  if (!state?.synced_at && !drive.ready(env)) {
+    try { await syncArchive(env, drive, term.year_be); state = await archiveState(env, term.year_be); }
+    catch (e) {
+      syncError = `ดึงรายการแผนการสอนจาก Google Drive ไม่สำเร็จ: ${String(e.message).slice(0, 300)}`;
+      await recordSyncError(env, term.year_be, syncError);
+    }
+  }
+  const teachers = await archiveTeachers(env, term.year_be, term.term_number);
+  return { teachers, archive: { year_be: term.year_be, synced_at: state?.synced_at || null, files: state?.files || 0, unmatched: state?.unmatched || 0, can_sync: canSync, error: syncError } };
 }
 
 // ปีย้อนหลังจากโฟลเดอร์ Drive "แผนการสอน" — ซิงค์อัตโนมัติครั้งแรกที่เปิด และกดซิงค์ใหม่ได้
-async function archiveProgress(env, term, terms, { drive, canSync }) {
-  let state = await archiveState(env, term.year_be), syncError = null;
-  if (!state && !drive.ready(env)) {
-    try { await syncArchive(env, drive, term.year_be); state = await archiveState(env, term.year_be); }
-    catch (e) { syncError = `ดึงรายการแผนการสอนจาก Google Drive ไม่สำเร็จ: ${String(e.message).slice(0, 150)}`; }
-  }
-  const teachers = await archiveTeachers(env, term.year_be, term.term_number);
-  return jsonResponse({ term, terms, teachers, archive: { year_be: term.year_be, synced_at: state?.synced_at || null, files: state?.files || 0, unmatched: state?.unmatched || 0, can_sync: canSync, error: syncError } });
+async function archiveProgress(env, term, terms, opts) {
+  const { teachers, archive } = await loadArchive(env, term, opts);
+  return jsonResponse({ term, terms, teachers, archive });
 }
 
 const asciiName = (n) => String(n || 'file').replace(/[^\x20-\x7e]/g, '_').replace(/"/g, '');
@@ -161,12 +183,17 @@ export async function handleLessonPlansRoute(request, env, pathname, method, dri
   if (sub === 'archive-sync' && method === 'POST') {
     if (!canSync) return jsonResponse({ error: 'ซิงค์ได้เฉพาะหัวหน้าฝ่ายวิชาการและผู้ดูแลระบบ' }, 403);
     const body = await request.json().catch(() => ({}));
-    const virtual = fromVirtualTermId(body.term_id);
-    if (!virtual) return jsonResponse({ error: 'เลือกปีการศึกษาย้อนหลังก่อน' }, 400);
+    let virtual = fromVirtualTermId(body.term_id);
+    if (!virtual && Number(body.term_id) > 0) virtual = await env.DB.prepare('SELECT y.year_be FROM academic_terms t JOIN academic_years y ON y.id = t.academic_year_id WHERE t.id = ?').bind(Number(body.term_id)).first();
+    if (!virtual || !archiveYears(env).includes(Number(virtual.year_be))) return jsonResponse({ error: 'ปีการศึกษานี้ไม่ได้ดึงแผนจากโฟลเดอร์ Drive' }, 400);
     const driveError = drive.ready(env);
     if (driveError) return jsonResponse({ error: driveError }, 503);
-    try { return jsonResponse(await syncArchive(env, drive, virtual.year_be)); }
-    catch (e) { return jsonResponse({ error: `ดึงรายการแผนการสอนจาก Google Drive ไม่สำเร็จ: ${String(e.message).slice(0, 150)}` }, 502); }
+    try { return jsonResponse(await syncArchive(env, drive, Number(virtual.year_be))); }
+    catch (e) {
+      const error = `ดึงรายการแผนการสอนจาก Google Drive ไม่สำเร็จ: ${String(e.message).slice(0, 300)}`;
+      await recordSyncError(env, Number(virtual.year_be), error);
+      return jsonResponse({ error }, 502);
+    }
   }
   if (method !== 'GET') return jsonResponse({ error: 'ดูได้อย่างเดียว แก้ไขหรือลบไม่ได้' }, 405);
   if (!allowed) return jsonResponse({ error: 'เฉพาะผู้บริหาร หัวหน้าฝ่ายวิชาการ และผู้ดูแลระบบ' }, 403);

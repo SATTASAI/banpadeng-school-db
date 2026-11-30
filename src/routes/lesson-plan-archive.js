@@ -14,7 +14,7 @@ const MAX_LEVELS = 8, BATCH = 25, MAX_FILES = 5000;
 const thaiDigits = (s) => String(s ?? '').replace(/[๐-๙]/g, (d) => String('๐๑๒๓๔๕๖๗๘๙'.indexOf(d)));
 const clean = (s) => String(s ?? '').normalize('NFC').replace(/\s+/g, ' ').trim();
 const norm = (s) => thaiDigits(clean(s));
-export const archiveYears = (env) => String(env.LESSON_PLAN_ARCHIVE_YEARS || '2568').split(/[,\s]+/).map(Number).filter((y) => y > 2500 && y < 2700);
+export const archiveYears = (env) => String(env.LESSON_PLAN_ARCHIVE_YEARS || '2568,2569').split(/[,\s]+/).map(Number).filter((y) => y > 2500 && y < 2700);
 export const virtualTermId = (year, term) => -(year * 10 + term);
 export const fromVirtualTermId = (id) => { const n = -Number(id); return n > 25000 ? { year_be: Math.floor(n / 10), term_number: n % 10 } : null; };
 
@@ -143,6 +143,13 @@ export async function syncArchive(env, drive, year) {
     ON CONFLICT(year_be) DO UPDATE SET synced_at=excluded.synced_at, files=excluded.files, teachers=excluded.teachers, unmatched=excluded.unmatched, error=NULL`)
     .bind(year, now, rows.length, teacherNames.size, unmatched.size).run();
   return { year_be: year, synced_at: now, files: rows.length, teachers: teacherNames.size, unmatched: [...unmatched].sort((a, b) => a.localeCompare(b, 'th')) };
+}
+
+export async function recordSyncError(env, year, error) {
+  try {
+    await ensureArchiveSchema(env);
+    await env.DB.prepare(`INSERT INTO lesson_plan_archive_state (year_be, error) VALUES (?, ?) ON CONFLICT(year_be) DO UPDATE SET error = excluded.error`).bind(year, String(error).slice(0, 500)).run();
+  } catch {}
 }
 
 export async function archiveState(env, year) {
