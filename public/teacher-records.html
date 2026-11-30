@@ -86,6 +86,7 @@ let data=null,perms=null,headed=false,curRep=null;
 const fileUrl=(id,dl)=>`/api/teacher-records/files/${id}${dl?'?download=1':''}`;
 const thDate=s=>s?new Date(s+'T00:00:00').toLocaleDateString('th-TH',{dateStyle:'medium'}):'';
 const isImg=f=>f.mime_type.startsWith('image/')&&!/hei[cf]/.test(f.mime_type);
+const fileIcon=f=>{const t=f.mime_type||'';return t==='application/pdf'?'📄':t.startsWith('image/')?'🖼️':t.startsWith('video/')?'🎬':t.startsWith('audio/')?'🎵':/word/.test(t)?'📝':/sheet|excel|csv/.test(t)?'📊':/presentation|powerpoint/.test(t)?'📽️':/zip|rar|compressed/.test(t)?'🗜️':'📁';};
 
 async function load(){
   showError();
@@ -121,7 +122,7 @@ function list(){
   $('body').innerHTML=`<div class="tr-grid">${rows.map(card).join('')}</div>`;
 }
 const dateText=x=>[thDate(x.start_date),x.end_date&&x.end_date!==x.start_date?thDate(x.end_date):''].filter(Boolean).join(' – ');
-function fileTiles(x){return x.files.map(f=>`<button type="button" class="tr-file" data-pv="${f.id}" title="${esc(f.file_name)}">${isImg(f)?`<img loading="lazy" src="${fileUrl(f.id)}" alt="">`:`<b>${f.mime_type==='application/pdf'?'📄':'🖼️'}</b><span>${esc(f.file_name)}</span>`}${x.can_edit?`<span class="tw-x" data-delfile="${f.id}" title="ลบไฟล์">×</span>`:''}</button>`).join('');}
+function fileTiles(x){return x.files.map(f=>`<button type="button" class="tr-file" data-pv="${f.id}" title="${esc(f.file_name)}">${isImg(f)?`<img loading="lazy" src="${fileUrl(f.id)}" alt="">`:`<b>${fileIcon(f)}</b><span>${esc(f.file_name)}</span>`}${x.can_edit?`<span class="tw-x" data-delfile="${f.id}" title="ลบไฟล์">×</span>`:''}</button>`).join('');}
 function card(x){
   const cover=x.files.find(isImg);
   return `<article class="tr-card"><div class="tr-cover">${cover?`<img loading="lazy" src="${fileUrl(cover.id)}" alt="">`:L.icon}</div><div class="in">
@@ -138,7 +139,7 @@ function report(id){
    <div class="tw-label">${W?'รายละเอียด':'สรุปผลการอบรม'}</div><div class="sumfull">${x.detail?esc(x.detail):'—'}</div>
    <div class="tw-label">${W?'ไฟล์หลักฐาน':'ภาพการอบรม / เกียรติบัตร'} <small style="font-weight:400">(กดเพื่อดูตัวอย่าง/ดาวน์โหลด)</small></div>${x.files.length?`<div class="tr-files">${fileTiles(x)}</div>`:'<p class="tw-note">ยังไม่มีไฟล์</p>'}
    <div class="tw-progress" id="up${x.id}"></div>
-   ${x.can_edit?`<div class="tr-acts" style="margin-top:14px;justify-content:flex-end"><label class="btn tr-up">📎 ${W?'แนบไฟล์':'แนบภาพ/เกียรติบัตร'}<input type="file" hidden multiple accept="image/*,application/pdf,.pdf" data-up="${x.id}"></label><button type="button" class="btn" data-edit="${x.id}">แก้ไข</button><button type="button" class="btn" data-del="${x.id}">ลบ</button></div>`:''}`;
+   ${x.can_edit?`<div class="tr-acts" style="margin-top:14px;justify-content:flex-end"><label class="btn tr-up">📎 ${W?'แนบไฟล์':'แนบภาพ/เกียรติบัตร'}<input type="file" hidden multiple data-up="${x.id}"></label><button type="button" class="btn" data-edit="${x.id}">แก้ไข</button><button type="button" class="btn" data-del="${x.id}">ลบ</button></div>`:''}`;
   if(!$('repDlg').open)$('repDlg').showModal();
 }
 function openForm(rec){
@@ -151,7 +152,7 @@ function openForm(rec){
    <label>${L.date}<input name="start_date" type="date" value="${esc(r.start_date||'')}"></label>
    ${W?`<label>${L.org}<input name="organizer" maxlength="200" value="${esc(r.organizer||'')}"></label>`:`<label>วันที่สิ้นสุด<input name="end_date" type="date" value="${esc(r.end_date||'')}"></label><label class="full">${L.org}<input name="organizer" maxlength="200" value="${esc(r.organizer||'')}"></label>`}
    <label class="full">${W?'รายละเอียด':'สรุปผลการอบรม'}<textarea name="detail" rows="${W?3:7}" maxlength="${W?2000:5000}">${esc(r.detail||'')}</textarea></label>
-   ${rec?'':`<label class="full">${W?'ไฟล์แนบ (ภาพ / PDF เลือกได้หลายไฟล์)':'ภาพการอบรม / เกียรติบัตร (ภาพหรือ PDF เลือกได้หลายไฟล์)'}<input name="files" type="file" multiple accept="image/*,application/pdf,.pdf"></label>`}
+   ${rec?'':`<label class="full">${W?'ไฟล์แนบ (ไฟล์ใดก็ได้ ไฟล์ละไม่เกิน 30 MB เลือกได้หลายไฟล์)':'ภาพการอบรม / เกียรติบัตร / เอกสาร (ไฟล์ใดก็ได้ ไฟล์ละไม่เกิน 30 MB)'}<input name="files" type="file" multiple></label>`}
    </div><div class="tw-progress" id="formUp"></div><div style="display:flex;justify-content:flex-end;gap:8px;margin-top:14px"><button type="button" class="btn" id="formCancel" style="width:auto">ยกเลิก</button><button class="btn tr-btn" style="width:auto">บันทึก</button></div>`;
   $('formCancel').onclick=()=>$('formDlg').close();
   $('form').onsubmit=async e=>{
@@ -171,7 +172,7 @@ function preview(fid){
   const f=data.records.flatMap(x=>x.files).find(x=>x.id===fid);if(!f)return;
   $('pvName').textContent=f.file_name;$('pvDown').href=fileUrl(fid,true);
   $('pvBody').innerHTML=f.mime_type==='application/pdf'?`<iframe src="${fileUrl(fid)}" title="${esc(f.file_name)}"></iframe>`
-    :isImg(f)?`<img src="${fileUrl(fid)}" alt="">`:`<p class="tw-note">ไฟล์ HEIC แสดงตัวอย่างในเบราว์เซอร์ไม่ได้ — กดดาวน์โหลด</p>`;
+    :isImg(f)?`<img src="${fileUrl(fid)}" alt="">`:/^video\/(mp4|quicktime|webm)$/.test(f.mime_type)?`<video src="${fileUrl(fid)}" controls playsinline style="max-width:100%"></video>`:`<p class="tw-note">${fileIcon(f)} ไฟล์ชนิดนี้แสดงตัวอย่างในเบราว์เซอร์ไม่ได้ — กดดาวน์โหลด</p>`;
   $('pvDlg').showModal();
 }
 // แสดงสาเหตุที่ส่งไม่สำเร็จในหน้าต่างรายการ (ข้อความบนหน้าหลักถูก dialog บัง)
