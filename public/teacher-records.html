@@ -160,8 +160,9 @@ function openForm(rec){
     try{
       const res=await apiRequest(`/api/teacher-records/${kind}${rec?'/'+rec.id:''}`,{method:rec?'PATCH':'POST',body});
       const files=fd.getAll('files').filter(f=>f&&f.size);
-      if(!rec&&files.length)await uploadFiles(`/api/teacher-records/${kind}/${res.id}/files`,files,f=>({file:f}),$('formUp'));
-      $('formDlg').close();reload();
+      const failed=!rec&&files.length?await uploadFiles(`/api/teacher-records/${kind}/${res.id}/files`,files,f=>({file:f}),$('formUp')):'';
+      $('formDlg').close();await reload();
+      if(failed){showError(failed);report(res.id);upNote(res.id,failed);}
     }catch(err){showError(err.message);$('formDlg').close();}
   };
   $('formDlg').showModal();
@@ -173,6 +174,8 @@ function preview(fid){
     :isImg(f)?`<img src="${fileUrl(fid)}" alt="">`:`<p class="tw-note">ไฟล์ HEIC แสดงตัวอย่างในเบราว์เซอร์ไม่ได้ — กดดาวน์โหลด</p>`;
   $('pvDlg').showModal();
 }
+// แสดงสาเหตุที่ส่งไม่สำเร็จในหน้าต่างรายการ (ข้อความบนหน้าหลักถูก dialog บัง)
+const upNote=(id,msg)=>{const box=$('up'+id);if(box)box.innerHTML=`<p class="tw-error" style="display:block;margin:8px 0 0">${esc(msg)}</p>`;};
 const reload=async()=>{await load();if($('repDlg').open){if(data?.records.some(r=>r.id===curRep))report(curRep);else $('repDlg').close();}};
 $('pvClose').onclick=()=>{$('pvDlg').close();$('pvBody').innerHTML='';};
 $('search').oninput=()=>data&&list();
@@ -190,7 +193,9 @@ document.addEventListener('click',async e=>{
 document.addEventListener('change',async e=>{
   const inp=e.target.closest('[data-up]');if(!inp)return;
   const files=[...inp.files];if(!files.length)return;
-  await uploadFiles(`/api/teacher-records/${kind}/${inp.dataset.up}/files`,files,f=>({file:f}),$('up'+inp.dataset.up));reload();
+  const id=Number(inp.dataset.up);inp.value=''; // เลือกไฟล์เดิมซ้ำได้
+  const failed=await uploadFiles(`/api/teacher-records/${kind}/${id}/files`,files,f=>({file:f}),$('up'+id));await reload();
+  if(failed){showError(failed);upNote(id,failed);}
 });
 (async()=>{
   try{

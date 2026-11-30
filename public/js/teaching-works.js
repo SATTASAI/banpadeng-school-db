@@ -27,7 +27,7 @@ window.TeachingWorks = (() => {
     });
   }
   async function uploadFiles(path, files, fieldsOf, box) {
-    if (!files.length) return;
+    if (!files.length) return '';
     showError();
     const failed = [];
     for (let i = 0; i < files.length; i++) {
@@ -37,8 +37,10 @@ window.TeachingWorks = (() => {
       catch (e) { failed.push(`${files[i].name}: ${e.message}`); }
     }
     if (box) box.innerHTML = '';
-    if (failed.length) showError(`ส่งไม่สำเร็จ ${failed.length} ไฟล์ — ${failed.join(' · ')}`);
+    const message = failed.length ? `ส่งไม่สำเร็จ ${failed.length} ไฟล์ — ${failed.join(' · ')}` : '';
+    if (message) showError(message);
     try { window.parent?.postMessage?.({ type: 'school-data-changed' }, location.origin); } catch {}
+    return message; // ให้หน้าที่โหลดรายการใหม่หลังส่ง แสดงสาเหตุซ้ำได้ (load() ล้างข้อความเดิม)
   }
   function openImage(src) {
     const lb = $('lightbox'); if (!lb) return window.open(src, '_blank');
