@@ -49,6 +49,7 @@ export const PUSH_CATEGORIES = [
   { key: "task", label: "งานมอบหมาย", prefixes: ["task:"] },
   { key: "correspondence", label: "หนังสือราชการ", prefixes: ["correspondence:"] },
   { key: "transfer", label: "แจ้งย้ายนักเรียน", prefixes: ["transfer-notice:"] },
+  { key: "tracking", label: "ติดตามนักเรียน", prefixes: ["tracking:"] },
   { key: "other", label: "อื่น ๆ (ความปลอดภัยบัญชี ฯลฯ)", prefixes: [] },
 ];
 const categoryOf = (key) => (PUSH_CATEGORIES.find((c) => c.prefixes.some((p) => String(key || "").startsWith(p))) || PUSH_CATEGORIES.at(-1)).key;

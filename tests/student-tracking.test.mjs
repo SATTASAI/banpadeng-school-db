@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { DatabaseSync } from "node:sqlite";
 import { signJWT } from "../src/lib/crypto.js";
 import { handleStudentTrackingRoute, parseDate } from "../src/routes/student-tracking.js";
+import { fixture, call } from "./notifications.test.mjs";
 
 const secret = "tracking-test";
 function environment() {
@@ -106,4 +107,55 @@ test("บันทึกการติดตามแนบภาพ/ไฟล�
   assert.equal((await api(env, drive, 1, "/api/student-tracking", "POST", { student_id: 10, reason: "ขาดเรียนนาน" })).status, 201, "เคสที่ลบไม่กันเปิดใหม่");
   const audits = env.db.prepare("SELECT details FROM audit_logs").all().map((r) => r.details).join(" ");
   assert(!audits.includes("เด็กชายหนึ่ง") && !audits.includes("0812345678"), "audit ไม่เก็บชื่อนักเรียน/เบอร์ผู้ปกครอง");
+});
+
+test("แจ้งเตือน: เปิดเคส/บันทึกติดตาม/เปลี่ยนสถานะ → ผู้บริหาร แอดมิน ครูประจำชั้น (ไม่ส่งหาผู้ทำ) · ไม่มีชื่อนักเรียน · เตือนเคสค้าง 7 วัน", async () => {
+  const env = environment(), drive = fakeDrive();
+  const sent = () => env.db.prepare("SELECT user_id, kind, message FROM student_tracking_notifications ORDER BY id").all();
+  const id = (await api(env, drive, 1, "/api/student-tracking", "POST", { student_id: 10, reason: "ติดต่อไม่ได้" })).data.id;
+  let n = sent();
+  assert.deepEqual(n.map((x) => x.user_id).sort(), [3, 4], "ผู้บริหาร+แอดมิน ไม่รวมครูประจำชั้นที่เปิดเอง ไม่รวมครูทั่วไป/viewer");
+  assert.equal(n[0].message, "เปิดเคสติดตามนักเรียน ป.4/2 · ติดต่อไม่ได้");
+  const fd = new FormData(); fd.set("log_date", "2026-11-03"); fd.set("method", "โทรศัพท์"); fd.set("status", "contacted");
+  await api(env, drive, 3, `/api/student-tracking/${id}/logs`, "POST", fd);
+  n = sent().filter((x) => x.kind === "log");
+  assert.deepEqual(n.map((x) => x.user_id).sort(), [1, 4], "ผู้บริหารทำเอง → แจ้งครูประจำชั้น+แอดมิน");
+  assert.match(n[0].message, /โทรศัพท์ · สถานะ: ติดต่อได้แล้ว/);
+  await api(env, drive, 4, `/api/student-tracking/${id}`, "PATCH", { status: "returned" });
+  assert.deepEqual(sent().filter((x) => x.kind === "status").map((x) => x.user_id).sort(), [1, 3]);
+  await api(env, drive, 4, `/api/student-tracking/${id}`, "PATCH", { notes: "แก้หมายเหตุ" });
+  assert.equal(sent().filter((x) => x.kind === "status").length, 2, "แก้ข้อมูลอื่นไม่แจ้ง");
+  assert(!sent().some((x) => x.message.includes("เด็กชาย")), "ไม่มีชื่อนักเรียนในแจ้งเตือน");
+
+  // เคสค้าง: เปิดเคสใหม่ (ห้อง ป.5/1 ไม่มีครูประจำชั้น) และเคส ป.4/2 ที่ไม่มีบันทึกเกิน 7 วัน
+  const { trackingReminders } = await import("../src/routes/student-tracking.js");
+  const stale = (await api(env, drive, 4, "/api/student-tracking", "POST", { student_id: 10, reason: "ขาดเรียนนาน" })).data.id;
+  const morning = Date.parse("2026-11-30T02:00:00Z"); // 09:00 น.
+  env.db.prepare("UPDATE student_tracking_cases SET created_at = '2026-11-18 01:00:00' WHERE id = ?").run(stale);
+  assert.equal(await trackingReminders(env, Date.parse("2026-11-29T22:00:00Z")), 0, "ก่อน 08:00 ไม่ส่ง");
+  assert.equal(await trackingReminders(env, morning), 1);
+  const r = sent().filter((x) => x.kind === "stale");
+  assert.deepEqual(r.map((x) => x.user_id), [1], "เตือนเฉพาะครูประจำชั้น");
+  assert.equal(r[0].message, "นักเรียน ป.4/2 · ไม่มีการติดตามมา 12 วัน โปรดติดตามต่อ");
+  assert.equal(await trackingReminders(env, morning + 3600e3), 0, "วันละครั้ง");
+  env.db.prepare("UPDATE student_tracking_state SET value = '2026-11-29'").run();
+  assert.equal(await trackingReminders(env, morning), 0, "เตือนแล้วภายใน 7 วันไม่ส่งซ้ำ");
+});
+
+test("กระดิ่งแสดงแจ้งเตือนติดตามนักเรียน (ไม่ส่ง LINE) และมีหมวดปิดได้บนมือถือ", async () => {
+  const { ensureTrackingSchema } = await import("../src/routes/student-tracking.js");
+  const { PUSH_CATEGORIES } = await import("../src/lib/push-feed.js");
+  const env = await fixture();
+  await ensureTrackingSchema(env);
+  env.raw.exec("INSERT INTO students(id,student_code,full_name,grade_level,classroom,status) VALUES (900,'T900','ทดสอบ','ป.4','2','enrolled')");
+  env.raw.exec("INSERT INTO student_tracking_cases(id,student_id,reason) VALUES (77,900,'ติดต่อไม่ได้')");
+  env.raw.exec("INSERT INTO student_tracking_notifications(case_id,user_id,kind,message,actor_id) VALUES (77,1,'create','เปิดเคสติดตามนักเรียน ป.4/2 · ติดต่อไม่ได้',2)");
+  const d = await (await call(env, "/api/notifications")).json();
+  const item = d.notifications.find((x) => x.message_key.startsWith("tracking:"));
+  assert.ok(item, "แสดงในกระดิ่ง");
+  assert.equal(item.url, "/student-tracking.html?case=77"); assert.match(item.title, /ติดตามนักเรียน/);
+  const { unreadNotificationsFor } = await import("../src/routes/notifications.js");
+  const raw = (await unreadNotificationsFor(env, { id: 1, role: "superadmin" }, 50, { forLine: true })).find((x) => x.message_key.startsWith("tracking:"));
+  assert.equal(Number(raw.line_ok), 0, "ไม่ส่ง LINE");
+  assert(PUSH_CATEGORIES.some((c) => c.key === "tracking" && c.prefixes.includes("tracking:")));
 });
