@@ -186,18 +186,23 @@ export async function archiveState(env, year) {
   return env.DB.prepare('SELECT * FROM lesson_plan_archive_state WHERE year_be = ?').bind(year).first();
 }
 
-// ภาคเรียนเสมือนของปีย้อนหลัง (ปีที่ไม่มีใน academic_terms)
-export function archiveTerms(env, realTerms) {
-  const realYears = new Set(realTerms.map((t) => Number(t.year_be)));
-  return archiveYears(env).filter((y) => !realYears.has(y)).sort((a, b) => b - a)
+// ภาคเรียนเสมือนของปีย้อนหลัง: ไฟล์จากโฟลเดอร์ Drive "แผนการสอน" ถือเป็นงานย้อนหลังทั้งหมด แม้ปีนั้นมีภาคเรียนจริง (เช่น 2569)
+// ภาคเรียนจริงแสดงเฉพาะไฟล์ที่ครูอัพผ่าน teachingmedia (คำสั่งผู้ใช้ 30 พ.ย. 2569)
+export function archiveTerms(env) {
+  return archiveYears(env).sort((a, b) => b - a)
     .flatMap((y) => [2, 1].map((n) => ({ id: virtualTermId(y, n), term_number: n, status: 'archive', year_be: y })));
 }
+
+// ปีที่ไฟล์ไม่ระบุภาค (ชื่อโฟลเดอร์/ไฟล์ไม่มีภาค/เทอม) นับเป็นภาคเรียนที่ 1 — ปีอื่นแสดงทั้งสองภาค (คำสั่งผู้ใช้ 30 พ.ย. 2569)
+export const UNSPECIFIED_TERM1_YEARS = new Set([2569]);
+const termFilter = (year, termNumber) => UNSPECIFIED_TERM1_YEARS.has(Number(year)) && Number(termNumber) !== 1
+  ? 'f.term_number = ?2' : '(f.term_number = ?2 OR f.term_number IS NULL)';
 
 // ครู → วิชา (กลุ่มสาระ) → หน่วย → ไฟล์ ของภาคเรียนนั้น (ไฟล์ที่ไม่ระบุภาคแสดงทุกภาคของปี)
 export async function archiveTeachers(env, year, termNumber) {
   await ensureArchiveSchema(env);
   const { results } = await env.DB.prepare(`SELECT f.* FROM lesson_plan_archive_files f
-    WHERE f.year_be = ? AND (f.term_number = ? OR f.term_number IS NULL) ORDER BY f.subject_group, f.unit_no, f.file_name`).bind(year, termNumber).all();
+    WHERE f.year_be = ?1 AND ${termFilter(year, termNumber)} ORDER BY f.subject_group, f.unit_no, f.file_name`).bind(year, termNumber).all();
   // จับคู่ครูตอนแสดงผลด้วย (บัญชี/กติกาจับคู่ที่เพิ่มภายหลังมีผลทันทีโดยไม่ต้องซิงค์ใหม่)
   const index = await teacherIndex(env), names = new Map();
   const { results: users } = await env.DB.prepare('SELECT id, full_name FROM users').all().catch(() => ({ results: [] }));
