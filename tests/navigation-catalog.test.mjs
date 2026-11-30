@@ -54,12 +54,14 @@ test('merged work API preserves filters, summaries, and record permissions',asyn
  (3,'academic','8','ตาราง','Unrelated','','','planned','normal',NULL,'2026-10-01',1,1,1,1);`);
  const source=fs.readFileSync('src/index.js','utf8'),a=source.indexOf('async function handleListWorkRecords('),b=source.indexOf('async function handleGetWorkRecord',a);
  let user={id:1,role:'teacher'};
- const context=vm.createContext({URL,workScopeCondition,getCurrentUser:async()=>user,jsonResponse:(body,status=200)=>({body,status}),cleanText:(v)=>String(v??'').trim(),WORK_RECORD_AREAS:new Set(['staff','personnel','academic']),WORK_RECORD_STATUSES:['planned','in_progress','waiting','completed','cancelled'],getCurrentAcademicPeriod:async()=>null,isAdmin:()=>false,canManageWorkRecord:(u,r)=>u.id===r.created_by});vm.runInContext(source.slice(a,b),context);
+ let blocked=[];
+ const context=vm.createContext({URL,workScopeCondition,blockedDepartments:async()=>blocked,getCurrentUser:async()=>user,jsonResponse:(body,status=200)=>({body,status}),cleanText:(v)=>String(v??'').trim(),WORK_RECORD_AREAS:new Set(['staff','personnel','academic']),WORK_RECORD_STATUSES:['planned','in_progress','waiting','completed','cancelled'],getCurrentAcademicPeriod:async()=>null,isAdmin:()=>false,canManageWorkRecord:(u,r)=>u.id===r.created_by});vm.runInContext(source.slice(a,b),context);
  const env={DB:{prepare(sql){let args=[];return {bind(...values){args=values;return this;},async all(){return {results:db.prepare(sql).all(...args)};},async first(){return db.prepare(sql).get(...args);}};}}};
  const call=query=>context.handleListWorkRecords({url:'https://school.test/api/work-records?area=personnel&topic=6,7&scope=personnel-development'+query},env);
  const all=await call('');assert.equal(all.status,200);assert.equal(all.body.records.length,2);assert.equal(all.body.summary.total,2);assert.equal(all.body.records.find(r=>r.id===1).can_manage,true);assert.equal(all.body.records.find(r=>r.id===2).can_manage,false);
  const planned=await call('&status=planned&academic_year_id=1');assert.equal(planned.body.records.length,1);assert.equal(planned.body.records[0].area,'staff');assert.equal(planned.body.summary.total,2);
  const found=await call('&q=Legacy');assert.equal(found.body.records.length,1);assert.equal(found.body.summary.total,1);
+ blocked=['personnel'];const outsider=await call('');assert.deepEqual(outsider.body.records.map(r=>r.id),[1],'คนนอกฝ่ายบุคคลเห็นเฉพาะรายการที่ไม่ใช่ของฝ่าย/ของตน');assert.equal(outsider.body.summary.total,1);blocked=[];
  user=null;assert.equal((await call('')).status,401);user={id:1,role:'teacher'};assert.equal((await context.handleListWorkRecords({url:'https://school.test/api/work-records?scope=invalid'},env)).status,400);db.close();
 });
 

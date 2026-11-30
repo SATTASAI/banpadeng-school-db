@@ -11,6 +11,7 @@ import {EVALUATION_ORIGIN} from './evaluation/session-link.js';
 import { workScopeCondition } from "./lib/work-scopes.js";
 import {handleDepartmentStaffRoute, ensureDepartmentStaff} from './routes/department-staff.js';
 import {handleNavVisibilityRoute} from './routes/nav-visibility.js';
+import {DEPARTMENT_DENIED,blockedDepartments,canAccessDepartment,workRecordAllowed,departmentOfPage,departmentOfApi,ownsProjectIn} from './lib/department-access.js';
 import {handleShortcutsRoute} from './routes/shortcuts.js';
 import {handleFeedbackRoute} from './routes/feedback.js';
 import {handleLeaveRoute} from './routes/leave.js';
@@ -1911,11 +1912,13 @@ async function handleListProjects(request, env, department) {
   const user = await getCurrentUser(request, env);
   if (!user || !user.role) return jsonResponse({ error: "กรุณาเข้าสู่ระบบ" }, 401);
   if (!DEPARTMENTS.includes(department)) return jsonResponse({ error: "ไม่พบฝ่ายงานนี้" }, 404);
+  // คนนอกฝ่าย: เห็นเฉพาะโครงการที่ตนเป็นผู้รับผิดชอบ
+  const ownOnly = !(await canAccessDepartment(env, user, department));
 
   const { results: projects } = await env.DB.prepare(
-    `SELECT p.*, COALESCE(p.management_area,p.department) AS effective_department FROM projects p WHERE COALESCE(p.management_area,p.department) = ? AND ${projectVisibility(user).sql} ORDER BY p.status ASC, p.created_at DESC`
+    `SELECT p.*, COALESCE(p.management_area,p.department) AS effective_department FROM projects p WHERE COALESCE(p.management_area,p.department) = ? AND ${projectVisibility(user).sql}${ownOnly ? " AND p.id IN (SELECT project_id FROM project_owners WHERE user_id=?)" : ""} ORDER BY p.status ASC, p.created_at DESC`
   )
-    .bind(department,...projectVisibility(user).values)
+    .bind(department,...projectVisibility(user).values,...(ownOnly ? [user.id] : []))
     .all();
 
   if (projects.length === 0) return jsonResponse({ projects: [] });
@@ -1931,7 +1934,7 @@ async function handleListProjects(request, env, department) {
   }
 
   const snapshots = await projectWorkflowSnapshots(env, user, department);
-  const enriched = snapshots.map((p) => ({ ...p, owners: ownersByProject[p.id] || [] }));
+  const enriched = snapshots.filter((p) => !ownOnly || ids.includes(p.id)).map((p) => ({ ...p, owners: ownersByProject[p.id] || [] }));
   return jsonResponse({ projects: enriched });
 }
 
@@ -1940,6 +1943,8 @@ async function handleCreateProject(request, env, department) {
   const user = await getCurrentUser(request, env);
   if (!user || !user.role) return jsonResponse({ error: "กรุณาเข้าสู่ระบบ" }, 401);
   if (!DEPARTMENTS.includes(department)) return jsonResponse({ error: "ไม่พบฝ่ายงานนี้" }, 404);
+  // คนนอกฝ่ายสร้างโครงการของฝ่ายไม่ได้ ยกเว้นเป็นผู้รับผิดชอบโครงการของฝ่ายนั้นอยู่แล้ว (เปิดหน้าโครงการฝ่ายนั้นได้)
+  if (!(await canAccessDepartment(env, user, department)) && !(await ownsProjectIn(env, user, department))) return jsonResponse({ error: DEPARTMENT_DENIED }, 403);
 
   let body;
   try {
@@ -2296,6 +2301,7 @@ async function handleListTopics(request, env, department) {
   const user = await getCurrentUser(request, env);
   if (!user || !user.role) return jsonResponse({ error: "กรุณาเข้าสู่ระบบ" }, 401);
   if (!DEPARTMENTS.includes(department)) return jsonResponse({ error: "ไม่พบฝ่ายงานนี้" }, 404);
+  if (!(await canAccessDepartment(env, user, department))) return jsonResponse({ topics: [] });
 
   const { results } = await env.DB.prepare(
     "SELECT *, COALESCE(management_area,department) AS effective_department FROM work_topics WHERE COALESCE(management_area,department) = ? ORDER BY title"
@@ -2489,6 +2495,12 @@ async function handleListWorkRecords(request, env) {
 
   const baseConditions = ["1=1"];
   const baseBinds = [];
+  // ฝ่ายที่เข้าไม่ได้: เห็นเฉพาะรายการที่ตนสร้างหรือรับผิดชอบ
+  const blocked = await blockedDepartments(env, user);
+  if (blocked.length) {
+    baseConditions.push(`(w.area NOT IN (${blocked.map(() => "?").join(",")}) OR w.created_by=? OR w.responsible_user_id=?)`);
+    baseBinds.push(...blocked, user.id, user.id);
+  }
   if (scopeCondition) { baseConditions.push(scopeCondition.sql); baseBinds.push(...scopeCondition.binds); }
   else if (area) { baseConditions.push("w.area=?"); baseBinds.push(area); }
   if (!scopeCondition && topicKeys.length) {
@@ -2544,6 +2556,7 @@ async function handleGetWorkRecord(request, env, recordId) {
     LEFT JOIN academic_years y ON y.id=w.academic_year_id LEFT JOIN academic_terms t ON t.id=w.academic_term_id
     LEFT JOIN file_attachments a ON a.entity_type='work_record' AND a.entity_id=w.id WHERE w.id=?`).bind(recordId).first();
   if (!record) return jsonResponse({ error: "ไม่พบรายการงาน" }, 404);
+  if (!workRecordAllowed(user, await blockedDepartments(env, user), record)) return jsonResponse({ error: DEPARTMENT_DENIED }, 403);
   const { results: updates } = await env.DB.prepare(`SELECT x.*,u.full_name AS created_by_name
     FROM work_record_updates x LEFT JOIN users u ON u.id=x.created_by
     WHERE x.work_record_id=? ORDER BY x.created_at DESC,x.id DESC`).bind(recordId).all();
@@ -2564,6 +2577,7 @@ async function handleCreateWorkRecord(request, env) {
   const startDate = cleanText(body.start_date, 10);
   const dueDate = cleanText(body.due_date, 10);
   if (!WORK_RECORD_AREAS.has(area)) return jsonResponse({ error: "หมวดงานไม่ถูกต้อง" }, 400);
+  if (!(await canAccessDepartment(env, user, area))) return jsonResponse({ error: DEPARTMENT_DENIED }, 403);
   if (!topicKey || !topicLabel || !title) return jsonResponse({ error: "กรุณาระบุหัวข้องานและชื่อรายการ" }, 400);
   if (!validIsoDateOrEmpty(startDate) || !validIsoDateOrEmpty(dueDate) || (startDate && dueDate && startDate > dueDate)) {
     return jsonResponse({ error: "ช่วงวันที่ไม่ถูกต้อง" }, 400);
@@ -2593,6 +2607,7 @@ async function handleUpdateWorkRecord(request, env, recordId) {
   const existing = await env.DB.prepare("SELECT * FROM work_records WHERE id=?").bind(recordId).first();
   if (!existing) return jsonResponse({ error: "ไม่พบรายการงาน" }, 404);
   if (!canManageWorkRecord(user, existing)) return jsonResponse({ error: "ไม่มีสิทธิ์แก้ไขรายการนี้" }, 403);
+  if (!workRecordAllowed(user, await blockedDepartments(env, user), existing)) return jsonResponse({ error: DEPARTMENT_DENIED }, 403);
   const body = await request.json().catch(() => null);
   if (!body) return jsonResponse({ error: "รูปแบบข้อมูลไม่ถูกต้อง" }, 400);
   const title = body.title === undefined ? existing.title : cleanText(body.title,240);
@@ -3883,8 +3898,8 @@ async function handleUploadAttachment(request, env, entityType, entityId) {
     canUpload = !!maintenance && (canManageMaintenance(user) || maintenance.reported_by===user.id || maintenance.assigned_to===user.id);
   }
   if (entityType === "work_record") {
-    const workRecord = await env.DB.prepare("SELECT created_by,responsible_user_id FROM work_records WHERE id=?").bind(entityId).first();
-    canUpload = !!workRecord && canManageWorkRecord(user, workRecord);
+    const workRecord = await env.DB.prepare("SELECT area,created_by,responsible_user_id FROM work_records WHERE id=?").bind(entityId).first();
+    canUpload = !!workRecord && canManageWorkRecord(user, workRecord) && workRecordAllowed(user, await blockedDepartments(env, user), workRecord);
   }
   const supportingDocument = entityType === "document" ? await env.DB.prepare("SELECT id FROM budget_supporting_documents WHERE native_document_id=?").bind(entityId).first() : null;
   if (supportingDocument) canUpload = await canAccessBudgetSupportingDocument(env,user,supportingDocument.id);
@@ -4087,6 +4102,10 @@ async function handleDownloadAttachment(request, env, attachmentId) {
   if (!user || !user.role) return jsonResponse({ error: "กรุณาเข้าสู่ระบบ" },401);
   const attachment = await env.DB.prepare("SELECT * FROM file_attachments WHERE id=?").bind(attachmentId).first();
   if (!attachment) return jsonResponse({ error: "ไม่พบไฟล์แนบ" },404);
+  if (attachment.entity_type === "work_record") {
+    const record = await env.DB.prepare("SELECT area,created_by,responsible_user_id FROM work_records WHERE id=?").bind(attachment.entity_id).first();
+    if (!workRecordAllowed(user, await blockedDepartments(env, user), record)) return jsonResponse({ error: DEPARTMENT_DENIED },403);
+  }
 
   if (attachment.entity_type === "document") {
     const document = await env.DB.prepare("SELECT uploaded_by,access_level FROM documents WHERE id=?").bind(attachment.entity_id).first();
@@ -4812,6 +4831,12 @@ const app = {
         const viewer = await getCurrentUser(request, env).catch(() => null);
         if (viewer?.role === "viewer" && !viewerMayAccess(method, pathname)) return jsonResponse(VIEWER_BLOCKED, 403);
       }
+      // API ของฝ่ายทั้ง endpoint: คนนอกฝ่ายเรียกไม่ได้ (กติกาเดียวกับเมนูฝ่าย)
+      const apiDepartment = departmentOfApi(pathname, method);
+      if (apiDepartment) {
+        const deptUser = await getCurrentUser(request, env);
+        if (deptUser?.role && !(await canAccessDepartment(env, deptUser, apiDepartment))) return jsonResponse({ error: DEPARTMENT_DENIED }, 403);
+      }
 
       const transferNoticeResponse = await handleTransferNotices(request, env, pathname, method);
       if (transferNoticeResponse) return transferNoticeResponse;
@@ -5150,6 +5175,20 @@ const app = {
       return jsonResponse({ error: "เกิดข้อผิดพลาดภายในระบบ" }, 500);
     }
 
+    // หน้าเว็บของฝ่าย: คนนอกฝ่ายเปิดลิงก์ตรงไม่ได้ (ยังไม่เข้าสู่ระบบ = ให้หน้าพาไปล็อกอินตามเดิม)
+    const pageDepartment = (request.method === "GET" || request.method === "HEAD") ? departmentOfPage(url) : null;
+    if (pageDepartment) {
+      try {
+        const pageUser = await getCurrentUser(request, env);
+        if (pageUser?.role && !(await canAccessDepartment(env, pageUser, pageDepartment))
+          && !(url.pathname.replace(/\.html$/, "") === "/department" && await ownsProjectIn(env, pageUser, pageDepartment))) {
+          return Response.redirect(new URL("/dashboard.html?denied=department", url.origin), 302);
+        }
+      } catch (err) {
+        const quota = databaseQuotaResponse(err); if (quota) return quota;
+        return new Response("เกิดข้อผิดพลาดภายในระบบ", { status: 500, headers: { "Content-Type": "text/plain; charset=utf-8" } });
+      }
+    }
     // ทุก path อื่นๆ ให้เสิร์ฟไฟล์หน้าเว็บจากโฟลเดอร์ public/ ตามปกติ
     return env.ASSETS.fetch(request);
   },
