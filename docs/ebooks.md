@@ -4,7 +4,7 @@
 
 ## แหล่งไฟล์
 
-- ซิงค์อัตโนมัติจากโฟลเดอร์ Google Drive `EBOOK_DRIVE_FOLDER_ID` (ไม่ตั้ง = `1DcH7USSmiA0NABxotIHsFxDqd1K3MFLX`)
+- ซิงค์อัตโนมัติจากโฟลเดอร์ Google Drive `EBOOK_DRIVE_FOLDER_ID` (ไม่ตั้ง = `1UxDkLNSE3G4TLhxVGGQbUgosvP7JvTsm`)
 - บัญชี Drive ของระบบ (`GOOGLE_DRIVE_REFRESH_TOKEN`) ต้องเปิดโฟลเดอร์นี้ได้ — ถ้าไม่ใช่เจ้าของ ให้แชร์โฟลเดอร์ให้บัญชีนั้น
 - เพิ่ม/ลบ/แก้ไฟล์ใน Drive แล้วขึ้นระบบทันทีเมื่อเปิดหน้า · โฟลเดอร์ย่อย (ลึกสุด 4 ชั้น) = หมวด · รับเฉพาะ PDF และ Word (.docx/.doc/Google Docs)
 - ไฟล์ PDF และ Word ชื่อเดียวกันในโฟลเดอร์เดียวกัน (ไม่สนช่องว่าง/ขีด/จุด) = เล่มเดียว
