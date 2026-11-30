@@ -80,18 +80,26 @@ async function progress(env, url, opts) {
   return jsonResponse({ term, terms, teachers: list, archive });
 }
 
-// โหลดไฟล์จากโฟลเดอร์ Drive "แผนการสอน" ของปีนั้น — ซิงค์อัตโนมัติจนกว่าจะสำเร็จครั้งแรก (ผิดพลาดบันทึกสาเหตุไว้)
-async function loadArchive(env, term, { drive, canSync }) {
-  let state = await archiveState(env, term.year_be), syncError = null;
-  if (!state?.synced_at && !drive.ready(env)) {
-    try { await syncArchive(env, drive, term.year_be); state = await archiveState(env, term.year_be); }
-    catch (e) {
-      syncError = `ดึงรายการแผนการสอนจาก Google Drive ไม่สำเร็จ: ${String(e.message).slice(0, 300)}`;
-      await recordSyncError(env, term.year_be, syncError);
-    }
-  }
+// โหลดไฟล์จากโฟลเดอร์ Drive "แผนการสอน" ของปีนั้น — ยังไม่เคยดึงสำเร็จ = เริ่มดึงเบื้องหลัง แล้วตอบจากรายการที่มีทันที (ผิดพลาดบันทึกสาเหตุไว้)
+// ดึงจาก Drive เบื้องหลัง (ctx.waitUntil) ไม่ให้หน้ารอ · กันดึงซ้ำซ้อนในเครื่องเดียวกันภายใน 5 นาที
+const SYNC_GAP_MS = 5 * 60 * 1000;
+const syncStarted = new WeakMap();
+export function startBackgroundSync(env, drive, year, ctx, now = Date.now()) {
+  if (!ctx?.waitUntil) return false;
+  if (!syncStarted.has(env.DB)) syncStarted.set(env.DB, new Map());
+  const started = syncStarted.get(env.DB);
+  if (now - (started.get(year) || 0) < SYNC_GAP_MS) return false;
+  started.set(year, now);
+  ctx.waitUntil(syncArchive(env, drive, year).catch((e) =>
+    recordSyncError(env, year, `ดึงรายการแผนการสอนจาก Google Drive ไม่สำเร็จ: ${String(e.message).slice(0, 300)}`)));
+  return true;
+}
+
+async function loadArchive(env, term, { drive, canSync, ctx }) {
+  const state = await archiveState(env, term.year_be);
+  const syncing = !state?.synced_at && !drive.ready(env) && startBackgroundSync(env, drive, term.year_be, ctx);
   const teachers = await archiveTeachers(env, term.year_be, term.term_number);
-  return { teachers, archive: { year_be: term.year_be, synced_at: state?.synced_at || null, files: state?.files || 0, unmatched: state?.unmatched || 0, can_sync: canSync, error: syncError } };
+  return { teachers, archive: { year_be: term.year_be, synced_at: state?.synced_at || null, files: state?.files || 0, unmatched: state?.unmatched || 0, can_sync: canSync, syncing, error: state?.synced_at ? null : state?.error || null } };
 }
 
 // ปีย้อนหลังจากโฟลเดอร์ Drive "แผนการสอน" — ซิงค์อัตโนมัติครั้งแรกที่เปิด และกดซิงค์ใหม่ได้
@@ -171,7 +179,7 @@ async function servePreview(env, drive, row, url) {
   return new Response(res.body, { headers: { 'Content-Type': 'application/pdf', 'Content-Disposition': disposition('inline', `${row.title}.pdf`), 'Cache-Control': 'private, max-age=300', 'X-Content-Type-Options': 'nosniff' } });
 }
 
-export async function handleLessonPlansRoute(request, env, pathname, method, drive) {
+export async function handleLessonPlansRoute(request, env, pathname, method, drive, ctx) {
   if (!pathname.startsWith('/api/lesson-plans/')) return null;
   const user = await getCurrentUser(request, env);
   if (!user) return jsonResponse({ error: 'กรุณาเข้าสู่ระบบ' }, 401);
@@ -198,7 +206,7 @@ export async function handleLessonPlansRoute(request, env, pathname, method, dri
   if (method !== 'GET') return jsonResponse({ error: 'ดูได้อย่างเดียว แก้ไขหรือลบไม่ได้' }, 405);
   if (!allowed) return jsonResponse({ error: 'เฉพาะผู้บริหาร หัวหน้าฝ่ายวิชาการ และผู้ดูแลระบบ' }, 403);
   const url = new URL(request.url);
-  if (sub === 'progress') return progress(env, url, { drive, canSync });
+  if (sub === 'progress') return progress(env, url, { drive, canSync, ctx });
   const m = /^(files|preview)\/(a?)(\d+)$/.exec(sub);
   if (m) {
     const row = m[2] ? await archiveRow(env, Number(m[3])).then((r) => r && { ...r, archive: true }) : await planRow(env, Number(m[3]));
