@@ -95,7 +95,7 @@ async function ensureSchema(env){
     AND EXISTS(SELECT 1 FROM substitute_assignments a WHERE a.absence_date=NEW.absence_date
       AND a.period=NEW.period AND a.substitute_teacher_id=NEW.substitute_teacher_id AND a.id<>NEW.id)
     BEGIN SELECT RAISE(ABORT,'UNIQUE constraint failed: substitute_assignments collision'); END`).run();
-  // บันทึกการยกเลิก/เปลี่ยนครูสอนแทน — ใช้แจ้งครูที่ถูกยกเลิก (กระดิ่ง + LINE) และเป็นประวัติ
+  // บันทึกการยกเลิก/เปลี่ยนครูสอนแทน — ใช้แจ้งครูที่ถูกยกเลิก (กระดิ่ง + มือถือ) และเป็นประวัติ
   await env.DB.prepare(`CREATE TABLE IF NOT EXISTS substitute_cancellations (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     assignment_id INTEGER NOT NULL, substitute_teacher_id INTEGER NOT NULL REFERENCES personnel_records(id),

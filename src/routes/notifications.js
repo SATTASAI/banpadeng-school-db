@@ -16,7 +16,7 @@ export async function optionalFeedTables(env){
  const {results}=await env.DB.prepare(`SELECT name FROM sqlite_master WHERE type='table' AND name IN (${OPTIONAL_TABLES.map(()=>'?').join(',')})`).bind(...OPTIONAL_TABLES).all();
  return new Set(results.map(r=>r.name));
 }
-function feed(env,user,personnelHead,director,tables=new Set(),forLine=false,forDelivery=false,personnelMember=false){
+function feed(env,user,personnelHead,director,tables=new Set(),forDelivery=false,personnelMember=false){
  const extra=[],extraValues=[];
  if(['substitute_assignments','substitute_absences','timetable_entries','personnel_accounts','personnel_records'].every(t=>tables.has(t))){
   extra.push(`SELECT 'substitute:'||a.id||':'||a.substitute_teacher_id,'สอนแทน',
@@ -40,9 +40,9 @@ function feed(env,user,personnelHead,director,tables=new Set(),forLine=false,for
  FROM supervision_notifications n JOIN supervision_requests r ON r.id=n.request_id WHERE n.user_id=?`);tertiaryValues.push(user.id);}
  if(tables.has('security_notifications')){tertiaryTerms.push(`SELECT 'security:'||n.id,'ความปลอดภัยบัญชี',n.message,n.created_at,'/account.html#devices',n.read_at,NULL,1
  FROM security_notifications n WHERE n.user_id=?`);tertiaryValues.push(user.id);}
- // แจ้งซ่อม (LINE ส่งแยกอยู่แล้ว จึงไม่รวมใน feed ของ LINE)
+ // แจ้งซ่อม
  // หัวหน้าฝ่ายบริหารทั่วไป: แจ้งใหม่รอมอบหมาย / ซ่อมเสร็จรอตรวจรับ · ผู้รับมอบหมาย: งานที่ได้รับ · ผู้แจ้ง: ซ่อมเสร็จแล้ว
- if(!forLine&&['maintenance_requests','maintenance_updates','department_staff','personnel_records','personnel_accounts'].every(t=>tables.has(t))){tertiaryTerms.push(`SELECT 'maintenance:'||x.id||':'||x.role||':'||x.stamp,x.title,x.request_no||' · '||x.mtitle,x.stamp,'/maintenance.html?request='||x.id,NULL,NULL,1 FROM (
+ if(['maintenance_requests','maintenance_updates','department_staff','personnel_records','personnel_accounts'].every(t=>tables.has(t))){tertiaryTerms.push(`SELECT 'maintenance:'||x.id||':'||x.role||':'||x.stamp,x.title,x.request_no||' · '||x.mtitle,x.stamp,'/maintenance.html?request='||x.id,NULL,NULL,1 FROM (
  SELECT m.id,m.request_no,m.title mtitle,
   CASE WHEN me.head=1 AND m.status='reported' THEN 'head-new' WHEN me.head=1 AND m.status='completed' THEN 'head-done' WHEN m.status='assigned' AND m.assigned_to=me.uid THEN 'assignee' ELSE 'reporter' END role,
   CASE WHEN me.head=1 AND m.status='reported' THEN 'แจ้งซ่อมใหม่ รอมอบหมาย' WHEN me.head=1 AND m.status='completed' THEN 'ซ่อมเสร็จแล้ว รอตรวจรับ' WHEN m.status='assigned' AND m.assigned_to=me.uid THEN 'ได้รับมอบหมายงานซ่อม' ELSE 'งานที่คุณแจ้งซ่อมเสร็จแล้ว' END title,
@@ -67,7 +67,7 @@ function feed(env,user,personnelHead,director,tables=new Set(),forLine=false,for
  }
  // Preliminary notices share the registry permission boundary. Keep a separate
  // CTE so D1 compound-select limits do not grow with the other optional feeds.
- const transferNotices=!forLine&&tables.has('student_transfer_notices')&&tables.has('student_transfer_access');
+ const transferNotices=tables.has('student_transfer_notices')&&tables.has('student_transfer_access');
  // นำเข้ารายชื่อนักเรียน (DMC) ที่ระบบเกรด: ข้อมูลไม่ตรงหลายช่อง → แจ้งผู้ดูแลระบบจนกว่าจะตรวจ (ไม่แสดงชื่อนักเรียนในแจ้งเตือน)
  // รวมไว้ใน CTE เดียวกับแจ้งย้าย เพื่อไม่ให้จำนวน compound select ของ D1 เกิน
  const studentMatch=tables.has('gr_student_match_reviews')&&user.role==='superadmin';
@@ -102,7 +102,7 @@ function feed(env,user,personnelHead,director,tables=new Set(),forLine=false,for
  FROM official_duties d WHERE d.user_id=? AND d.status='acknowledged' AND COALESCE(d.acknowledged_by,0)<>d.user_id`);
  if(feedbackFeed)dutyTerms.push(`SELECT 'feedback:'||f.id,'ข้อเสนอแนะใหม่ (ไม่ระบุชื่อ)',substr(f.message,1,120),f.created_at,'/feedback.html',NULL,NULL,1
  FROM anonymous_feedback f WHERE f.created_at>=datetime('now','-30 days')`);
- // ติดตามนักเรียน: กระดิ่ง + มือถือ (ไม่ส่ง LINE) · ธีมสีส้ม · ไม่มีชื่อนักเรียนในข้อความ
+ // ติดตามนักเรียน: กระดิ่ง + มือถือ · ธีมสีส้ม · ไม่มีชื่อนักเรียนในข้อความ
  const tracking=tables.has('student_tracking_notifications');
  if(tracking)dutyTerms.push(`SELECT 'tracking:'||n.id,CASE n.kind WHEN 'stale' THEN '🟠 เตือนติดตามนักเรียน' ELSE '🟠 ติดตามนักเรียน' END,n.message,n.created_at,'/student-tracking.html?case='||n.case_id,n.read_at,n.actor_id,0
  FROM student_tracking_notifications n WHERE n.user_id=? AND n.created_at>=datetime('now','-30 days')`);
@@ -119,6 +119,7 @@ function feed(env,user,personnelHead,director,tables=new Set(),forLine=false,for
  SELECT 'project:'||n.id message_key,'โครงการ: '||p.name title,v.message message,v.created_at created_at,
  CASE WHEN v.event_type='receive' AND EXISTS(SELECT 1 FROM budget_role_assignments a WHERE a.user_id=n.user_id AND a.role_key IN ('procurement_officer','procurement_officer_2') AND a.department='') THEN '/procurement.html?expense='||v.expense_id WHEN n.audience='notice_procurement' THEN '/api/project-documents/requests/'||v.expense_id||'/memo' WHEN n.audience IN ('finance','notice_finance') THEN '/budget.html?view=otherProjects&project='||p.id ELSE '/project-documents.html?project='||p.id END url,n.read_at read_at,
  v.actor_id actor_id,
+ -- line_ok: คอลัมน์เดิมจากยุค LINE (ไม่ใช้แล้ว) คงไว้เพราะทุก UNION ใน feed ต้องมีจำนวนคอลัมน์เท่ากัน
  CASE WHEN n.audience IN ('notice','notice_finance','notice_procurement') THEN 0 WHEN n.audience<>'finance' THEN 1
   WHEN EXISTS(SELECT 1 FROM budget_role_assignments f WHERE f.role_key IN ${FINANCE_ROLE_SQL} AND f.department='' AND f.user_id=n.user_id) THEN 1
   WHEN NOT EXISTS(SELECT 1 FROM budget_role_assignments f WHERE f.role_key IN ${FINANCE_ROLE_SQL} AND f.department='') AND ?=1 THEN 1 ELSE 0 END line_ok
@@ -158,24 +159,24 @@ function feed(env,user,personnelHead,director,tables=new Set(),forLine=false,for
  FROM procurement_notifications n JOIN procurement_cases c ON c.id=n.case_id WHERE n.user_id=?
  ${extra.map(x=>'UNION ALL\n '+x).join('\n ')}
  )${tertiary}${transferCte}${dutyCte}, messages AS (SELECT * FROM primary_messages UNION ALL SELECT * FROM secondary_messages${supervision?' UNION ALL SELECT * FROM tertiary_messages':''}${transfers?' UNION ALL SELECT * FROM transfer_messages':''}${dutyTerms.length?' UNION ALL SELECT * FROM duty_messages':''}
- ) SELECT m.* FROM messages m WHERE (m.read_at IS NULL AND NOT EXISTS(SELECT 1 FROM notification_reads r WHERE r.user_id=? AND r.message_key=m.message_key))${forLine?" OR m.message_key LIKE 'leave:%'":''}${forLine||forDelivery?" OR m.message_key LIKE 'license:%'":''}${forDelivery?" OR m.message_key LIKE 'transfer-notice:%'":''}`;
+ ) SELECT m.* FROM messages m WHERE (m.read_at IS NULL AND NOT EXISTS(SELECT 1 FROM notification_reads r WHERE r.user_id=? AND r.message_key=m.message_key))${forDelivery?" OR m.message_key LIKE 'license:%'":''}${forDelivery?" OR m.message_key LIKE 'transfer-notice:%'":''}`;
  const executive=['executive','superadmin'].includes(user.role)?1:0;
  return {sql,values:[user.role==='superadmin'?1:0,user.id,isAdmin(user)?1:0,user.id,
  personnelHead?1:0,user.id,executive,user.id,
  user.role==='superadmin'?1:0,personnelHead?1:0,user.id,executive,user.id,
  user.id,user.id,director?1:0,user.id,user.id,...extraValues,...tertiaryValues,...(transferNotices?[user.id]:[]),...(duties?[director?1:0,user.id,personnelMember?1:0,user.id,user.id]:[]),...(tracking?[user.id]:[]),user.id]};
 }
-// รายการแจ้งเตือนที่ยังไม่อ่านของผู้ใช้หนึ่งคน (ใช้ร่วมกับการส่ง LINE)
-export async function unreadNotificationsFor(env,user,limit=50,{forLine=false,forDelivery=false}={}){
+// รายการแจ้งเตือนที่ยังไม่อ่านของผู้ใช้หนึ่งคน (ใช้ร่วมกับการส่งแจ้งเตือนมือถือ)
+export async function unreadNotificationsFor(env,user,limit=50,{forDelivery=false}={}){
  await ensure(env);await ensureProcurementSchema(env);await ensureLeaveData(env);await ensureStudentDeletionSchema(env);
- const q=feed(env,user,await isPersonnelHead(env,user),await isSchoolDirector(env,user),await optionalFeedTables(env),forLine,forDelivery,await isPersonnelMember(env,user));
- const {results}=await env.DB.prepare(`SELECT * FROM (${q.sql}) ORDER BY ${forLine||forDelivery?"(message_key LIKE 'license:%') DESC,":""}created_at DESC,message_key DESC LIMIT ?`).bind(...q.values,limit).all();
+ const q=feed(env,user,await isPersonnelHead(env,user),await isSchoolDirector(env,user),await optionalFeedTables(env),forDelivery,await isPersonnelMember(env,user));
+ const {results}=await env.DB.prepare(`SELECT * FROM (${q.sql}) ORDER BY ${forDelivery?"(message_key LIKE 'license:%') DESC,":""}created_at DESC,message_key DESC LIMIT ?`).bind(...q.values,limit).all();
  return results.map(({read_at,...r})=>r);
 }
 export async function handleNotifications(request,env,pathname,method){
  if(pathname!=='/api/notifications'&&pathname!=='/api/notifications/read')return null;
  const user=await getCurrentUser(request,env);if(!user?.role)return jsonResponse({error:'กรุณาเข้าสู่ระบบ'},401);
- await ensure(env);await ensureProcurementSchema(env);await ensureLeaveData(env);await ensureStudentDeletionSchema(env);const q=feed(env,user,await isPersonnelHead(env,user),await isSchoolDirector(env,user),await optionalFeedTables(env),false,false,await isPersonnelMember(env,user));
+ await ensure(env);await ensureProcurementSchema(env);await ensureLeaveData(env);await ensureStudentDeletionSchema(env);const q=feed(env,user,await isPersonnelHead(env,user),await isSchoolDirector(env,user),await optionalFeedTables(env),false,await isPersonnelMember(env,user));
  if(pathname==='/api/notifications'&&method==='GET'){
   await ensureFinanceQueueNotifications(env,user);
   const {results}=await env.DB.prepare(`SELECT *,COUNT(*) OVER() unread_count FROM (${q.sql}) ORDER BY created_at DESC,message_key DESC LIMIT 50`).bind(...q.values).all();

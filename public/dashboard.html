@@ -549,7 +549,6 @@ html[data-theme="dark"] .sec-head.sec-dot::after{box-shadow:0 0 0 2px #162230}
       <a href="/push-status.html" data-page="push-status" class="superadmin-only" style="display:none;"><span class="nav-number">🔔</span>การเชื่อมแจ้งเตือน</a>
       <a href="https://banpadengschool.ac.th/admin" target="_blank" rel="noopener noreferrer" class="admin-only" style="display:none;" title="เปิด Graphic Design for Developer ในแท็บใหม่"><span class="nav-number">WEB</span>จัดการเว็บไซต์</a>
       <a href="/admin-cleanup.html" data-page="admin-cleanup" class="superadmin-only nav-cleanup" style="display:none;"><span class="nav-number">☠</span>ล้างข้อมูลทดสอบ</a>
-      <a href="/line-settings.html" data-page="line-settings" class="superadmin-only" style="display:none;"><span class="nav-number">LINE</span>ตั้งค่า LINE</a>
       <div class="nav-label">นำเข้าข้อมูล</div>
       <a href="/import-center.html" data-page="imports" class="superadmin-only" style="display:none;"><span class="nav-number">IN</span>นำเข้าข้อมูล</a>
     </nav>
@@ -1026,9 +1025,8 @@ html[data-theme="dark"] .sec-head.sec-dot::after{box-shadow:0 0 0 2px #162230}
     {title:"งานนิเทศภายใน (ฝ่ายวิชาการ)",subtitle:"ปฏิทินการจอง ผลการนิเทศของครูทุกคน และผู้มีสิทธิ์ประเมินนิเทศ",page_key:"academic",url:"/supervision-admin.html?view=results",keywords:"งานนิเทศภายใน นิเทศ ผลนิเทศ ผู้ประเมินนิเทศ วิชาการ"},
     {title:"ผู้ใช้งานและสิทธิ์",subtitle:"กำหนดบทบาทผู้ใช้",page_key:"users",url:"/admin-users.html",keywords:"user role ผู้ใช้ สิทธิ์",admin_only:true},
     {title:"สำรองข้อมูลและความปลอดภัย",subtitle:"Audit log และการสำรองข้อมูล",page_key:"security",url:"/security.html",keywords:"backup log ความปลอดภัย",admin_only:true},
-    {title:"สถานะระบบ",subtitle:"Cloudflare D1, Drive, R2 และ LINE",page_key:"system-status",url:"/system-status.html",keywords:"quota usage โควตา cloudflare drive r2 line",admin_only:true},
+    {title:"สถานะระบบ",subtitle:"Cloudflare D1, Drive, R2 และแจ้งเตือนมือถือ",page_key:"system-status",url:"/system-status.html",keywords:"quota usage โควตา cloudflare drive r2 line",admin_only:true},
     {title:"จัดการเว็บไซต์",subtitle:"Graphic Design for Developer",page_key:"graphic-designer",url:"https://banpadengschool.ac.th/admin",keywords:"website graphic design developer canvas layers assets tokens code",admin_only:true,external:true},
-    {title:"ตั้งค่าการแจ้งเตือน LINE",subtitle:"เชื่อมต่อ LINE Official Account และกลุ่มปลายทาง",page_key:"line-settings",url:"/line-settings.html",keywords:"line webhook token target แจ้งเตือน",superadmin_only:true},
   ].map(item => ({...item, keywords: `${item.title} ${item.keywords}`, title: SchoolNavigation.labels[item.page_key] && SchoolNavigation.canonicalUrl(item.url) === PAGE_URLS[item.page_key] ? SchoolNavigation.labels[item.page_key] : item.title, url: SchoolNavigation.canonicalUrl(item.url)}));
   let dashboardUser=null,globalSearchItems=[],globalSearchActive=-1,globalSearchTimer=null,globalSearchVersion=0;
 

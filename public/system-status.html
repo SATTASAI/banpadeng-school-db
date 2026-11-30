@@ -45,7 +45,7 @@
   <section class="health-hero skeleton" id="healthHero">
     <div>
       <div class="hero-status"><span class="hero-light" id="overallLight"></span><h2 id="overallTitle">กำลังตรวจสอบระบบ...</h2></div>
-      <p id="overallCopy">ระบบกำลังติดต่อ Cloudflare D1, R2, Google Drive และ LINE</p>
+      <p id="overallCopy">ระบบกำลังติดต่อ Cloudflare D1, R2, Google Drive และระบบแจ้งเตือน</p>
     </div>
     <div class="hero-meta">
       <div class="meta-box"><span>ตรวจสอบล่าสุด</span><strong id="checkedAt">—</strong></div>
@@ -59,7 +59,7 @@
     <article class="service-card" id="workerCard"></article>
     <article class="service-card" id="d1Card"></article>
     <article class="service-card" id="driveCard"></article>
-    <article class="service-card" id="lineCard"></article>
+    <article class="service-card" id="pushCard"></article>
     <article class="service-card" id="r2Card"></article>
     <article class="service-card" id="jobsCard"></article>
     <article class="service-card data-card" id="dataCard"></article>
@@ -70,7 +70,6 @@
         <div class="advice-item">85% วางแผนอัปเกรดหรือย้ายข้อมูลภายในรอบงบประมาณ</div>
         <div class="advice-item">95% หยุดงานอัปโหลดที่ไม่เร่งด่วนและดำเนินการทันที</div>
         <div class="advice-item">แผน Workers Paid รวม 10 ล้าน request/เดือน ตรวจยอดจริงใน Cloudflare Dashboard</div>
-        <div class="advice-item">LINE คงเหลือต่ำกว่า 20 ข้อความ ระบบหยุดแจ้งเตือนทั่วไป เก็บไว้ให้งานซ่อม</div>
       </div>
     </aside>
   </section>
@@ -97,10 +96,9 @@ function render(data){
   $("d1Card").innerHTML=cardHead("D1","Cloudflare D1","ฐานข้อมูลหลักของระบบ",s.d1.status)+usageHtml(s.d1.used_bytes,s.d1.limit_bytes,s.d1.percent,s.d1.status)+metrics([["ผู้ใช้",fmtNumber(s.d1.counts.users)],["นักเรียน",fmtNumber(s.d1.counts.students)],["Audit log",fmtNumber(s.d1.counts.audit_logs)]]);
   const driveNote=!s.drive.configured?`ขาดการตั้งค่า: ${(s.drive.missing||[]).join(", ")}`:s.drive.error||(!s.drive.quota_available?"บัญชี OAuth ชุดนี้ไม่อนุญาตให้อ่านโควตารวม แต่โฟลเดอร์ยังใช้งานได้":"โฟลเดอร์และ OAuth ตอบสนองตามปกติ");
   $("driveCard").innerHTML=cardHead("GD","Google Drive","เอกสารและไฟล์งาน",s.drive.status)+usageHtml(s.drive.used_bytes,s.drive.limit_bytes,s.drive.percent,s.drive.status)+metrics([["บัญชี",s.drive.account||"—"],["โฟลเดอร์",s.drive.folder_name||"—"],["ไฟล์ในทะเบียน",fmtNumber(s.drive.registered_files)]])+`<p class="card-note">${esc(driveNote)}</p>`;
-  const lineState=s.line.status;const lineUsage=s.line.monthly_usage==null?null:s.line.monthly_usage;const lineLimit=s.line.monthly_limit==null?null:s.line.monthly_limit;
-  $("lineCard").innerHTML=cardHead("LINE","LINE Messaging API","แจ้งเตือนรายบุคคลทุกระบบ",lineState)+usageHtml(lineUsage,lineLimit,s.line.percent,lineState,"ข้อความเดือนนี้")+metrics([["คงเหลือ",s.line.remaining==null?"ไม่จำกัด/ไม่ทราบ":`${fmtNumber(s.line.remaining)} ข้อความ`],["เชื่อม LINE แล้ว",`${fmtNumber(s.line.linked_users)} / ${fmtNumber(s.line.active_users)} คน`],["ส่งแล้ว 30 วัน",fmtNumber(s.line.sent_30d+s.line.feed_sent_30d)]])+`<p class="card-note">${!s.line.configured?"ยังตั้งค่า LINE ไม่ครบ":`แจ้งซ่อมส่งถึง${s.line.maintenance_to_head?"หัวหน้าฝ่ายบริหารทั่วไป":` กลุ่ม ${esc(s.line.target_name||"LINE")} (ยังไม่ตั้งหัวหน้าฝ่าย)`} · ส่งไม่สำเร็จ 30 วัน ${fmtNumber(s.line.failed_30d+s.line.feed_failed_30d)}`}</p>`;
+  const p=s.push;$("pushCard").innerHTML=cardHead("🔔","แจ้งเตือนมือถือ","Web Push ผ่าน school-notify",p.status)+metrics([["ส่งสำเร็จ 30 วัน",fmtNumber(p.sent_30d)],["ไม่สำเร็จ 30 วัน",fmtNumber(p.failed_30d)],["ผู้รับ 30 วัน",`${fmtNumber(p.users_30d)} คน`]])+`<p class="card-note">${p.configured?"เชื่อมต่อระบบแจ้งเตือนแล้ว":"ยังไม่ได้ตั้งค่า NOTIFY_API_KEY / NOTIFY_ORIGIN"}</p>`;
   $("r2Card").innerHTML=cardHead("R2","Cloudflare R2","รูปแจ้งซ่อม",s.r2.status)+usageHtml(s.r2.registered_bytes,s.r2.limit_bytes,s.r2.percent,s.r2.status)+metrics([["Bucket",!s.r2.configured?"ยังไม่เชื่อม":s.r2.reachable?(s.r2.bucket||"เชื่อมแล้ว"):"เชื่อมแล้วแต่ติดต่อไม่ได้"],["ไฟล์ในทะเบียน",fmtNumber(s.r2.registered_files)],["ขนาดในทะเบียน",fmtBytes(s.r2.registered_bytes)]])+`<p class="card-note">${esc(s.r2.note)}</p>`;
-  const j=s.jobs;$("jobsCard").innerHTML=cardHead("⏱","งานอัตโนมัติ","ส่ง LINE เก็บตก (Cron)",j.status)+metrics([["รอบ",j.cron],["ทำงานล่าสุด",j.minutes_since==null?"ยังไม่เคย":`${fmtNumber(j.minutes_since)} นาทีก่อน`],["รอบล่าสุดส่ง",j.messages_sent==null?"—":`${fmtNumber(j.messages_sent)} ข้อความ`]])+`<p class="card-note">${esc(j.note||(j.status==="warning"?"ไม่ได้ทำงานเกิน 10 นาที ตรวจ Cron Triggers ใน Cloudflare":"ทำงานหลังมีการบันทึกข้อมูล และทุก 2 นาที"))}</p>`;
+  const j=s.jobs;$("jobsCard").innerHTML=cardHead("⏱","งานอัตโนมัติ","ส่งแจ้งเตือนมือถือเก็บตก (Cron)",j.status)+metrics([["รอบ",j.cron],["ส่งแล้ว 30 วัน",`${fmtNumber(j.sent_30d)} ข้อความ`]])+`<p class="card-note">ทำงานหลังมีการบันทึกข้อมูล และทุก 2 นาที</p>`;
   const counts=s.d1.counts||{};$("dataCard").innerHTML=cardHead("DB","ปริมาณข้อมูลในระบบ","จำนวนระเบียนสำคัญที่บันทึกอยู่","healthy")+`<div class="data-counts"><div class="data-count"><strong>${fmtNumber(counts.users)}</strong><span>ผู้ใช้งาน</span></div><div class="data-count"><strong>${fmtNumber(counts.students)}</strong><span>นักเรียน</span></div><div class="data-count"><strong>${fmtNumber(counts.projects)}</strong><span>โครงการ</span></div><div class="data-count"><strong>${fmtNumber(counts.documents)}</strong><span>เอกสาร</span></div><div class="data-count"><strong>${fmtNumber(s.storage.total_files)}</strong><span>ไฟล์แนบ</span></div><div class="data-count"><strong>${fmtNumber(counts.budget_requests)}</strong><span>คำขอเบิกจ่าย</span></div><div class="data-count"><strong>${fmtNumber(counts.procurement_cases)}</strong><span>งานจัดซื้อจัดจ้าง</span></div><div class="data-count"><strong>${fmtNumber(counts.inventory_items)}</strong><span>ทะเบียนพัสดุ</span></div><div class="data-count"><strong>${fmtNumber(counts.maintenance_requests)}</strong><span>แจ้งซ่อม</span></div></div>`;
 }
 async function loadStatus(showNotice=false){

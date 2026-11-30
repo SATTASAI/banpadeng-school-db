@@ -14,7 +14,7 @@
 API (system): `GET /api/auth/sessions`, `POST /api/auth/sessions/:id/revoke`, `POST /api/auth/sessions/revoke-others`
 
 ## แจ้งเตือนความปลอดภัย (`security_notifications`)
-ส่งเข้ากระดิ่งของระบบบริหาร (`security:<id>`) และ LINE รายบุคคลผ่าน line-feed เดิม (cron ทุก 2 นาทีส่งรายการจากระบบผลการเรียนด้วย)
+ส่งเข้ากระดิ่งของระบบบริหาร (`security:<id>`) และแจ้งเตือนมือถือ (Web Push ผ่าน school-notify, cron ทุก 2 นาที)
 | เหตุการณ์ | ผู้รับ |
 |---|---|
 | เข้าสู่ระบบจากอุปกรณ์ที่บัญชีไม่เคยใช้ใน 180 วัน (การเข้าครั้งแรกของบัญชีไม่แจ้ง) | เจ้าของบัญชี |

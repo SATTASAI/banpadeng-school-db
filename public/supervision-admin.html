@@ -65,7 +65,7 @@ function viewRequests(){
 function askAway(id){
  const r=state.list.find(x=>x.id===id);if(!r)return;
  const m=U.modal(`<header><h2>แจ้งไม่ว่างไปนิเทศ</h2></header><div class="body">${U.details(r)}
-  <p class="sv-hint">ระบบจะแจ้งเตือนครู (กระดิ่งในระบบและ LINE) ให้ส่งลิงก์คลิปการสอน 1 ลิงก์ และภาพการสอนหรือสื่อการสอนไม่เกิน 10 ภาพแทน ภายใน 3 วันหลังวันนิเทศ และเตือนครูทุกเช้าจนกว่าจะส่ง คุณยังเป็นผู้รับผิดชอบ และบันทึกคะแนนได้เมื่อครูส่งหลักฐานแล้ว</p>
+  <p class="sv-hint">ระบบจะแจ้งเตือนครู (กระดิ่งในระบบและมือถือ) ให้ส่งลิงก์คลิปการสอน 1 ลิงก์ และภาพการสอนหรือสื่อการสอนไม่เกิน 10 ภาพแทน ภายใน 3 วันหลังวันนิเทศ และเตือนครูทุกเช้าจนกว่าจะส่ง คุณยังเป็นผู้รับผิดชอบ และบันทึกคะแนนได้เมื่อครูส่งหลักฐานแล้ว</p>
   <label class="sv-field">หมายเหตุถึงครู (ไม่บังคับ)<textarea id="awNote" maxlength="500" placeholder="เช่น ติดประชุมนอกสถานที่ ขอคลิปทั้งคาบ"></textarea></label></div>
   <footer><button type="button" class="sv-btn" data-close data-autofocus>ยกเลิก</button><button type="button" class="sv-btn primary" id="awOk">แจ้งครูให้ส่งคลิปและภาพ</button></footer>`);
  m.querySelector('#awOk').onclick=async()=>{const b=m.querySelector('#awOk');b.disabled=true;

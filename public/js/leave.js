@@ -9,7 +9,7 @@
  const quotaLabels={general:'ลาทั่วไป (ลากิจและอื่น ๆ)',lenient:'ลาอนุโลม'};
  let leaveCategory=null;
  const categoryTypes={real:['sick','personal','maternity','paternity','other'],lenient:['lenient']};
- let user,records=[],detailId=null,busy=false,first=true,deputies=[],lineConfigured=false,allowanceVersion=0;
+ let user,records=[],detailId=null,busy=false,first=true,deputies=[],allowanceVersion=0;
  async function loadAllowance(){
   const version=++allowanceVersion;
   try{
@@ -119,13 +119,11 @@
   const selected=$('deputyChoice').value||data.default_deputy_id||'';
   const canConfigure=!approvalView&&(data.is_personnel_head||user.role==='superadmin');
   $('headSettings').hidden=!canConfigure;
-  $('lineTemplateSettings').hidden=user.role!=='superadmin';
   if(canConfigure){
-   const settings=await apiRequest('/api/leave-settings');deputies=settings.deputies;lineConfigured=settings.line_configured;
+   const settings=await apiRequest('/api/leave-settings');deputies=settings.deputies;
    if($('leaveLimitFields').dataset.dirty!=='true')$('leaveLimitFields').innerHTML=settings.limits.map(r=>`<div class="field"><label for="limit-${esc(r.leave_type)}">${esc(quotaLabels[r.leave_type])} (ครั้ง/เทอม)</label><input id="limit-${esc(r.leave_type)}" type="number" min="0" max="10000" step="1" placeholder="ไม่จำกัด" value="${r.max_count??''}"></div>`).join('');
    $('deputyChoice').innerHTML='<option value="">เลือกรองผู้บริหาร</option>'+deputies.map(p=>`<option value="${Number(p.id)}">${esc(p.full_name)} · ${esc(p.position)}</option>`).join('');
    $('deputyChoice').value=String(selected||settings.deputy_personnel_id||'');showDeputyStatus();
-   if(user.role==='superadmin'&&$('leaveLineTemplate').dataset.dirty!=='true'){$('leaveLineTemplate').value=settings.line_template||'';showLinePreview();}
   }
   if(first){$('fPosition').value=data.profile.position||'';$('fPhone').value=data.profile.phone||'';}
   const now=new Date(),fy=now.getFullYear()+(now.getMonth()>=9?1:0),from=(fy-1)+'-10-01',to=fy+'-09-30';
@@ -176,29 +174,8 @@
  $('fType').onchange=()=>{$('substituteTeacherField').hidden=$('fType').value!=='lenient';$('fSubstitute').required=$('fType').value==='lenient';days();};
  function showDeputyStatus(){
   const p=deputies.find(x=>x.id===Number($('deputyChoice').value));
-  $('deputyLineStatus').textContent=!p?'ยังไม่ได้เลือกรอง ผอ. ผู้รับข้อมูลหลังรับทราบ':!lineConfigured?'ระบบยังไม่ได้ตั้งค่า LINE Channel Access Token':p.line_status==='active'?'บัญชี LINE เชื่อมต่อและพร้อมรับข้อความ':p.line_status==='blocked'?'บัญชี LINE บล็อก OA ของโรงเรียน กรุณาปลดบล็อกและเชื่อมใหม่':'รอง ผอ. ยังไม่ได้เชื่อมบัญชี LINE โปรดเชื่อมจากหน้าบัญชีหรือให้แอดมินจับคู่ที่ตั้งค่า LINE';
+  $('deputyStatus').textContent=!p?'ยังไม่ได้เลือกรอง ผอ. ผู้รับข้อมูลหลังรับทราบ':'รอง ผอ. จะได้รับแจ้งเตือนในกระดิ่งและมือถือ (ถ้าเปิดรับแจ้งเตือนไว้)';
  }
- function showLinePreview(){
-  const template=$('leaveLineTemplate').value||'• {title}\n  {message}\n  วันที่ลา: {leave_dates}\n  เหตุผลการลา: {reason}\n  เบอร์โทรศัพท์ครู: {phone}';
-  const values={title:'การลา: ครูตัวอย่าง',message:'มีคำขอลารอหัวหน้าฝ่ายบุคลากรรับทราบ',id:'123',reason:'ไม่สบาย ขอพักรักษาตัว',phone:'0800000000',leave_dates:'19/10/2569 ถึง 20/10/2569',link:location.origin+'/leave.html?request=123'};
-  $('leaveLinePreview').textContent='🔔 แจ้งเตือนจากระบบโรงเรียนบ้านป่าเด็ง\n\n'+template.replace(/\{(title|message|id|link|reason|leave_dates|phone)\}/g,(_,key)=>values[key])+'\n\nเปิดดู: '+values.link;
- }
- function insertLineField(field){
-  const input=$('leaveLineTemplate'),start=input.selectionStart??input.value.length,end=input.selectionEnd??start;
-  input.value=input.value.slice(0,start)+field+input.value.slice(end);
-  input.focus();input.setSelectionRange(start+field.length,start+field.length);
-  input.dataset.dirty='true';showLinePreview();
- }
- $('insertLeaveReason').onclick=()=>insertLineField('{reason}');
- $('insertLeaveDates').onclick=()=>insertLineField('{leave_dates}');
- $('insertLeavePhone').onclick=()=>insertLineField('{phone}');
- $('leaveLineTemplate').oninput=()=>{$('leaveLineTemplate').dataset.dirty='true';showLinePreview();};
- $('saveLeaveLineTemplate').onclick=async()=>{
-  if(busy)return;busy=true;$('saveLeaveLineTemplate').disabled=true;
-  try{const saved=await apiRequest('/api/leave-settings',{method:'PATCH',body:{line_template:$('leaveLineTemplate').value}});
-   $('leaveLineTemplate').value=saved.line_template;$('leaveLineTemplate').dataset.dirty='false';showLinePreview();success('บันทึกข้อความ LINE สำหรับการแจ้งเตือนครั้งต่อไปแล้ว');
-  }catch(e){error(e);}finally{busy=false;$('saveLeaveLineTemplate').disabled=false;}
- };
  $('deputyChoice').onchange=showDeputyStatus;
  $('saveDeputy').onclick=async()=>{
   if(busy)return;const id=Number($('deputyChoice').value);if(!id){error(Error('กรุณาเลือกรอง ผอ.'));return;}

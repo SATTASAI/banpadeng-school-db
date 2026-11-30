@@ -189,7 +189,7 @@ test('only the current director grants individual deputy approval; revoke applie
   assert.equal((await call(env,endpoint,'GET',undefined,uid)).status,403);
   assert.equal((await call(env,endpoint,'PATCH',{personnel_id:deputy,can_approve:true},uid)).status,403);
  }
- // All current deputies can read forwarded requests, including deputies not assigned the LINE notice.
+ // All current deputies can read forwarded requests, including deputies not assigned the notice.
  assert.equal((await call(env,path,'GET',undefined,6)).status,200);
  const list=async uid=>(await (await call(env,'/api/leave-requests','GET',undefined,uid)).json());
  assert.equal((await list(5)).leave_requests.find(r=>r.id===id).can_decide,false);
@@ -255,8 +255,6 @@ test('head acknowledgement forwards once to director and responsible deputy; onl
  assert.equal(row.workflow_stage,'forwarded');assert.equal(row.status,'pending');assert.equal(row.deputy_personnel_id,deputy);
  assert.equal(row.acknowledged_by,3);assert(row.acknowledged_at);assert.equal(row.personnel_note,'ตรวจสอบแล้ว');assert.equal(row.reviewer_at,null);
  assert(!await notice(env,3,'leave:'+id+':pending'));assert(await notice(env,4,'leave:'+id+':forwarded'));assert(await notice(env,5,'leave:'+id+':forwarded'));assert(!await notice(env,6,'leave:'+id+':forwarded'));
- const delivery=await (await call(env,path+'/delivery','GET',undefined,3)).json();
- assert.deepEqual(delivery.recipients.map(r=>r.kind).sort(),['deputy','director']);assert(delivery.recipients.every(r=>r.feed_has_notice));
  const summaryBefore=await dashboardActivitySummary(env);assert.equal(summaryBefore.leave_summary.approved,0);
  const deputyList=await (await call(env,'/api/leave-requests','GET',undefined,5)).json();assert.equal(deputyList.leave_requests.find(r=>r.id===id).can_review,false);assert.equal(deputyList.leave_requests.find(r=>r.id===id).can_decide,false);
  assert.equal((await call(env,path,'GET',undefined,5)).status,200);
