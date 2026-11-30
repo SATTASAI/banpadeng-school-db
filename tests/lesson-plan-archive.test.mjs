@@ -22,12 +22,14 @@ const reset=()=>{TREE={
  tNew0000001:[file('fNew0000001','ไม่ควรเข้า.docx')],
 };};
 reset();
-let calls=[];
+let calls=[],SCOPE='https://www.googleapis.com/auth/drive';
 const realFetch=globalThis.fetch;
 globalThis.fetch=async(url,init={})=>{url=String(url);
  if(!/googleapis|oauth2/.test(url))return realFetch(url,init);
  const method=init.method||'GET';calls.push(`${method} ${url}`);
+ if(url.includes('tokeninfo'))return Response.json({scope:SCOPE});
  if(url.includes('oauth2'))return Response.json({access_token:'tok',expires_in:3600});
+ if(url.includes('/about?'))return Response.json({user:{emailAddress:'bbdschool2016@gmail.com'}});
  if(url.includes('/files?q=')){const q=decodeURIComponent(url.split('q=')[1].split('&')[0]);
   const parents=[...q.matchAll(/'([^']+)' in parents/g)].map(m=>m[1]);
   if(q.includes("name = '"))return Response.json({files:[]});
@@ -85,4 +87,15 @@ test('ซิงค์ใหม่: ผู้บริหารกดไม่ไ
  const d=await (await call(env,'/api/lesson-plans/progress?term_id=-25682')).json();
  assert(!d.teachers.some(t=>t.full_name.includes('รพีภรณ์')));
  assert(!calls.some(c=>/^(PATCH|DELETE)/.test(c)),'ไม่แก้ไฟล์ใน Drive');
+});
+
+test('มองไม่เห็นโฟลเดอร์: บอกสาเหตุ (สิทธิ์ drive.file / ต้องแชร์โฟลเดอร์ให้บัญชีระบบ)',async()=>{
+ const env=await setup();reset();TREE[ROOT]=[];
+ SCOPE='https://www.googleapis.com/auth/drive.file';
+ let r=await call(env,'/api/lesson-plans/archive-sync','POST',{term_id:-25682},1);
+ assert.equal(r.status,502);assert.match((await r.json()).error,/bbdschool2016@gmail\.com.*drive\.file/);
+ SCOPE='https://www.googleapis.com/auth/drive';
+ r=await call(env,'/api/lesson-plans/archive-sync','POST',{term_id:-25682},1);
+ assert.match((await r.json()).error,/แชร์โฟลเดอร์ "แผนการสอน" ให้ bbdschool2016@gmail\.com/);
+ SCOPE='https://www.googleapis.com/auth/drive';reset();
 });
