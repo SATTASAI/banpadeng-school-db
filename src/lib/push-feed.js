@@ -1,7 +1,6 @@
 import {isLicenseReminder, LICENSE_RENEWAL_URL} from './license-reminders.js';
 // แจ้งเตือนบนมือถือผ่าน Web Push (ระบบแจ้งเตือนกลาง school-notify — notify.banpadengschool.ac.th)
 // ส่งทุกรายการในกระดิ่ง (src/routes/notifications.js) ให้ผู้ที่เปิดรับไว้ รวมเป็นแจ้งเตือนเดียวต่อคนต่อรอบ
-// ทำงานคู่กับ LINE (line-feed.js) — LINE ส่งตามเดิม ไม่เปลี่ยน
 // ช่วงทดลอง: ส่งเฉพาะบทบาทใน PUSH_PILOT_ROLES (ค่าเริ่มต้น superadmin; ใส่ all = ทุกคน)
 // Secret ที่ต้องตั้ง: NOTIFY_API_KEY (ค่าเดียวกับ API_KEY ของ school-notify)
 import { unreadNotificationsFor } from "../routes/notifications.js";
@@ -267,7 +266,7 @@ async function deliver(env, user, origin, stats) {
       const target = new URL(r.url || "/dashboard.html", origin);
       return { ...r, path: target.origin === new URL(origin).origin ? target.pathname + target.search + target.hash : target.href };
     }));
-    // เก็บข้อความไว้ให้หน้า "รายละเอียดแจ้งเตือน" (แบบ LINE OA) — กดแจ้งเตือนแล้วเห็นรายละเอียด + ปุ่มไปหน้างาน
+    // เก็บข้อความไว้ให้หน้า "รายละเอียดแจ้งเตือน"  — กดแจ้งเตือนแล้วเห็นรายละเอียด + ปุ่มไปหน้างาน
     await env.DB.batch(items.map((r) => env.DB.prepare(`INSERT INTO push_feed_messages (user_id, message_key, title, message, url, details) VALUES (?, ?, ?, ?, ?, ?)
       ON CONFLICT (user_id, message_key) DO UPDATE SET title = excluded.title, message = excluded.message, url = excluded.url, details = excluded.details, created_at = datetime('now')`)
       .bind(user.id, r.message_key, trim(r.title, 200), (String(r.message || "").slice(0, 1800) + (isTransferNotice(r.message_key) ? `\nตรวจสอบแจ้งย้าย: ${new URL(r.path, origin).href}` : "")), r.path, r.details ? JSON.stringify(r.details) : null)));

@@ -18,7 +18,7 @@
   },
   // รหัสเวอร์ชันของการ deploy: ใช้ตั้งค่าโครงสร้างฐานข้อมูลครั้งเดียวต่อ deploy (src/lib/schema-stamp.js)
   "version_metadata": { "binding": "CF_VERSION_METADATA" },
-  // ส่งแจ้งเตือนทุกระบบทาง LINE รายบุคคล (src/lib/line-feed.js) — เก็บตกทุก 2 นาที
+  // ส่งแจ้งเตือนมือถือ (Web Push, src/lib/push-feed.js) เก็บตก + งานคิวอื่น — ทุก 2 นาที
   "triggers": { "crons": ["*/2 * * * *"] },
   // ไฟล์ R2 เดิม (อ่านอย่างเดียว; ไฟล์ใหม่เก็บใน Google Drive) — ต้องประกาศในไฟล์นี้ ไม่งั้น binding หายทุกครั้งที่ deploy
   "r2_buckets": [
@@ -38,7 +38,7 @@
     }
   ],
   // ระบบทดสอบ (staging): push สาขา staging → .github/workflows/deploy-staging.yml deploy ด้วย `wrangler deploy --env staging`
-  // ใช้ D1 แยก (ไม่มีข้อมูลจริง) ไม่ผูกฐานธนาคาร/R2 ไม่มี cron และไม่ตั้ง secret แจ้งเตือน (LINE/Web Push) จึงไม่ส่งแจ้งเตือนถึงครูจริง
+  // ใช้ D1 แยก (ไม่มีข้อมูลจริง) ไม่ผูกฐานธนาคาร/R2 ไม่มี cron และไม่ตั้ง secret แจ้งเตือน (Web Push) จึงไม่ส่งแจ้งเตือนถึงครูจริง
   "env": {
     "staging": {
       "name": "banpadeng-school-db-staging",

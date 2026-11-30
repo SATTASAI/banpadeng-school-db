@@ -8,7 +8,7 @@
 - D1 `DB` = `banpadeng_school_db` (ฐานกลาง) และ `BANK_DB` = `banpadeng-school-bank-db` (ฐานธนาคารโรงเรียน)
 - R2 `FILES` (`banpadeng-school-files`) + Google Drive (`FILE_STORAGE_PROVIDER=drive`) สำหรับไฟล์
 - cron ทุก 2 นาที (`*/2 * * * *`) สำหรับงานคิว แจ้งเตือน และสำรอง — โค้ดใน `scheduled()` ต้องเร็วและไม่ scan หนัก
-- แจ้งเตือนผ่าน school-notify (`NOTIFY_ORIGIN`, `NOTIFY_API_KEY`) และ LINE; passkey ด้วย `@simplewebauthn/server`
+- แจ้งเตือนผ่าน school-notify (`NOTIFY_ORIGIN`, `NOTIFY_API_KEY`) เท่านั้น — ไม่ใช้ LINE แล้ว (ถอดออก 1 ธ.ค. 2569); passkey ด้วย `@simplewebauthn/server`
 - JavaScript (ES modules) ไม่มี build step · Node 24 ใน CI
 
 ## วิธีทำงานในรีโปนี้ (สำหรับ agent)
@@ -104,7 +104,7 @@ teaching-media, evaluatesystem และ school-cooperative ความผิ�
 
 ## ความปลอดภัยและ secrets
 
-- secret ที่ใช้: `JWT_SECRET`, `GOOGLE_DRIVE_*`, `LINE_*`, `RESEND_API_KEY`, `TURNSTILE_SECRET_KEY`, `NOTIFY_API_KEY`, `SCHOOL_SYNC_TOKEN`, `CLOUDFLARE_D1_BACKUP_TOKEN` — อ้างผ่าน `env` เท่านั้น
+- secret ที่ใช้: `JWT_SECRET`, `GOOGLE_DRIVE_*`, `RESEND_API_KEY`, `TURNSTILE_SECRET_KEY`, `NOTIFY_API_KEY`, `SCHOOL_SYNC_TOKEN`, `CLOUDFLARE_D1_BACKUP_TOKEN` — อ้างผ่าน `env` เท่านั้น
 - `JWT_SECRET` ถูกใช้ร่วมโดย students-report, publicservice, school-cooperative — ห้ามเปลี่ยนจากรีโปนี้
 - ห้าม commit secret, token, รหัสผ่าน, `.env`, `.dev.vars`, ไฟล์สำรองฐานข้อมูล หรือข้อมูลนักเรียน/บุคลากรจริงลง Git
 - secret ตั้งผ่าน Cloudflare dashboard หรือ `wrangler secret put` เท่านั้น (`keep_vars: true` ทำให้ค่าที่ตั้งใน dashboard ไม่ถูกทับ)

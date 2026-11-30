@@ -1,30 +1,27 @@
-// ป้องกันการส่งข้อมูลซ้ำ (flooding) สำหรับระบบที่แจ้งเตือนเข้า LINE
+// ป้องกันการส่งข้อมูลซ้ำ (flooding) สำหรับระบบที่ส่งแจ้งเตือน (กระดิ่ง + มือถือ)
 // 1) กดส่งซ้ำ: ข้อมูลชุดเดิม (ผู้ใช้ + เส้นทาง + เนื้อหาเดียวกัน) ภายใน DUPLICATE_SECONDS ได้รับ 409 และไม่บันทึก/ไม่แจ้งเตือนซ้ำ
 //    ถ้าคำขอครั้งแรกไม่สำเร็จ (สถานะ ≥ 400) ระบบปลดล็อกทันที ให้แก้ไขแล้วส่งใหม่ได้
 // 2) ส่งถี่เกิน: ผู้ใช้หนึ่งคนบันทึกในระบบเหล่านี้ได้ไม่เกิน RATE_LIMIT ครั้งต่อนาที (429)
-// 3) ปุ่มส่งแจ้งเตือนซ้ำของใบแจ้งซ่อม: ใบเดียวกันส่งได้ 1 ครั้งต่อ NOTIFY_COOLDOWN_SECONDS
-// 4) ส่งงานเดิมซ้ำ: ข้อมูลชุดเดียวกันส่งสำเร็จได้ไม่เกิน REPEAT_LIMIT ครั้งใน FLOOD_WINDOW_SECONDS (แม้เว้นช่วงเกิน 20 วินาที)
-// 5) ส่ง-ยกเลิกสลับไปมา: ยกเลิก/ถอน/ลบในระบบเดียวกันได้ไม่เกิน CHURN_LIMIT ครั้งใน FLOOD_WINDOW_SECONDS
+// 3) ส่งงานเดิมซ้ำ: ข้อมูลชุดเดียวกันส่งสำเร็จได้ไม่เกิน REPEAT_LIMIT ครั้งใน FLOOD_WINDOW_SECONDS (แม้เว้นช่วงเกิน 20 วินาที)
+// 4) ส่ง-ยกเลิกสลับไปมา: ยกเลิก/ถอน/ลบในระบบเดียวกันได้ไม่เกิน CHURN_LIMIT ครั้งใน FLOOD_WINDOW_SECONDS
 //    ครบแล้วระบบนั้นพักรับการส่งและยกเลิกจากผู้ใช้คนนั้นจนพ้นช่วงเวลา
 import { parseCookies, jsonResponse } from './auth.js';
 import { AUTH_COOKIE_NAME } from './crypto.js';
 
 export const DUPLICATE_SECONDS = 20;
 export const RATE_LIMIT = 20;
-export const NOTIFY_COOLDOWN_SECONDS = 120;
 export const FLOOD_WINDOW_SECONDS = 600;
 export const REPEAT_LIMIT = 2;
 export const CHURN_LIMIT = 3;
 const MAX_HASH_BYTES = 12 * 1024 * 1024;
 
-// ระบบที่ส่งแจ้งเตือน LINE (ดู docs/line-notifications.md)
-export const LINE_NOTIFYING_WRITE = /^\/api\/(maintenance\/requests|leave-requests|tasks|correspondence|project-documents|procurement|substitutes\/assignments|project-balance-requests|student-delete-requests|supervision\/requests|budget\/requests)(\/|$)/;
+// ระบบที่ส่งแจ้งเตือน (กระดิ่ง + มือถือ)
+export const NOTIFYING_WRITE = /^\/api\/(maintenance\/requests|leave-requests|tasks|correspondence|project-documents|procurement|substitutes\/assignments|project-balance-requests|student-delete-requests|supervision\/requests|budget\/requests)(\/|$)/;
 const EXEMPT = /\/(read|notifications\/read)$/;
-const MAINTENANCE_NOTIFY = /^\/api\/maintenance\/requests\/(\d+)\/notify$/;
 const UNDO_PATH = /\/(cancel|withdraw|recall|release|revoke)$/;
 const UNDO_ACTION = /^(cancel|withdraw|recall|release|revoke|delete)/i;
 // ระบบ = ส่วนแรกของเส้นทาง เช่น supervision/requests, leave-requests, tasks
-const systemOf = (pathname) => pathname.match(LINE_NOTIFYING_WRITE)?.[1] || pathname;
+const systemOf = (pathname) => pathname.match(NOTIFYING_WRITE)?.[1] || pathname;
 function isUndo(method, pathname, body) {
   if (method === 'DELETE' || UNDO_PATH.test(pathname)) return true;
   try { const data = JSON.parse(new TextDecoder().decode(body)); return UNDO_ACTION.test(String(data?.action || data?.status || '')); } catch { return false; }
@@ -32,7 +29,7 @@ function isUndo(method, pathname, body) {
 const waitText = (sec) => sec >= 60 ? `${Math.ceil(sec / 60)} นาที` : `${sec} วินาที`;
 
 export function guardedWrite(method, pathname) {
-  return ['POST', 'PUT', 'PATCH', 'DELETE'].includes(method) && LINE_NOTIFYING_WRITE.test(pathname) && !EXEMPT.test(pathname);
+  return ['POST', 'PUT', 'PATCH', 'DELETE'].includes(method) && NOTIFYING_WRITE.test(pathname) && !EXEMPT.test(pathname);
 }
 
 const ready = new WeakSet();
@@ -70,16 +67,6 @@ export async function checkSubmitGuard(request, env, pathname, now = Date.now())
   // ล้างรายการเก่า (เก็บไว้ไม่เกิน 10 นาที)
   await env.DB.prepare('DELETE FROM submit_guard WHERE created_at<?').bind(seconds - 600).run();
 
-  const notify = pathname.match(MAINTENANCE_NOTIFY);
-  if (notify) {
-    const key = 'notify:maintenance:' + notify[1];
-    if (!await claim(env, key, actor, 'notify', seconds, NOTIFY_COOLDOWN_SECONDS)) {
-      const recent = await env.DB.prepare('SELECT created_at FROM submit_guard WHERE guard_key=?').bind(key).first();
-      const wait = Math.max(1, NOTIFY_COOLDOWN_SECONDS - (seconds - Number(recent?.created_at || seconds)));
-      return { response: jsonResponse({ error: `เพิ่งส่งแจ้งเตือน LINE ของใบแจ้งซ่อมนี้ไปแล้ว กรุณารออีก ${wait} วินาที`, code: 'NOTIFY_COOLDOWN', retry_after: wait }, 429, { 'Retry-After': String(wait) }) };
-    }
-    return { release: () => env.DB.prepare('DELETE FROM submit_guard WHERE guard_key=? AND created_at=?').bind(key, seconds).run() };
-  }
 
   const count = await env.DB.prepare("SELECT COUNT(*) n FROM submit_guard WHERE actor=? AND kind='write' AND created_at>=?").bind(actor, seconds - 60).first();
   if (Number(count?.n || 0) >= RATE_LIMIT) {

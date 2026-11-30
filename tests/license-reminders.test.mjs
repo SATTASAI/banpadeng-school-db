@@ -4,7 +4,6 @@ import {DatabaseSync} from 'node:sqlite';
 import {licenseReminderQuery, LICENSE_RENEWAL_URL} from '../src/lib/license-reminders.js';
 import {fixture, call} from './notifications.test.mjs';
 import {ensurePersonnelData} from '../src/lib/personnel-data.js';
-import {dispatchLineNotifications, buildLineDigest} from '../src/lib/line-feed.js';
 import {dispatchPushNotifications,pushPrefs} from '../src/lib/push-feed.js';
 
 function database() {
@@ -45,17 +44,14 @@ test('Bangkok 08:00 boundary, strict <90 days, expired and invalid dates, privat
   db.exec("UPDATE personnel_records SET status='active'; UPDATE users SET status='suspended' WHERE id=1");assert.equal(reminders(db).length,0);
 });
 
-test('daily keys survive same-day edits and LINE digest always includes renewal link even in a batch',()=>{
+test('daily keys survive same-day edits',()=>{
   const db=database(), first=reminders(db)[0];
   db.exec("UPDATE personnel_records SET license_expiry_date='2026-11-10'");
   assert.equal(reminders(db)[0].message_key,first.message_key);
   assert.notEqual(reminders(db,'2026-11-09T01:00:00Z')[0].message_key,first.message_key);
-  const digest=buildLineDigest([first,{title:'อื่น',message:'งาน',url:'/tasks.html'}]);
-  assert.ok(digest.includes(LICENSE_RENEWAL_URL));
-  assert.match(digest,/อัปเดตวันหมดอายุ/);
 });
 
-test('LINE and School Notify deliver on first run once daily despite reading; renewing stops both',async()=>{
+test('School Notify delivers on first run once daily despite reading; renewing stops it',async()=>{
   const env=await fixture();
   await call(env,'/api/overview');await ensurePersonnelData(env);
   await pushPrefs(env,{id:2});env.raw.exec("INSERT INTO push_feed_users(user_id,started_at) VALUES(2,'2000-01-01')");
@@ -74,39 +70,33 @@ test('LINE and School Notify deliver on first run once daily despite reading; re
     }
     return stmt;
   };
-  env.LINE_CHANNEL_ACCESS_TOKEN='test';env.NOTIFY_API_KEY='test';env.PUSH_PILOT_ROLES='all';
-  await call(env,'/api/line/status','GET',undefined,2);
-  env.raw.exec(`INSERT INTO line_user_links(user_id,line_user_id) VALUES(2,'U-license')`);
-  const original=globalThis.fetch, line=[], push=[];
+  env.NOTIFY_API_KEY='test';env.PUSH_PILOT_ROLES='all';
+  const original=globalThis.fetch, push=[];
   globalThis.fetch=async(url,init={})=>{
     const path=new URL(url).pathname;
-    if(path==='/v2/bot/message/push'){line.push(JSON.parse(init.body));return Response.json({});}
-    if(path==='/v2/bot/message/quota')return Response.json({type:'none'});
-    if(path==='/v2/bot/message/quota/consumption')return Response.json({totalUsage:0});
     if(path==='/api/refs')return Response.json({refs:['u:2','u:3']});
     if(path==='/api/notifications'){push.push(JSON.parse(init.body));return Response.json({});}
     return new Response('{}',{status:404});
   };
   const run=async()=>{
-    env.raw.exec('UPDATE line_feed_runs SET started_at=NULL');
     env.raw.exec("UPDATE push_feed_state SET started_at='2000-01-01'");
-    await dispatchLineNotifications(env);await dispatchPushNotifications(env);
+    await dispatchPushNotifications(env);
   };
   try{
     // Reading in the school UI does not cancel the scheduled daily delivery.
     const before=await (await call(env,'/api/notifications','GET',undefined,2)).json();
     const key=before.notifications.find(r=>r.message_key.startsWith('license:')).message_key;
     await call(env,'/api/notifications/read','POST',{message_key:key},2);
-    await dispatchLineNotifications(env);await dispatchPushNotifications(env);
-    assert.equal(line.length,1);assert.equal(push.length,1);
-    assert.deepEqual(push[0].refs,['u:2']);assert.equal(line[0].to,'U-license');
-    assert.ok(line[0].messages[0].text.includes(LICENSE_RENEWAL_URL));assert.ok(push[0].body.includes(LICENSE_RENEWAL_URL));
+    await dispatchPushNotifications(env);
+    assert.equal(push.length,1);
+    assert.deepEqual(push[0].refs,['u:2']);
+    assert.ok(push[0].body.includes(LICENSE_RENEWAL_URL));
     assert.equal(push[0].url,LICENSE_RENEWAL_URL);assert.deepEqual(push[0].actions,[{title:'ต่ออายุใบประกอบวิชาชีพ',url:LICENSE_RENEWAL_URL}]);
-    await run();assert.equal(line.length,1);assert.equal(push.length,1);
+    await run();assert.equal(push.length,1);
     clock=env.raw.prepare("SELECT datetime(?,'+1 day') day").get(clock).day+'Z';
-    await run();assert.equal(line.length,2);assert.equal(push.length,2);
+    await run();assert.equal(push.length,2);
     env.raw.exec("UPDATE personnel_records SET license_expiry_date='2035-01-01' WHERE id=9001");
     clock=env.raw.prepare("SELECT datetime(?,'+1 day') day").get(clock).day+'Z';
-    await run();assert.equal(line.length,2);assert.equal(push.length,2);
+    await run();assert.equal(push.length,2);
   }finally{globalThis.fetch=original;}
 });

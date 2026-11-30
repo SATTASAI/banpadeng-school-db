@@ -3,10 +3,6 @@ import {leaveSpanDays,leaveCalendar,normalizeLeaves,leaveFiscalSummary} from '..
 import {getCurrentUser,jsonResponse} from '../lib/auth.js';
 import {isPersonnelHead,isPersonnelMember} from '../lib/leave-permissions.js';
 import {ensureLeaveData,executives,designatedDeputy,isDirector,isDeputy,validDate,calendarDays,today,leaveForm,leaveRecord} from '../lib/leave-data.js';
-import {ensureLinePersonalSchema,linkedLineAccounts} from '../lib/line-personal.js';
-import {ensureLineFeedSchema,DEFAULT_LEAVE_LINE_TEMPLATE,validLeaveLineTemplate} from '../lib/line-feed.js';
-import {unreadNotificationsFor} from './notifications.js';
-import {readLeaveAccess} from '../lib/leave-access.js';
 import {leaveTypes,leaveLimits,leaveAllowance,leavePeriod,ownerClause,quotaGroupSql,quotaGroupOf,quotaCheck,refreshOverQuota} from '../lib/leave-allowance.js';
 
 const headers={'Cache-Control':'private, no-store'};
@@ -108,65 +104,6 @@ export async function handleLeaveRoute(request,env,pathname,method,drive=null) {
   if(!validDate(date))return fail('วันที่ไม่ถูกต้อง');
   return json(await leaveAllowance(env,user.id,date));
  }
- if(pathname==='/api/leave-view'&&method==='POST'){
-  const body=await request.json().catch(()=>null);
-  await ensureLeaveData(env);
-  const row=await readLeaveAccess(env,body?.token);
-  if(!row)return fail('ลิงก์ไม่ถูกต้องหรือหมดอายุแล้ว',404);
-  return json({leave:{...(await normalizeLeaves(env,[row]))[0],leave_type:row.leave_subtype||row.leave_type,leave_subtype:undefined}});
- }
- const deliveryMatch=pathname.match(/^\/api\/leave-requests\/(\d+)\/delivery$/);
- if(deliveryMatch&&method==='GET'){
-  const user=await getCurrentUser(request,env);if(!user?.role)return fail('กรุณาเข้าสู่ระบบ',401);
-  await ensureLeaveData(env);
-  const id=Number(deliveryMatch[1]);
-  const row=await env.DB.prepare('SELECT id,user_id,status,workflow_stage,deputy_personnel_id FROM leave_requests WHERE id=?').bind(id).first();
-  if(!row)return fail('ไม่พบคำขอลา',404);
-  const head=await isPersonnelHead(env,user),admin=user.role==='superadmin';
-  const assigned=['executive','superadmin'].includes(user.role)&&await env.DB.prepare('SELECT 1 FROM leave_reviewers WHERE leave_id=? AND user_id=?').bind(id,user.id).first();
-  if(row.user_id!==user.id&&!head&&!admin&&!assigned)return fail('ไม่มีสิทธิ์ดูใบลานี้',403);
-  await ensureLinePersonalSchema(env);await ensureLineFeedSchema(env);
-  const pendingHead=row.status==='pending'&&['submitted','acknowledged'].includes(row.workflow_stage);
-  const pendingDirector=row.status==='pending'&&row.workflow_stage==='forwarded';
-  const messageKey=`leave:${id}:${row.status!=='pending'?row.status:pendingDirector?'forwarded':'pending'}`;
-  const {results:recipients}=await env.DB.prepare(`SELECT DISTINCT u.id user_id,u.full_name,'head' kind,u.role FROM users u
-   JOIN personnel_accounts a ON a.user_id=u.id JOIN department_staff d ON d.personnel_id=a.personnel_id
-   JOIN personnel_records p ON p.id=d.personnel_id WHERE d.department='personnel' AND d.is_head=1 AND p.status='active'
-   AND u.status='active' AND u.deleted_at IS NULL AND ?=1
-   UNION SELECT u.id,u.full_name,v.kind,u.role FROM leave_reviewers v JOIN users u ON u.id=v.user_id
-   WHERE v.leave_id=? AND ?=1 AND u.role IN ('executive','superadmin') AND u.status='active' AND u.deleted_at IS NULL
-   UNION SELECT u.id,u.full_name,'applicant',u.role FROM users u WHERE u.id=? AND ?=1 AND u.status='active' AND u.deleted_at IS NULL`).bind(pendingHead?1:0,id,pendingDirector?1:0,row.user_id,row.status!=='pending'?1:0).all();
-  const links=await linkedLineAccounts(env);
-  const {results:states}=await env.DB.prepare("SELECT user_id,status,error,updated_at FROM line_feed_sent WHERE message_key=?").bind(messageKey).all();
-  const {results:preferences}=await env.DB.prepare('SELECT user_id,enabled FROM line_feed_users').all();
-  const {results:blocked}=await env.DB.prepare("SELECT user_id FROM line_user_links WHERE status='blocked'").all();
-  const run=await env.DB.prepare('SELECT started_at,finished_at,failures,note FROM line_feed_runs WHERE id=1').first();
-  const stateById=new Map(states.map(s=>[Number(s.user_id),s])),pref=new Map(preferences.map(p=>[Number(p.user_id),Number(p.enabled)]));
-  const blockedIds=new Set(blocked.map(b=>Number(b.user_id)));
-  const feedChecks=await Promise.all(recipients.map(async r=>{
-   try {const rows=await unreadNotificationsFor(env,{id:Number(r.user_id),role:r.role},50,{forLine:true});
-    return {user_id:r.user_id,has_notice:rows.some(x=>x.message_key===messageKey),error:null};}
-   catch(e){return {user_id:r.user_id,has_notice:false,error:String(e?.message||e).slice(0,300)};}
-  }));
-  const profileChecks=await Promise.all(recipients.map(async r=>{
-   const link=links.find(l=>Number(l.user_id)===Number(r.user_id));
-   if(!link||!env.LINE_CHANNEL_ACCESS_TOKEN)return {user_id:r.user_id,status:'not_checked'};
-   try{
-    const response=await fetch(`https://api.line.me/v2/bot/profile/${encodeURIComponent(link.line_user_id)}`,
-     {headers:{Authorization:`Bearer ${env.LINE_CHANNEL_ACCESS_TOKEN}`},signal:AbortSignal.timeout(10000)});
-    return {user_id:r.user_id,status:response.ok?'available':response.status===404?'unavailable':'unknown'};
-   }catch{return {user_id:r.user_id,status:'unknown'};}
-  }));
-  return json({request_id:id,workflow_stage:row.workflow_stage,line_configured:!!env.LINE_CHANNEL_ACCESS_TOKEN,
-   deputy_assigned:row.deputy_personnel_id!=null,recipients:recipients.map(r=>{
-    const link=links.find(l=>Number(l.user_id)===Number(r.user_id));const state=stateById.get(Number(r.user_id));const feed=feedChecks.find(x=>Number(x.user_id)===Number(r.user_id));
-    return {kind:r.kind,name:r.full_name,link_status:link?'active':blockedIds.has(Number(r.user_id))?'blocked':'not_linked',
-     enabled:pref.get(Number(r.user_id))!==0&&(!link||pref.get(Number(link.link_owner_user_id))!==0),
-     delivery_status:state?.status||'not_queued',error:state?.error||null,updated_at:state?.updated_at||null,
-     feed_has_notice:feed?.has_notice||false,feed_error:feed?.error||null,
-     oa_profile_status:profileChecks.find(x=>Number(x.user_id)===Number(r.user_id))?.status||'not_checked'};
-   }),last_run:run||null});
- }
  if(pathname==='/api/leave-delegations'){
   const user=await getCurrentUser(request,env);if(!user?.role)return fail('กรุณาเข้าสู่ระบบ',401);
   await ensureLeaveData(env);
@@ -197,16 +134,9 @@ export async function handleLeaveRoute(request,env,pathname,method,drive=null) {
   if(!head&&user.role!=='superadmin')return fail('เฉพาะหัวหน้าฝ่ายบุคลากรหรือผู้ดูแลระบบ',403);
   const people=await executives(env);
   if(method==='GET'){
-   await ensureLinePersonalSchema(env);
    const selected=await designatedDeputy(env,people);
-   const saved=user.role==='superadmin'?await env.DB.prepare('SELECT line_template FROM leave_settings WHERE id=1').first():null;
-   const links=await linkedLineAccounts(env);
-   const {results:blocked}=await env.DB.prepare(`SELECT l.user_id,l.status FROM line_user_links l WHERE l.status='blocked'`).all();
-   return json({limits:await leaveLimits(env),deputy_personnel_id:selected?.id??null,line_configured:!!env.LINE_CHANNEL_ACCESS_TOKEN,
-    ...(user.role==='superadmin'?{line_template:saved?.line_template||DEFAULT_LEAVE_LINE_TEMPLATE}:{}),deputies:people.filter(isDeputy).map(p=>({
-    id:p.id,full_name:p.full_name,position:p.position,
-    line_status:p.user_ids.some(id=>links.some(l=>l.user_id===id))?'active':
-     p.user_ids.some(id=>blocked.some(l=>l.user_id===id))?'blocked':'not_linked'
+   return json({limits:await leaveLimits(env),deputy_personnel_id:selected?.id??null,deputies:people.filter(isDeputy).map(p=>({
+    id:p.id,full_name:p.full_name,position:p.position
    }))});
   }
   if(method==='PATCH'){
@@ -219,13 +149,6 @@ export async function handleLeaveRoute(request,env,pathname,method,drive=null) {
     const {results:pendingUsers}=await env.DB.prepare("SELECT DISTINCT user_id FROM leave_requests WHERE status='pending'").all();
     for(const r of pendingUsers)await refreshOverQuota(env,r.user_id).catch(()=>{});
     return json({ok:true,limits:await leaveLimits(env)});
-   }
-   if(body&&Object.hasOwn(body,'line_template')){
-    if(user.role!=='superadmin')return fail('เฉพาะผู้ดูแลระบบเท่านั้น',403);
-    if(Object.keys(body).some(k=>k!=='line_template')||!validLeaveLineTemplate(body.line_template))return fail('ข้อความต้องยาวไม่เกิน 400 ตัวอักษร ใช้ได้เฉพาะ {title} {message} {id} {link} {reason} {leave_dates} {phone}');
-    const template=body.line_template.trim()||null;
-    await env.DB.prepare('INSERT INTO leave_settings(id,line_template) VALUES(1,?) ON CONFLICT(id) DO UPDATE SET line_template=excluded.line_template').bind(template).run();
-    return json({ok:true,line_template:template||DEFAULT_LEAVE_LINE_TEMPLATE});
    }
    const deputy=people.find(p=>p.id===Number(body?.deputy_personnel_id)&&isDeputy(p));
    if(!deputy)return fail('กรุณาเลือกรองผู้อำนวยการที่มีบัญชีผู้บริหารใช้งานอยู่');

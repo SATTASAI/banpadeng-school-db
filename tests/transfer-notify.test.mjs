@@ -17,7 +17,7 @@ test('transfer feed targets active registry grantees and superadmins; reading do
  const env=await setup();await handleTransferNotices(request(input()),env,'/api/public/transfer-notices','POST');
  const feed=async(id,options)=> (await unreadNotificationsFor(env,{id,role:id===1?'superadmin':'teacher'},50,options)).filter(r=>r.message_key.startsWith('transfer-notice:'));
  assert.equal((await feed(1)).length,1);assert.equal((await feed(2)).length,1);assert.equal((await feed(3)).length,0);
- assert.equal((await feed(2,{forLine:true})).length,0);
+ 
  const row=(await feed(2))[0];assert.equal(row.url,'/dmcreport/?view=notices');
  await call(env,'/api/notifications/read','POST',{message_key:row.message_key},2);
  assert.equal((await feed(2)).length,0);assert.equal((await feed(2,{forDelivery:true})).length,1);

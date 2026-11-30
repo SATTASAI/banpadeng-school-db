@@ -78,7 +78,6 @@ import { handleTimetableReadRoute, handleTimetableRoute } from "./routes/timetab
 import { handleSchoolBankRoute } from "./routes/school-bank.js";
 import { ensureBudgetSchema, handleBudgetRoute } from "./routes/budget.js";
 import { handleProcurementRoute } from "./routes/procurement.js";
-import { dispatchLineNotifications, ensureLineFeedSchema } from "./lib/line-feed.js";
 import { dispatchPushNotifications, pushLinkStatus, handlePushRoute, pushSubscribersReport, pushTestUser, pushInbox, pushPrefs, pushChatUnread } from "./lib/push-feed.js";
 import { handlePersonnelRoute } from "./routes/personnel.js";
 import { ensureCorrespondenceSchema, handleCorrespondenceRoute } from "./routes/correspondence.js";
@@ -91,10 +90,8 @@ import { attendanceDashboard } from "./lib/student-attendance.js";
 import { checkSubmitGuard } from "./lib/submit-guard.js";
 import { handlePasswordResetRoute } from "./routes/password-reset.js";
 import { teachingMaster, loadByPersonnel } from "./lib/teaching-master.js";
-import { ensureLinePersonalSchema, handleLinePersonalEvent, handleLinePersonalRoute, getLinkedLineUsers, maintenancePersonalRecipients, maintenancePersonalHeadline } from "./lib/line-personal.js";
 
 let extendedSchemaReady = false;
-let lineSchemaReady = false;
 const authSecuritySchemaReady = new WeakSet();
 async function ensureAuthSecuritySchema(env) {
   if (authSecuritySchemaReady.has(env.DB)) return;
@@ -321,39 +318,6 @@ async function ensureMaintenanceSchema(env) {
   }
 }
 
-async function ensureLineSchema(env) {
-  if (lineSchemaReady) return;
-  await env.DB.batch([
-    env.DB.prepare(`CREATE TABLE IF NOT EXISTS line_targets (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      target_type TEXT NOT NULL CHECK (target_type IN ('user','group','room')),
-      target_id TEXT NOT NULL UNIQUE,
-      display_name TEXT,
-      source_user_id TEXT,
-      status TEXT NOT NULL DEFAULT 'detected' CHECK (status IN ('detected','active','disabled')),
-      is_default INTEGER NOT NULL DEFAULT 0 CHECK (is_default IN (0,1)),
-      first_seen_at TEXT NOT NULL DEFAULT (datetime('now')),
-      last_seen_at TEXT NOT NULL DEFAULT (datetime('now')),
-      last_event_type TEXT,
-      selected_by INTEGER REFERENCES users(id),
-      selected_at TEXT,
-      created_at TEXT NOT NULL DEFAULT (datetime('now')),
-      updated_at TEXT NOT NULL DEFAULT (datetime('now')))`),
-    env.DB.prepare(`CREATE TABLE IF NOT EXISTS line_webhook_events (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      webhook_event_id TEXT UNIQUE,
-      target_id TEXT,
-      source_type TEXT,
-      event_type TEXT NOT NULL,
-      received_at TEXT NOT NULL DEFAULT (datetime('now')))`),
-    env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_line_targets_default ON line_targets(is_default, status)"),
-    env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_line_targets_last_seen ON line_targets(last_seen_at DESC)"),
-    env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_line_webhook_events_received ON line_webhook_events(received_at DESC)"),
-  ]);
-  await ensureLinePersonalSchema(env);
-  lineSchemaReady = true;
-}
-
 async function ensureWorkRecordSchema(env) {
   await env.DB.batch([
     env.DB.prepare(`CREATE TABLE IF NOT EXISTS work_records (
@@ -440,7 +404,6 @@ async function ensureExtendedSchema(env) {
   await ensureAttachmentStorageSchema(env);
   await ensureDocumentWorkflowSchema(env);
   await ensureMaintenanceSchema(env);
-  await ensureLineSchema(env);
   await ensureWorkRecordSchema(env);
   await ensureCorrespondenceSchema(env);
   extendedSchemaReady = true;
@@ -990,14 +953,13 @@ async function handleListUsers(request, env) {
     return jsonResponse({ error: "กรุณาเข้าสู่ระบบ" }, 401);
   }
 
-  await ensureLinePersonalSchema(env);
   const { results } = await env.DB.prepare(
-    `SELECT u.id, u.full_name, u.role, CASE WHEN l.status='active' THEN 1 ELSE 0 END AS line_linked
-     FROM users u LEFT JOIN line_user_links l ON l.user_id=u.id
+    `SELECT u.id, u.full_name, u.role
+     FROM users u
      WHERE u.status = 'active' AND u.role IS NOT NULL ORDER BY u.full_name`
   ).all();
 
-  return jsonResponse({ users: results.map((row) => ({ ...row, line_linked: !!row.line_linked })) });
+  return jsonResponse({ users: results });
 }
 
 // ---------- /api/search (GET) — ค้นหาทั่วทั้งระบบโดยคงสิทธิ์ของแต่ละโมดูล ----------
@@ -2866,9 +2828,7 @@ async function handleCreateInventoryInspection(request, env, itemId) {
   return jsonResponse({ id: inserted.meta.last_row_id, result },201);
 }
 
-// ---------- LINE Messaging API / Webhook ----------
-const LINE_API_TIMEOUT_MS = 10000;
-// ลิงก์ในข้อความ LINE ใช้โดเมนหลักของโรงเรียนเสมอ (ไม่ใช้ workers.dev หรือโดเมนที่ผู้ใช้บังเอิญเปิด)
+// ลิงก์ในข้อความแจ้งเตือน ใช้โดเมนหลักของโรงเรียนเสมอ (ไม่ใช้ workers.dev หรือโดเมนที่ผู้ใช้บังเอิญเปิด)
 const SCHOOL_ORIGIN = "https://system.banpadengschool.ac.th";
 export function publicOrigin(env, request) {
   if (env?.PUBLIC_BASE_URL) return String(env.PUBLIC_BASE_URL).replace(/\/$/, "");
@@ -2876,270 +2836,7 @@ export function publicOrigin(env, request) {
   return SCHOOL_ORIGIN;
 }
 
-function decodeBase64(value) {
-  try {
-    return Uint8Array.from(atob(String(value || "")), (character) => character.charCodeAt(0));
-  } catch {
-    return null;
-  }
-}
-
-async function verifyLineWebhookSignature(rawBody, signature, channelSecret) {
-  const signatureBytes = decodeBase64(signature);
-  if (!signatureBytes?.length || !channelSecret) return false;
-  const key = await crypto.subtle.importKey(
-    "raw",
-    new TextEncoder().encode(String(channelSecret)),
-    { name: "HMAC", hash: "SHA-256" },
-    false,
-    ["verify"]
-  );
-  return crypto.subtle.verify("HMAC", key, signatureBytes, new TextEncoder().encode(rawBody));
-}
-
-function getLineSourceTarget(source) {
-  if (!source || typeof source !== "object") return null;
-  if (source.type === "group" && source.groupId) return { targetType: "group", targetId: String(source.groupId) };
-  if (source.type === "room" && source.roomId) return { targetType: "room", targetId: String(source.roomId) };
-  if (source.type === "user" && source.userId) return { targetType: "user", targetId: String(source.userId) };
-  return null;
-}
-
-async function fetchLineTargetDisplayName(env, targetType, targetId) {
-  if (!env.LINE_CHANNEL_ACCESS_TOKEN || targetType === "room") return null;
-  const path = targetType === "group"
-    ? `/v2/bot/group/${encodeURIComponent(targetId)}/summary`
-    : `/v2/bot/profile/${encodeURIComponent(targetId)}`;
-  try {
-    const response = await fetch(`https://api.line.me${path}`, {
-      headers: { Authorization: `Bearer ${env.LINE_CHANNEL_ACCESS_TOKEN}` },
-      signal: AbortSignal.timeout(LINE_API_TIMEOUT_MS),
-    });
-    if (!response.ok) return null;
-    const data = await response.json();
-    return cleanText(targetType === "group" ? data.groupName : data.displayName, 160);
-  } catch {
-    return null;
-  }
-}
-
 // เหตุการณ์ที่ต้องบันทึกปลายทางเสมอ (เข้ากลุ่ม/แอดเพื่อน ฯลฯ) — ข้อความทั่วไปในกลุ่มบันทึกไม่เกินชั่วโมงละครั้ง
-const LINE_TARGET_EVENTS = new Set(["join", "leave", "follow", "unfollow", "memberJoined", "memberLeft"]);
-async function processLineWebhookEvents(env, events) {
-  if (!Array.isArray(events) || events.length === 0) return;
-  await ensureLineSchema(env);
-  for (const event of events.slice(0, 100)) {
-    const source = getLineSourceTarget(event?.source);
-    const eventType = cleanText(event?.type, 50) || "unknown";
-    const webhookEventId = cleanText(event?.webhookEventId, 160);
-    // LINE อาจส่งเหตุการณ์เดิมซ้ำ (redelivery): ประมวลผลเหตุการณ์จากแชต 1:1 ครั้งเดียว
-    // ข้อความในกลุ่มไม่ต้องบันทึก event (ไม่มีผลกับการเชื่อมบัญชี) เพื่อลดการเขียนฐานข้อมูล
-    const personal = source?.targetType === "user";
-    if (webhookEventId && (personal || LINE_TARGET_EVENTS.has(eventType))) {
-      const inserted = await env.DB.prepare(`INSERT OR IGNORE INTO line_webhook_events
-        (webhook_event_id,target_id,source_type,event_type) VALUES (?,?,?,?)`)
-        .bind(webhookEventId, source?.targetId || null, source?.targetType || null, eventType).run();
-      if (!inserted.meta.changes) continue;
-    } else if (event?.deliveryContext?.isRedelivery) continue;
-    if (personal) {
-      try {
-        await handleLinePersonalEvent(env, event);
-      } catch (error) {
-        console.error("LINE personal link failed", String(error?.message || error).slice(0, 300));
-      }
-    }
-    if (!source) continue;
-    const existing = await env.DB.prepare(`SELECT id,display_name,last_seen_at<datetime('now','-1 hour') AS stale FROM line_targets WHERE target_id=?`)
-      .bind(source.targetId).first();
-    if (existing && !Number(existing.stale) && !LINE_TARGET_EVENTS.has(eventType)) continue;
-    await env.DB.prepare(`INSERT INTO line_targets
-      (target_type,target_id,source_user_id,last_event_type)
-      VALUES (?,?,?,?)
-      ON CONFLICT(target_id) DO UPDATE SET
-        target_type=excluded.target_type,
-        source_user_id=COALESCE(excluded.source_user_id,line_targets.source_user_id),
-        last_event_type=excluded.last_event_type,
-        last_seen_at=datetime('now'),
-        updated_at=datetime('now')`)
-      .bind(source.targetType, source.targetId, cleanText(event?.source?.userId, 160), eventType).run();
-    if (!existing?.display_name) {
-      const displayName = await fetchLineTargetDisplayName(env, source.targetType, source.targetId);
-      if (displayName) {
-        await env.DB.prepare("UPDATE line_targets SET display_name=?,updated_at=datetime('now') WHERE target_id=?")
-          .bind(displayName, source.targetId).run();
-      }
-    }
-  }
-}
-
-async function handleLineWebhook(request, env, context) {
-  if (!env.LINE_CHANNEL_SECRET) return jsonResponse({ error: "ยังไม่ได้ตั้งค่า LINE_CHANNEL_SECRET" }, 503);
-  const contentLength = Number(request.headers.get("content-length") || 0);
-  if (contentLength > 1024 * 1024) return jsonResponse({ error: "ข้อมูล Webhook มีขนาดใหญ่เกินกำหนด" }, 413);
-  const rawBody = await request.text();
-  const signature = request.headers.get("x-line-signature") || "";
-  if (!(await verifyLineWebhookSignature(rawBody, signature, env.LINE_CHANNEL_SECRET))) {
-    return jsonResponse({ error: "ลายเซ็น Webhook ไม่ถูกต้อง" }, 401);
-  }
-  let payload;
-  try {
-    payload = JSON.parse(rawBody);
-  } catch {
-    return jsonResponse({ error: "รูปแบบข้อมูล Webhook ไม่ถูกต้อง" }, 400);
-  }
-  const events = Array.isArray(payload?.events) ? payload.events : [];
-  if (events.length && context?.waitUntil) {
-    context.waitUntil(processLineWebhookEvents(env, events).catch((error) => {
-      console.error("LINE webhook processing failed", String(error?.message || error).slice(0, 300));
-    }));
-  } else if (events.length) {
-    await processLineWebhookEvents(env, events);
-  }
-  return jsonResponse({ ok: true });
-}
-
-function maskLineTargetId(targetId) {
-  const value = String(targetId || "");
-  if (value.length <= 10) return value;
-  return `${value.slice(0, 5)}••••${value.slice(-5)}`;
-}
-
-async function getSelectedLineTarget(env) {
-  await ensureLineSchema(env);
-  const selected = await env.DB.prepare(`SELECT id,target_type,target_id,display_name
-    FROM line_targets WHERE is_default=1 AND status='active' ORDER BY selected_at DESC,id DESC LIMIT 1`).first();
-  if (selected) return selected;
-  const legacyTarget = cleanText(env.LINE_TARGET_ID, 255);
-  const inferredType = legacyTarget?.startsWith("C") ? "group" : legacyTarget?.startsWith("R") ? "room" : "user";
-  return legacyTarget ? { id: null, target_type: inferredType, target_id: legacyTarget, display_name: "ปลายทางจาก Environment" } : null;
-}
-
-async function fetchLineApiJson(env, path) {
-  if (!env.LINE_CHANNEL_ACCESS_TOKEN) return null;
-  const response = await fetch(`https://api.line.me${path}`, {
-    headers: { Authorization: `Bearer ${env.LINE_CHANNEL_ACCESS_TOKEN}` },
-    signal: AbortSignal.timeout(LINE_API_TIMEOUT_MS),
-  }).catch(() => null);
-  if (!response?.ok) return null;
-  return response.json().catch(() => null);
-}
-
-async function getLineDeliveryMetrics(env, target) {
-  if (!target) return { recipient_count: null, monthly_usage: null, monthly_limit:null, remaining:null };
-  let recipientCount = target.target_type === "user" ? 1 : null;
-  if (target.target_type === "group" || target.target_type === "room") {
-    const scope = target.target_type === "group" ? "group" : "room";
-    const memberData = await fetchLineApiJson(env, `/v2/bot/${scope}/${encodeURIComponent(target.target_id)}/members/count`);
-    if (Number.isFinite(Number(memberData?.count))) recipientCount = Number(memberData.count);
-  }
-  const [usageData,quotaData] = await Promise.all([
-    fetchLineApiJson(env, "/v2/bot/message/quota/consumption"),
-    fetchLineApiJson(env, "/v2/bot/message/quota"),
-  ]);
-  const monthlyUsage = Number.isFinite(Number(usageData?.totalUsage)) ? Number(usageData.totalUsage) : null;
-  const monthlyLimit = quotaData?.type === "limited" && Number.isFinite(Number(quotaData?.value)) ? Number(quotaData.value) : null;
-  return {
-    recipient_count: recipientCount,
-    monthly_usage: monthlyUsage,
-    monthly_limit: monthlyLimit,
-    remaining: monthlyLimit !== null && monthlyUsage !== null ? Math.max(0,monthlyLimit-monthlyUsage) : null,
-  };
-}
-
-async function pushLineMessages(env, targetId, messages) {
-  if (!env.LINE_CHANNEL_ACCESS_TOKEN) throw new Error("ยังไม่ได้ตั้งค่า LINE_CHANNEL_ACCESS_TOKEN");
-  if (!targetId) throw new Error("ยังไม่ได้เลือกกลุ่มรับการแจ้งเตือน");
-  const response = await fetch("https://api.line.me/v2/bot/message/push", {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${env.LINE_CHANNEL_ACCESS_TOKEN}`,
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify({ to: String(targetId), messages }),
-    signal: AbortSignal.timeout(LINE_API_TIMEOUT_MS),
-  }).catch((error) => { throw new Error(error?.name === "TimeoutError" ? "LINE ไม่ตอบภายใน 10 วินาที" : String(error?.message || error)); });
-  if (!response.ok) throw new Error(`LINE API ${response.status}: ${(await response.text()).slice(0, 300)}`);
-}
-
-async function handleLineStatus(request, env) {
-  const user = await getCurrentUser(request, env);
-  if (user?.role !== "superadmin") return jsonResponse({ error: "เฉพาะผู้ดูแลระบบเท่านั้นที่ตั้งค่า LINE ได้" }, 403);
-  await ensureLineSchema(env);
-  const { results } = await env.DB.prepare(`SELECT id,target_type,display_name,status,is_default,
-      first_seen_at,last_seen_at,last_event_type,target_id
-    FROM line_targets ORDER BY is_default DESC,last_seen_at DESC,id DESC`).all();
-  const selectedTarget = await getSelectedLineTarget(env);
-  await ensureLineFeedSchema(env);
-  const feedRun = await env.DB.prepare("SELECT * FROM line_feed_runs WHERE id=1").first();
-  const feedTotals = await env.DB.prepare(`SELECT COUNT(*) items,SUM(status='failed') failed FROM line_feed_sent WHERE status IN ('sent','failed') AND created_at>=datetime('now','-30 days')`).first();
-  return jsonResponse({
-    feed: { last_run: feedRun || null, items_30d: Number(feedTotals?.items || 0), failed_30d: Number(feedTotals?.failed || 0) },
-    webhook_url: `${new URL(request.url).origin}/api/line/webhook`,
-    credentials: {
-      channel_secret: !!env.LINE_CHANNEL_SECRET,
-      access_token: !!env.LINE_CHANNEL_ACCESS_TOKEN,
-    },
-    configured: !!(env.LINE_CHANNEL_SECRET && env.LINE_CHANNEL_ACCESS_TOKEN && selectedTarget),
-    legacy_target: !!env.LINE_TARGET_ID,
-    targets: results.map((target) => ({
-      id: target.id,
-      target_type: target.target_type,
-      display_name: target.display_name,
-      masked_id: maskLineTargetId(target.target_id),
-      status: target.status,
-      is_default: !!target.is_default,
-      first_seen_at: target.first_seen_at,
-      last_seen_at: target.last_seen_at,
-      last_event_type: target.last_event_type,
-    })),
-  });
-}
-
-async function handleUpdateLineTarget(request, env, targetId) {
-  const user = await getCurrentUser(request, env);
-  if (user?.role !== "superadmin") return jsonResponse({ error: "เฉพาะผู้ดูแลระบบเท่านั้นที่ตั้งค่า LINE ได้" }, 403);
-  const body = await request.json().catch(() => null);
-  const action = body?.action;
-  await ensureLineSchema(env);
-  const target = await env.DB.prepare("SELECT id FROM line_targets WHERE id=?").bind(targetId).first();
-  if (!target) return jsonResponse({ error: "ไม่พบปลายทาง LINE ที่เลือก" }, 404);
-  if (action === "select") {
-    await env.DB.batch([
-      env.DB.prepare("UPDATE line_targets SET is_default=0,status=CASE WHEN status='active' THEN 'detected' ELSE status END,updated_at=datetime('now') WHERE is_default=1"),
-      env.DB.prepare("UPDATE line_targets SET is_default=1,status='active',selected_by=?,selected_at=datetime('now'),updated_at=datetime('now') WHERE id=?").bind(user.id, targetId),
-    ]);
-  } else if (action === "disable") {
-    await env.DB.prepare("UPDATE line_targets SET status='disabled',is_default=0,updated_at=datetime('now') WHERE id=?").bind(targetId).run();
-  } else if (action === "enable") {
-    await env.DB.prepare("UPDATE line_targets SET status='detected',updated_at=datetime('now') WHERE id=?").bind(targetId).run();
-  } else if (action === "rename") {
-    const displayName = cleanText(body?.display_name, 160);
-    if (!displayName) return jsonResponse({ error: "กรุณาระบุชื่อปลายทาง" }, 400);
-    await env.DB.prepare("UPDATE line_targets SET display_name=?,updated_at=datetime('now') WHERE id=?").bind(displayName, targetId).run();
-  } else {
-    return jsonResponse({ error: "คำสั่งไม่ถูกต้อง" }, 400);
-  }
-  await writeAuditLog(env, user, "update", "line_target", targetId, { action }, request);
-  return jsonResponse({ ok: true });
-}
-
-async function handleLineTest(request, env) {
-  const user = await getCurrentUser(request, env);
-  if (user?.role !== "superadmin") return jsonResponse({ error: "เฉพาะผู้ดูแลระบบเท่านั้นที่ส่งข้อความทดสอบได้" }, 403);
-  const target = await getSelectedLineTarget(env);
-  if (!target) return jsonResponse({ error: "ยังไม่พบหรือยังไม่ได้เลือกกลุ่ม LINE ปลายทาง" }, 409);
-  try {
-    await pushLineMessages(env, target.target_id, [{
-      type: "text",
-      text: "ทดสอบสำเร็จ ✅\nระบบจัดการข้อมูลโรงเรียนบ้านป่าเด็งเชื่อมต่อ LINE พร้อมใช้งานแล้ว",
-    }]);
-    await writeAuditLog(env, user, "test", "line_notification", target.id, { target_type: target.target_type }, request);
-    return jsonResponse({ ok: true });
-  } catch (error) {
-    return jsonResponse({ error: cleanText(error?.message || error, 500) || "ส่งข้อความทดสอบไม่สำเร็จ" }, 502);
-  }
-}
-
 // ---------- อาคาร สถานที่ และระบบแจ้งซ่อม ----------
 const FACILITY_TYPES = ["building", "classroom", "office", "restroom", "utility", "grounds", "other"];
 const FACILITY_STATUSES = ["active", "maintenance", "closed"];
@@ -3163,7 +2860,7 @@ function canManageMaintenance(user) {
 }
 
 // หัวหน้าฝ่ายบริหารทั่วไป (department_staff ฝ่าย general ที่ is_head=1 และผูกบัญชีกับทะเบียนบุคลากร)
-// รับแจ้งซ่อมแทนกลุ่ม LINE โรงเรียน และมีสิทธิ์จัดการงานซ่อมเหมือนเจ้าหน้าที่
+// รับแจ้งซ่อม และมีสิทธิ์จัดการงานซ่อมเหมือนเจ้าหน้าที่
 async function generalHeadUserIds(env) {
   try {
     await ensureDepartmentStaff(env);
@@ -3309,17 +3006,11 @@ async function handleMaintenanceSummary(request, env) {
       SUM(CASE WHEN priority='urgent' AND status NOT IN ('verified','cancelled') THEN 1 ELSE 0 END) AS urgent_count,
       COALESCE(SUM(CASE WHEN strftime('%Y-%m',completed_at)=strftime('%Y-%m','now') THEN actual_cost ELSE 0 END),0) AS month_cost
     FROM maintenance_requests m WHERE ${visibility.sql}`).bind(...visibility.binds).first();
-  const heads = await generalHeadUserIds(env);
-  const lineTarget = env.LINE_CHANNEL_ACCESS_TOKEN ? (heads.length ? { target_type:"user" } : await getSelectedLineTarget(env)) : null;
-  const lineMetrics = lineTarget ? await getLineDeliveryMetrics(env,lineTarget) : { recipient_count:null,monthly_usage:null,monthly_limit:null,remaining:null };
-  if (heads.length) lineMetrics.recipient_count = heads.length;
   return jsonResponse({
     total_count:Number(row?.total_count||0), open_count:Number(row?.open_count||0), in_progress_count:Number(row?.in_progress_count||0),
     waiting_parts_count:Number(row?.waiting_parts_count||0), awaiting_verification_count:Number(row?.awaiting_verification_count||0),
     overdue_count:Number(row?.overdue_count||0), urgent_count:Number(row?.urgent_count||0), month_cost:Number(row?.month_cost||0),
-    user_id:user.id, can_manage:canManageMaintenance(user), line_configured:!!(env.LINE_CHANNEL_ACCESS_TOKEN && lineTarget), line_to_head:heads.length>0,
-    line_recipient_count:lineMetrics.recipient_count, line_monthly_usage:lineMetrics.monthly_usage,
-    line_monthly_limit:lineMetrics.monthly_limit, line_remaining:lineMetrics.remaining,
+    user_id:user.id, can_manage:canManageMaintenance(user),
   });
 }
 
@@ -3336,8 +3027,7 @@ async function handleListMaintenanceRequests(request, env) {
   const visibility = maintenanceVisibilitySql(user);
   const { results } = await env.DB.prepare(`SELECT m.*,f.facility_code,f.name AS facility_name,f.building_name,f.floor,
       i.item_code,i.name AS inventory_name,reporter.full_name AS reporter_name,assignee.full_name AS assignee_name,
-      before_file.id AS before_attachment_id,after_file.id AS after_attachment_id,
-      (SELECT delivery_status FROM maintenance_notifications n WHERE n.request_id=m.id ORDER BY n.id DESC LIMIT 1) AS notification_status
+      before_file.id AS before_attachment_id,after_file.id AS after_attachment_id
     FROM maintenance_requests m
     LEFT JOIN facilities f ON f.id=m.facility_id LEFT JOIN inventory_items i ON i.id=m.inventory_item_id
     LEFT JOIN users reporter ON reporter.id=m.reported_by LEFT JOIN users assignee ON assignee.id=m.assigned_to
@@ -3367,12 +3057,11 @@ async function handleGetMaintenanceRequest(request, env, requestId) {
     FROM maintenance_updates x LEFT JOIN users u ON u.id=x.created_by
     LEFT JOIN file_attachments a ON a.entity_type='maintenance_update' AND a.entity_id=x.id
     WHERE x.request_id=? ORDER BY x.created_at,x.id`).bind(requestId).all();
-  const { results: notifications } = await env.DB.prepare(`SELECT * FROM maintenance_notifications WHERE request_id=? ORDER BY id DESC LIMIT 20`).bind(requestId).all();
   return jsonResponse({
     request:{...item,estimated_cost:Number(item.estimated_cost||0),actual_cost:Number(item.actual_cost||0),
       before_url:item.before_attachment_id?`/api/attachments/${item.before_attachment_id}`:null,
       after_url:item.after_attachment_id?`/api/attachments/${item.after_attachment_id}`:null},
-    updates:updates.map((row)=>({...row,cost_amount:Number(row.cost_amount||0)})), notifications,
+    updates:updates.map((row)=>({...row,cost_amount:Number(row.cost_amount||0)})),
     permissions:{ can_manage:canManageMaintenance(user), can_operate:canManageMaintenance(user)||item.assigned_to===user.id,
       can_verify:canManageMaintenance(user), can_upload:item.reported_by===user.id||item.assigned_to===user.id||canManageMaintenance(user) },
   });
@@ -3399,7 +3088,6 @@ async function handleCreateMaintenanceRequest(request, env) {
   await env.DB.prepare(`INSERT INTO maintenance_updates(request_id,previous_status,new_status,comment,created_by)
     VALUES (?,NULL,'reported',?,?)`).bind(requestId,"สร้างใบแจ้งซ่อม",user.id).run();
   await writeAuditLog(env,user,"create","maintenance_request",requestId,{ request_no:requestNo,facility_id:facilityId,inventory_item_id:inventoryItemId,custom_location:customLocation },request);
-  if (!body.defer_notification) await sendMaintenanceLineNotification(request,env,requestId,"reported",{ actorId:user.id }).catch(()=>{});
   return jsonResponse({ id:requestId,request_no:requestNo },201);
 }
 
@@ -3452,159 +3140,7 @@ async function handleUpdateMaintenanceRequest(request, env, requestId) {
       VALUES (?,?,?,?,?,?)`).bind(requestId,item.status,nextStatus,comment || (assignedTo!==item.assigned_to?"มอบหมายผู้รับผิดชอบ":"อัปเดตใบแจ้งซ่อม"),actualCost,user.id).run();
   }
   await writeAuditLog(env,user,"update","maintenance_request",requestId,{ previous_status:item.status,new_status:nextStatus,assigned_to:assignedTo,actual_cost:actualCost },request);
-  const notificationEvent = assignedTo!==item.assigned_to ? "assigned" : statusChanged ? nextStatus : null;
-  const automaticEvents = new Set(["reported","assigned","completed"]);
-  const notifyGroup = !!notificationEvent && (automaticEvents.has(notificationEvent) || body.notify_line === true);
-  // รายบุคคล (ผู้รับผิดชอบ/ผู้แจ้ง) ส่งทุกครั้งที่สถานะหรือผู้รับผิดชอบเปลี่ยน — กลุ่มส่งตามเงื่อนไขเดิม
-  const lineNotification = notificationEvent
-    ? await sendMaintenanceLineNotification(request,env,requestId,notificationEvent,{ group:notifyGroup, actorId:user.id })
-        .catch((error)=>({delivery_status:"failed",error:cleanText(error?.message||error,500)}))
-    : null;
-  if (lineNotification && !notifyGroup && lineNotification.delivery_status === "no_recipient") lineNotification.delivery_status = "not_requested";
-  return jsonResponse({ ok:true, line_notification:lineNotification });
-}
-
-function bytesToHex(bytes) {
-  return [...new Uint8Array(bytes)].map((byte)=>byte.toString(16).padStart(2,"0")).join("");
-}
-
-async function maintenanceImageSignature(env, attachmentId, expires) {
-  const key = await crypto.subtle.importKey("raw",new TextEncoder().encode(String(env.JWT_SECRET||"")),{name:"HMAC",hash:"SHA-256"},false,["sign"]);
-  return bytesToHex(await crypto.subtle.sign("HMAC",key,new TextEncoder().encode(`${attachmentId}:${expires}`)));
-}
-
-async function recordMaintenanceNotification(env, requestId, eventType, status, error, recipient) {
-  await env.DB.prepare(`INSERT INTO maintenance_notifications(request_id,event_type,delivery_status,error_message,recipient_type,recipient_user_id,recipient_label)
-    VALUES (?,?,?,?,?,?,?)`).bind(requestId,eventType,status,error||null,recipient?.type||"group",recipient?.user_id||null,recipient?.label||null).run();
-}
-
-function buildMaintenanceFlex(item, eventType, origin, requestId, headline) {
-  const eventLabels = {reported:"แจ้งซ่อมใหม่",assigned:"มอบหมายงาน",in_progress:"เริ่มดำเนินการ",waiting_parts:"รออะไหล่",completed:"ซ่อมเสร็จ รอตรวจรับ",verified:"ตรวจรับแล้ว",cancelled:"ยกเลิก"};
-  const priorityLabels = {low:"ต่ำ",normal:"ปกติ",high:"สูง",urgent:"เร่งด่วน"};
-  const registeredLocation = [item.facility_name,item.building_name,item.floor?`ชั้น ${item.floor}`:null].filter(Boolean).join(" · ");
-  const location = [registeredLocation,item.custom_location].filter(Boolean).join(" · ") || item.inventory_name || "ไม่ระบุจุด";
-  const label = headline || eventLabels[eventType] || "อัปเดตงานซ่อม";
-  const rows = [
-    {type:"text",text:label,weight:"bold",size:"sm",color:"#2563EB",wrap:true},
-    {type:"text",text:item.title,weight:"bold",size:"xl",wrap:true,color:"#102A43"},
-    {type:"text",text:`${item.request_no} · ความสำคัญ ${priorityLabels[item.priority]||item.priority}`,size:"sm",color:item.priority==="urgent"?"#DC2626":"#52667A",wrap:true},
-    {type:"separator",margin:"md"},
-    {type:"text",text:`สถานที่: ${location}`,size:"sm",color:"#334E68",wrap:true},
-  ];
-  if (item.inventory_name) rows.push({type:"text",text:`ครุภัณฑ์: ${[item.item_code,item.inventory_name].filter(Boolean).join(" · ")}`,size:"sm",color:"#334E68",wrap:true});
-  rows.push(
-    {type:"text",text:`ผู้แจ้ง: ${item.reporter_name||"-"}`,size:"sm",color:"#334E68",wrap:true},
-    {type:"text",text:item.assignee_name?`ผู้รับผิดชอบ: ${item.assignee_name}`:"ยังไม่ได้มอบหมาย",size:"sm",color:"#334E68",wrap:true},
-  );
-  if (item.due_date && ["assigned","in_progress","waiting_parts"].includes(eventType)) rows.push({type:"text",text:`กำหนดเสร็จ: ${item.due_date}`,size:"sm",color:"#334E68",wrap:true});
-  return {
-    altText: `${label}: ${item.title}`.slice(0,390),
-    contents: { type:"bubble", body:{type:"box",layout:"vertical",spacing:"md",contents:rows},
-      footer:{type:"box",layout:"vertical",contents:[{type:"button",style:"primary",color:"#2563EB",action:{type:"uri",label:"เปิดใบแจ้งซ่อม",uri:`${origin}/maintenance.html?request=${requestId}`}}]} },
-  };
-}
-
-function maintenanceHeadHeadline(eventType) {
-  return { reported:"มีแจ้งซ่อมใหม่ รอมอบหมายช่าง", assigned:"มอบหมายช่างแล้ว", completed:"ซ่อมเสร็จแล้ว รอหัวหน้าฝ่ายตรวจรับ",
-    verified:"ผู้แจ้งตรวจรับงานซ่อมแล้ว", cancelled:"งานซ่อมถูกยกเลิก", waiting_parts:"งานซ่อมรออะไหล่", in_progress:"เริ่มซ่อมแล้ว" }[eventType] || "อัปเดตงานแจ้งซ่อม";
-}
-
-// ส่งแจ้งเตือนงานซ่อม: หัวหน้าฝ่ายบริหารทั่วไป (เดิมคือกลุ่ม LINE ที่เลือกไว้ (options.group) + รายบุคคล (ผู้รับผิดชอบ/ผู้แจ้ง ที่เชื่อม LINE แล้ว)
-async function sendMaintenanceLineNotification(request, env, requestId, eventType, options = {}) {
-  const sendGroup = options.group !== false, sendPersonal = options.personal !== false;
-  const item = await getMaintenanceRequest(env,requestId);
-  if (!item) throw new Error("ไม่พบใบแจ้งซ่อม");
-  const targets = [];
-  // เดิมส่งเข้ากลุ่ม LINE โรงเรียน: ตอนนี้ส่งถึงหัวหน้าฝ่ายบริหารทั่วไปรายบุคคล
-  // (ใช้กลุ่มเฉพาะเมื่อยังไม่ได้ตั้งหัวหน้าฝ่าย เพื่อไม่ให้แจ้งซ่อมตกหล่นระหว่างเปลี่ยนระบบ)
-  const heads = sendGroup ? await generalHeadUserIds(env) : [];
-  const lineTarget = sendGroup && !heads.length && env.LINE_CHANNEL_ACCESS_TOKEN ? await getSelectedLineTarget(env) : null;
-  if (heads.length) {
-    const personalIds = sendPersonal ? maintenancePersonalRecipients(item, eventType, options.actorId).map((r)=>r.user_id) : [];
-    const headIds = heads.filter((id)=>id !== Number(options.actorId||0) && !personalIds.includes(id));
-    const linkedHeads = await getLinkedLineUsers(env, headIds);
-    for (const id of headIds) {
-      const link = linkedHeads.get(id);
-      targets.push(link && env.LINE_CHANNEL_ACCESS_TOKEN
-        ? { type:"user", user_id:id, target_id:link.line_user_id, label:link.full_name, headline:maintenanceHeadHeadline(eventType) }
-        : { type:"user", user_id:id, label:link?.full_name||"หัวหน้าฝ่ายบริหารทั่วไป", status: env.LINE_CHANNEL_ACCESS_TOKEN ? "not_linked" : "not_configured" });
-    }
-  } else if (sendGroup && !lineTarget) {
-    targets.push({ type:"group", label:null, status:"not_configured" });
-  } else if (lineTarget) {
-    targets.push({ type:"group", target_id:lineTarget.target_id, label:lineTarget.display_name||"กลุ่ม LINE" });
-  }
-  if (sendPersonal) {
-    const recipients = maintenancePersonalRecipients(item, eventType, options.actorId);
-    const linked = await getLinkedLineUsers(env, recipients.map((recipient)=>recipient.user_id));
-    for (const recipient of recipients) {
-      const link = linked.get(recipient.user_id);
-      const name = recipient.role === "assignee" ? item.assignee_name : item.reporter_name;
-      targets.push(link && env.LINE_CHANNEL_ACCESS_TOKEN
-        ? { type:"user", user_id:recipient.user_id, target_id:link.line_user_id, label:name||link.full_name, headline:maintenancePersonalHeadline(eventType,recipient.role) }
-        : { type:"user", user_id:recipient.user_id, label:name, status: env.LINE_CHANNEL_ACCESS_TOKEN ? "not_linked" : "not_configured" });
-    }
-  }
-  if (!targets.length) return { delivery_status:"no_recipient", results:[] };
-
-  const sendable = [];
-  const results = [];
-  for (const target of targets) {
-    if (target.status) { results.push({ ...target }); continue; }
-    const duplicate = await env.DB.prepare(`SELECT id FROM maintenance_notifications
-      WHERE request_id=? AND event_type=? AND delivery_status='sent' AND COALESCE(recipient_type,'group')=? AND COALESCE(recipient_user_id,0)=?
-        AND datetime(created_at)>=datetime('now','-10 minutes') ORDER BY id DESC LIMIT 1`)
-      .bind(requestId,eventType,target.type,target.user_id||0).first();
-    if (duplicate) results.push({ ...target, status:"skipped_duplicate", error:"ป้องกันการส่งเหตุการณ์เดิมซ้ำภายใน 10 นาที" });
-    else sendable.push(target);
-  }
-
-  if (sendable.length) {
-    let metrics = null;
-    try { metrics = await getLineDeliveryMetrics(env, lineTarget || { target_type:"user" }); } catch { metrics = null; }
-    let remaining = metrics?.remaining ?? null;
-    const groupCost = lineTarget ? (metrics?.recipient_count ?? 1) : 0;
-    const origin = publicOrigin(env, request);
-    const previewId = eventType === "completed" || eventType === "verified" ? item.after_attachment_id : item.before_attachment_id;
-    let hero = null;
-    if (previewId && env.JWT_SECRET) {
-      const expires = Math.floor(Date.now()/1000)+(7*24*60*60);
-      const sig = await maintenanceImageSignature(env,previewId,expires);
-      hero = {type:"image",url:`${origin}/api/public/maintenance-image/${previewId}?expires=${expires}&sig=${sig}`,size:"full",aspectRatio:"20:13",aspectMode:"cover"};
-    }
-    // ส่งรายบุคคลก่อน (ใช้โควตาน้อยและตรงตัวผู้รับ) แล้วจึงส่งกลุ่ม — จองโควตาตามลำดับ แล้วส่งพร้อมกันเพื่อให้ผู้ใช้รอไม่นาน
-    sendable.sort((a,b)=>(a.type==="user"?0:1)-(b.type==="user"?0:1));
-    const planned = [];
-    for (const target of sendable) {
-      const cost = target.type === "group" ? groupCost : 1;
-      if (remaining !== null && remaining < cost) {
-        results.push({ ...target, status:"quota_exhausted", error: remaining <= 0 ? "โควตา LINE ประจำเดือนหมดแล้ว" : `โควตา LINE คงเหลือ ${remaining} ข้อความ ไม่พอสำหรับผู้รับประมาณ ${cost} คน` });
-        continue;
-      }
-      if (remaining !== null) remaining -= cost;
-      planned.push(target);
-    }
-    results.push(...await Promise.all(planned.map(async (target) => {
-      try {
-        const flex = buildMaintenanceFlex(item, eventType, origin, requestId, target.headline);
-        if (hero) flex.contents.hero = hero;
-        await pushLineMessages(env, target.target_id, [{ type:"flex", altText:flex.altText, contents:flex.contents }]);
-        return { ...target, status:"sent" };
-      } catch (error) {
-        return { ...target, status:"failed", error:cleanText(error?.message||error,500) };
-      }
-    })));
-  }
-
-  // บันทึกประวัติไม่สำเร็จต้องไม่ทำให้ผลการส่งที่ส่งไปแล้วกลายเป็น "ส่งไม่สำเร็จ"
-  for (const result of results) await recordMaintenanceNotification(env, requestId, eventType, result.status, result.error, result).catch((error)=>console.error("maintenance notification log", error));
-  const priority = ["sent","failed","quota_exhausted","not_linked","skipped_duplicate","not_configured"];
-  const deliveryStatus = priority.find((status)=>results.some((result)=>result.status===status)) || "not_configured";
-  return {
-    delivery_status: deliveryStatus,
-    error: results.find((result)=>result.status===deliveryStatus)?.error || null,
-    results: results.map((result)=>({ recipient_type:result.type, recipient_label:result.label||null, delivery_status:result.status, error:result.error||null })),
-  };
+  return jsonResponse({ ok:true });
 }
 
 function maintenanceHasBeforePhoto(env, requestId) {
@@ -3623,19 +3159,6 @@ async function handleDiscardMaintenanceRequest(request, env, requestId) {
     env.DB.prepare("DELETE FROM maintenance_requests WHERE id=?").bind(requestId),
   ]);
   return jsonResponse({ ok:true });
-}
-
-async function handleNotifyMaintenanceRequest(request, env, requestId) {
-  const user = await getCurrentUser(request,env);
-  await markMaintenanceHead(env, user);
-  if (!user || !user.role) return jsonResponse({ error:"กรุณาเข้าสู่ระบบ" },401);
-  const item = await getMaintenanceRequest(env,requestId);
-  if (!item) return jsonResponse({ error:"ไม่พบใบแจ้งซ่อม" },404);
-  if (!canManageMaintenance(user) && item.reported_by!==user.id && item.assigned_to!==user.id) return jsonResponse({ error:"ไม่มีสิทธิ์ส่งการแจ้งเตือน" },403);
-  // แจ้งซ่อมต้องมีภาพจุดที่เสียหายก่อนส่งแจ้งเตือน
-  if (item.status === "reported" && !(await maintenanceHasBeforePhoto(env, requestId))) return jsonResponse({ error:"กรุณาแนบภาพจุดที่เสียหายก่อนส่งแจ้งซ่อม", code:"before_photo_required" },400);
-  const result = await sendMaintenanceLineNotification(request,env,requestId,item.status,{ personal:false });
-  return jsonResponse(result,result.delivery_status==="failed"?502:200);
 }
 
 // PDF ไม่เกิน 1 MiB, รูปภาพไม่เกิน 2 MiB; ตรวจทั้ง MIME และลายเซ็นไฟล์จริง
@@ -4075,27 +3598,6 @@ async function handlePublicSiteImage(env, attachmentId) {
   }
 }
 
-async function handlePublicMaintenanceImage(request, env, attachmentId) {
-  const url = new URL(request.url);
-  const expires = Number(url.searchParams.get("expires"));
-  const signature = String(url.searchParams.get("sig") || "");
-  if (!env.JWT_SECRET || !Number.isInteger(expires) || expires < Math.floor(Date.now()/1000) || expires > Math.floor(Date.now()/1000)+(8*24*60*60)) {
-    return jsonResponse({ error:"ลิงก์รูปภาพหมดอายุหรือไม่ถูกต้อง" },403);
-  }
-  const expected = await maintenanceImageSignature(env,attachmentId,expires);
-  if (signature.length!==expected.length || signature!==expected) return jsonResponse({ error:"ลายเซ็นลิงก์ไม่ถูกต้อง" },403);
-  const attachment = await env.DB.prepare("SELECT * FROM file_attachments WHERE id=?").bind(attachmentId).first();
-  if (!attachment || !["maintenance_before","maintenance_after"].includes(attachment.entity_type) || !String(attachment.mime_type||"").startsWith("image/")) {
-    return jsonResponse({ error:"ไม่พบรูปภาพ" },404);
-  }
-  try {
-    const body = await readStoredAttachment(env,attachment);
-    return new Response(body,{headers:{"Content-Type":attachment.mime_type,"Content-Length":String(attachment.file_size),"Cache-Control":"public, max-age=3600","X-Content-Type-Options":"nosniff"}});
-  } catch (error) {
-    return jsonResponse({ error:error.message||"เปิดรูปภาพไม่สำเร็จ" },502);
-  }
-}
-
 async function handleDownloadAttachment(request, env, attachmentId) {
   const user = await getCurrentUser(request, env);
   await markMaintenanceHead(env, user);
@@ -4225,12 +3727,10 @@ async function handleSystemStatus(request, env) {
   if (!isAdmin(user)) return jsonResponse({ error: "ไม่มีสิทธิ์เข้าถึงสถานะระบบ" }, 403);
 
   const startedAt = Date.now();
-  await ensureLineSchema(env);
   const d1Limit = numericEnv(env.D1_DATABASE_LIMIT_BYTES, DEFAULT_D1_DATABASE_LIMIT_BYTES);
   const r2Limit = numericEnv(env.R2_STORAGE_LIMIT_BYTES, DEFAULT_R2_FREE_LIMIT_BYTES);
 
-  await ensureLineFeedSchema(env).catch(()=>{});
-  const [d1Probe, countsResult, attachmentResult, selectedTarget, lineDeliveryResult, googleDrive, feedRun, feedTotals, linkedResult, schemaRow, r2Probe] = await Promise.all([
+  const [d1Probe, countsResult, attachmentResult, googleDrive, pushTotals, schemaRow, r2Probe] = await Promise.all([
     env.DB.prepare("SELECT datetime('now') AS database_time").all(),
     env.DB.prepare(`SELECT
       (SELECT COUNT(*) FROM users) AS users,
@@ -4249,16 +3749,8 @@ async function handleSystemStatus(request, env) {
       COALESCE(SUM(CASE WHEN COALESCE(storage_provider,'r2')='r2' THEN 1 ELSE 0 END),0) AS r2_files,
       COALESCE(SUM(CASE WHEN COALESCE(storage_provider,'r2')='r2' THEN file_size ELSE 0 END),0) AS r2_bytes
       FROM file_attachments`).first(),
-    getSelectedLineTarget(env),
-    env.DB.prepare(`SELECT
-      COALESCE(SUM(CASE WHEN delivery_status='sent' THEN 1 ELSE 0 END),0) AS sent,
-      COALESCE(SUM(CASE WHEN delivery_status IN ('failed','quota_exhausted') THEN 1 ELSE 0 END),0) AS failed,
-      MAX(CASE WHEN delivery_status IN ('failed','quota_exhausted') THEN created_at END) AS last_failed_at
-      FROM maintenance_notifications WHERE created_at >= datetime('now','-30 days')`).first(),
     inspectGoogleDrive(env),
-    env.DB.prepare("SELECT * FROM line_feed_runs WHERE id=1").first().catch(()=>null),
-    env.DB.prepare(`SELECT COALESCE(SUM(status='sent'),0) sent,COALESCE(SUM(status='failed'),0) failed FROM line_feed_sent WHERE created_at>=datetime('now','-30 days')`).first().catch(()=>null),
-    env.DB.prepare(`SELECT COUNT(*) linked,(SELECT COUNT(*) FROM users WHERE status='active' AND role IS NOT NULL AND deleted_at IS NULL) active FROM line_user_links l JOIN users u ON u.id=l.user_id WHERE l.status='active' AND u.status='active'`).first().catch(()=>null),
+    env.DB.prepare(`SELECT COALESCE(SUM(status='sent'),0) sent,COALESCE(SUM(status<>'sent'),0) failed,COUNT(DISTINCT user_id) users FROM push_feed_sent WHERE created_at>=datetime('now','-30 days')`).first().catch(()=>null),
     env.DB.prepare("SELECT setting_value,updated_at FROM system_settings WHERE setting_key='registry_schema_version'").first().catch(()=>null),
     env.FILES ? env.FILES.list({ limit: 1 }).then(()=>true).catch(()=>false) : Promise.resolve(false),
   ]);
@@ -4270,14 +3762,8 @@ async function handleSystemStatus(request, env) {
   const d1Percent = usagePercent(d1Bytes, d1Limit);
   const r2Bytes = Number(attachmentResult?.r2_bytes || 0);
   const r2Percent = usagePercent(r2Bytes, r2Limit);
-  // ตอนนี้แจ้งเตือนส่งรายบุคคลเป็นหลัก (กลุ่ม LINE ไม่จำเป็นแล้ว) จึงต้องการแค่ Channel secret + token
-  const lineConfigured = !!(env.LINE_CHANNEL_SECRET && env.LINE_CHANNEL_ACCESS_TOKEN);
-  const lineMetrics = lineConfigured
-    ? await getLineDeliveryMetrics(env, selectedTarget || { target_type:"user" }).catch(() => ({ recipient_count:null,monthly_usage:null,monthly_limit:null,remaining:null }))
-    : { recipient_count:null,monthly_usage:null,monthly_limit:null,remaining:null };
-  const generalHeads = await generalHeadUserIds(env);
-  const feedAgeMinutes = feedRun?.finished_at ? (Date.now() - Date.parse(String(feedRun.finished_at).replace(" ","T")+"Z")) / 60000 : null;
-  const linePercent = usagePercent(lineMetrics.monthly_usage, lineMetrics.monthly_limit);
+  // แจ้งเตือนมือถือ (Web Push ผ่าน school-notify)
+  const pushConfigured = !!(env.NOTIFY_API_KEY && env.NOTIFY_ORIGIN);
 
   const services = {
     worker: {
@@ -4293,14 +3779,9 @@ async function handleSystemStatus(request, env) {
       note: "จำนวน Request และข้อผิดพลาดจริงตรวจสอบจาก Cloudflare Dashboard",
     },
     jobs: {
-      status: !lineConfigured ? "unknown" : feedAgeMinutes === null ? "warning" : feedAgeMinutes > 10 ? "warning" : "healthy",
+      status: pushConfigured ? "healthy" : "unknown",
       cron: "ทุก 2 นาที",
-      last_trigger: feedRun?.trigger || null,
-      last_finished_at: feedRun?.finished_at || null,
-      minutes_since: feedAgeMinutes === null ? null : Math.round(feedAgeMinutes),
-      users_checked: feedRun?.users_checked ?? null,
-      messages_sent: feedRun?.messages_sent ?? null,
-      note: feedRun?.note || null,
+      sent_30d: Number(pushTotals?.sent || 0),
     },
     d1: {
       status: usageLevel(d1Percent) === "unknown" ? "healthy" : usageLevel(d1Percent),
@@ -4333,30 +3814,18 @@ async function handleSystemStatus(request, env) {
       percent: r2Percent,
       note: "เก็บรูปแจ้งซ่อม · ยอดใช้คิดจากขนาดไฟล์ในทะเบียน ฟรี 10 GB ต่อเดือน",
     },
-    line: {
-      configured: lineConfigured,
-      reachable: lineConfigured && lineMetrics.monthly_usage !== null,
-      status: !lineConfigured ? "critical" : usageLevel(linePercent) === "unknown" ? "warning" : usageLevel(linePercent),
-      target_name: selectedTarget?.display_name || null,
-      target_type: selectedTarget?.target_type || null,
-      linked_users: Number(linkedResult?.linked || 0),
-      active_users: Number(linkedResult?.active || 0),
-      maintenance_to_head: generalHeads.length > 0,
-      feed_sent_30d: Number(feedTotals?.sent || 0),
-      feed_failed_30d: Number(feedTotals?.failed || 0),
-      recipient_count: lineMetrics.recipient_count,
-      monthly_usage: lineMetrics.monthly_usage,
-      monthly_limit: lineMetrics.monthly_limit,
-      remaining: lineMetrics.remaining,
-      percent: linePercent,
-      sent_30d: Number(lineDeliveryResult?.sent || 0),
-      failed_30d: Number(lineDeliveryResult?.failed || 0),
-      last_failed_at: lineDeliveryResult?.last_failed_at || null,
+    push: {
+      configured: pushConfigured,
+      status: pushConfigured ? "healthy" : "critical",
+      origin: env.NOTIFY_ORIGIN || null,
+      sent_30d: Number(pushTotals?.sent || 0),
+      failed_30d: Number(pushTotals?.failed || 0),
+      users_30d: Number(pushTotals?.users || 0),
     },
   };
 
   services.d1.counts.procurement_cases = procurementCount;
-  const states = [services.d1.status, services.drive.status, services.line.status, services.r2.status, services.jobs.status];
+  const states = [services.d1.status, services.drive.status, services.push.status, services.r2.status, services.jobs.status];
   const overall = states.includes("critical") ? "critical"
     : states.some((state) => state === "danger" || state === "warning") ? "warning" : "healthy";
 
@@ -4775,9 +4244,6 @@ const app = {
         const evaluationRead=await handleEvaluationRead(request,env,pathname,method);
         return evaluationRead || jsonResponse({error:"การประเมินย้ายไป evaluatesystem แล้ว",url:EVALUATION_ORIGIN},410);
       }
-      // LINE ต้องได้รับ HTTP 200 อย่างรวดเร็ว: ตรวจลายเซ็นและตอบก่อน migration/auth ของ API ภายใน
-      if (pathname === "/api/line/webhook" && method === "POST") return await handleLineWebhook(request, env, context);
-      if (pathname === "/api/line/webhook") return jsonResponse({ error: "Method not allowed" }, 405, { Allow: "POST" });
 
       if (pathname.startsWith("/api/auth/") || pathname.startsWith("/api/passkeys")) await ensureAuthSecuritySchema(env);
       if(pathname.startsWith("/api/passkeys")) return await handleSchoolPasskeys(request,env);
@@ -4795,13 +4261,6 @@ const app = {
       if (pathname === "/api/auth/logout-all" && method === "POST") return await handleLogoutAll(request, env);
       if (pathname === "/api/auth/change-password" && method === "POST") return await handleChangePassword(request, env);
       if (pathname === "/api/auth/me" && method === "GET") return await handleMe(request, env);
-
-      // หน้าตั้งค่า LINE เป็นส่วนบริหารระบบ: ป้องกันตั้งแต่ก่อนเสิร์ฟไฟล์หน้าเว็บ
-      if ((pathname === "/line-settings.html" || pathname === "/line-settings") && method === "GET") {
-        const user = await getCurrentUser(request, env);
-        if (!user) return Response.redirect(new URL("/login.html", url.origin), 302);
-        if (user.role !== "superadmin") return Response.redirect(new URL("/dashboard.html", url.origin), 302);
-      }
 
       if ((pathname === "/system-status.html" || pathname === "/system-status") && method === "GET") {
         const user = await getCurrentUser(request, env);
@@ -4866,8 +4325,6 @@ const app = {
         await markSchemaCurrent(env);
       }
 
-      const publicMaintenanceImageMatch = pathname.match(/^\/api\/public\/maintenance-image\/(\d+)$/);
-      if (publicMaintenanceImageMatch && method === "GET") return await handlePublicMaintenanceImage(request,env,Number(publicMaintenanceImageMatch[1]));
       const publicSiteImageMatch = pathname.match(/^\/api\/public-site\/images\/(\d+)$/);
       if (publicSiteImageMatch && method === "GET") return await handlePublicSiteImage(env, Number(publicSiteImageMatch[1]));
       if (pathname === "/api/public-site/images" && method === "POST") return await handlePublicSiteImageUpload(request, env);
@@ -4913,9 +4370,6 @@ const app = {
       const correspondenceResponse = await handleCorrespondenceRoute(request, env, pathname, method);
       if (correspondenceResponse) return correspondenceResponse;
 
-      const linePersonalResponse = await handleLinePersonalRoute(request, env, pathname, method);
-      if (linePersonalResponse) return linePersonalResponse;
-      if (pathname === "/api/line/status" && method === "GET") return await handleLineStatus(request, env);
       // แจ้งเตือนบนมือถือ (Web Push ผ่าน school-notify)
       if (pathname === "/api/push/link" && method === "GET") {
         const user = await getCurrentUser(request, env);
@@ -4964,14 +4418,6 @@ const app = {
         if (user?.role !== "superadmin") return jsonResponse({ error: "เฉพาะผู้ดูแลระบบ" }, 403);
         return jsonResponse(await dispatchPushNotifications(env, { trigger: "manual", origin: env.PUBLIC_BASE_URL || new URL(request.url).origin }));
       }
-      if (pathname === "/api/line/feed/run" && method === "POST") {
-        const user = await getCurrentUser(request, env);
-        if (user?.role !== "superadmin") return jsonResponse({ error: "เฉพาะผู้ดูแลระบบ" }, 403);
-        return jsonResponse(await dispatchLineNotifications(env, { trigger: "manual", origin: env.PUBLIC_BASE_URL || new URL(request.url).origin }));
-      }
-      if (pathname === "/api/line/test" && method === "POST") return await handleLineTest(request, env);
-      const lineTargetMatch = pathname.match(/^\/api\/line\/targets\/(\d+)$/);
-      if (lineTargetMatch && method === "PATCH") return await handleUpdateLineTarget(request, env, Number(lineTargetMatch[1]));
 
       const cleanupResponse=await handleAdminCleanup(request,env,pathname,method);
       if(cleanupResponse)return cleanupResponse;
@@ -5132,8 +4578,6 @@ const app = {
       if (pathname === "/api/maintenance/summary" && method === "GET") return await handleMaintenanceSummary(request,env);
       if (pathname === "/api/maintenance/requests" && method === "GET") return await handleListMaintenanceRequests(request,env);
       if (pathname === "/api/maintenance/requests" && method === "POST") return await handleCreateMaintenanceRequest(request,env);
-      const maintenanceNotifyMatch = pathname.match(/^\/api\/maintenance\/requests\/(\d+)\/notify$/);
-      if (maintenanceNotifyMatch && method === "POST") return await handleNotifyMaintenanceRequest(request,env,Number(maintenanceNotifyMatch[1]));
       const maintenanceDiscardMatch = pathname.match(/^\/api\/maintenance\/requests\/(\d+)\/discard$/);
       if (maintenanceDiscardMatch && method === "POST") return await handleDiscardMaintenanceRequest(request,env,Number(maintenanceDiscardMatch[1]));
       const maintenanceRequestMatch = pathname.match(/^\/api\/maintenance\/requests\/(\d+)$/);
@@ -5194,32 +4638,28 @@ const app = {
   },
 };
 
-// หลังมีการบันทึกข้อมูลสำเร็จ ส่งแจ้งเตือน LINE ที่เกิดใหม่ทันทีโดยไม่ทำให้คำขอช้าลง
-// (dispatchLineNotifications เว้นระยะเองอย่างน้อย 15 วินาที และ Cron ทุก 2 นาทีเก็บตกที่เหลือ)
-const LINE_FEED_SKIP = /^\/api\/(line\/webhook|auth\/|evaluation\/|evaluation-link\/|notifications\/read|leave-view)/;
+// หลังมีการบันทึกข้อมูลสำเร็จ ส่งแจ้งเตือนมือถือ (Web Push) ที่เกิดใหม่ทันทีโดยไม่ทำให้คำขอช้าลง
+// (Cron ทุก 2 นาทีเก็บตกที่เหลือ)
+const PUSH_FEED_SKIP = /^\/api\/(auth\/|evaluation\/|evaluation-link\/|notifications\/read)/;
 export default {
   async fetch(request, env, context) {
     const { pathname } = new URL(request.url);
-    // กันกดส่งซ้ำ/ส่งถี่ในระบบที่แจ้งเตือน LINE ก่อนบันทึก (ถ้าตัวกันขัดข้อง ให้ทำงานต่อตามปกติ)
+    // กันกดส่งซ้ำ/ส่งถี่ในระบบที่ส่งแจ้งเตือน ก่อนบันทึก (ถ้าตัวกันขัดข้อง ให้ทำงานต่อตามปกติ)
     let guard = null;
     try { guard = await checkSubmitGuard(request, env, pathname); } catch (error) { console.error("submit guard", error); }
     if (guard?.response) return applySecurityHeaders(guard.response);
     const response = applySecurityHeaders(await app.fetch(request, env, context));
     if (guard?.release && response.status >= 400) await guard.release().catch(() => {});
-    const changed = !["GET", "HEAD", "OPTIONS"].includes(request.method) && pathname.startsWith("/api/") && !LINE_FEED_SKIP.test(pathname)
+    const changed = !["GET", "HEAD", "OPTIONS"].includes(request.method) && pathname.startsWith("/api/") && !PUSH_FEED_SKIP.test(pathname)
       && response.status < 400 && context?.waitUntil;
-    if (changed && env.LINE_CHANNEL_ACCESS_TOKEN) {
-      context.waitUntil(dispatchLineNotifications(env, { trigger: "event", origin: publicOrigin(env, request) }).catch(() => {}));
-    }
     if (changed && env.NOTIFY_API_KEY && !pathname.startsWith("/api/push/")) {
       context.waitUntil(dispatchPushNotifications(env, { trigger: "event", origin: publicOrigin(env, request) }).catch((error) => console.error("push feed", error)));
     }
     return response;
   },
   async scheduled(event, env, context) {
-    // เตือน/งานค้างของระบบนิเทศก่อน แล้วจึงส่ง LINE ในรอบเดียวกัน
-    context.waitUntil(supervisionMaintenance(env, SUPERVISION_FILE_SERVICES).catch((error) => console.error("supervision maintenance", error))
-      .then(() => dispatchLineNotifications(env, { trigger: "cron" })).catch((error) => console.error("line feed", error)));
+    // เตือน/งานค้างของระบบนิเทศ (รอบ push ส่งขึ้นมือถือ)
+    context.waitUntil(supervisionMaintenance(env, SUPERVISION_FILE_SERVICES).catch((error) => console.error("supervision maintenance", error)));
     context.waitUntil(dispatchPushNotifications(env, { trigger: "cron" }).catch((error) => console.error("push feed", error)));
     // ติดตามนักเรียน: เตือนเคสค้างเกิน 7 วัน (วันละครั้ง; รอบ push ถัดไปส่งขึ้นมือถือ)
     context.waitUntil(trackingReminders(env).catch((error) => console.error("student tracking reminders", error?.message)));

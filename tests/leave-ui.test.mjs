@@ -69,12 +69,12 @@ test('head inbox acknowledges and forwards in one action, escapes text and retai
   if(path.startsWith('/api/leave-working-days')){const q=new URLSearchParams(path.split('?')[1]);return {working_days:q.get('end')==='2026-10-07'?2:1};}
   if(path.startsWith('/api/leave-allowance'))return {period:{from:'2026-10-01',to:'2027-09-30'},types:[{leave_type:'lenient',max_count:3,approved:1,pending:1,remaining:1}]};
   if(path==='/api/auth/me')return{user:{id:3,full_name:'หัวหน้าฝ่าย'}};
-  if(path==='/api/leave-settings')return{limits:[],deputy_personnel_id:5,deputies:[{id:5,full_name:'รองฝ่ายบุคลากร',position:'รองผู้อำนวยการ',line_status:'active'}]};
+  if(path==='/api/leave-settings')return{limits:[],deputy_personnel_id:5,deputies:[{id:5,full_name:'รองฝ่ายบุคลากร',position:'รองผู้อำนวยการ'}]};
   if(options){payload=options.body;stage='forwarded';return{ok:true};}
   return{is_personnel_head:true,can_view_pending:true,deputy_choices:[{id:5,full_name:'รองฝ่ายบุคลากร',position:'รองผู้อำนวยการ'}],default_deputy_id:5,profile:{},leave_requests:[{id:9,full_name:'ครู <img onerror=alert(1)>',leave_type:'sick',reason:'ไม่สบาย & พักผ่อน',workflow_stage:stage,status:'pending',can_acknowledge:stage==='submitted',can_record:stage==='acknowledged',can_forward:stage==='acknowledged'}]};
  }});
  vm.runInContext(fs.readFileSync('public/js/leave.js','utf8'),ctx);await new Promise(r=>setImmediate(r));
- assert.equal(node('lineTemplateSettings').hidden,true);assert.match(node('leaveAllowance').innerHTML,/ลาอนุโลม/);assert.match(node('leaveAllowance').innerHTML,/ยื่นได้อีก/);
+ assert.match(node('leaveAllowance').innerHTML,/ลาอนุโลม/);assert.match(node('leaveAllowance').innerHTML,/ยื่นได้อีก/);
  assert.match(node('pendingPanel').innerHTML,/รับทราบและส่งต่ออัตโนมัติ/);assert(!node('pendingPanel').innerHTML.includes('data-action="forward"'));assert.match(node('pendingPanel').innerHTML,/&lt;img onerror=alert\(1\)&gt;/);
  node('note-9').value='บันทึกที่ยังไม่ได้กดส่ง';await poll();await new Promise(r=>setImmediate(r));assert.equal(node('note-9').value,'บันทึกที่ยังไม่ได้กดส่ง');
  node('note-9').value='ตรวจแล้ว';await click({target:{closest:()=>({dataset:{id:'9',action:'acknowledge'},disabled:false})}});assert.equal(payload.action,'acknowledge');assert.equal(payload.note,'ตรวจแล้ว');assert(!node('pendingPanel').innerHTML.includes('data-action="forward"'));assert.match(node('historyPanel').innerHTML,/รอผู้อำนวยการอนุมัติ/);
@@ -144,28 +144,6 @@ test('saved request stays successful if refreshing the registry fails, so users 
  assert.equal(h.calls.length,1);assert.equal(h.calls[0].leave_days,0.5);assert.equal(h.node('fReason').value,'');assert.equal(h.node('successBox').hidden,false);assert.match(h.node('errorBox').textContent,/บันทึกใบลาสำเร็จแล้ว/);assert.equal(h.node('submitError').hidden,true);assert.equal(h.node('submitBtn').disabled,false);
 });
 
-test('superadmin inserts leave dates, reason and teacher phone at the cursor and previews their values',async()=>{
- const nodes=new Map();let saved;
- const node=id=>{if(!nodes.has(id))nodes.set(id,{id,value:'',dataset:{},hidden:false,classList:{add(){},remove(){}},focus(){},setSelectionRange(a,b){this.selectionStart=a;this.selectionEnd=b;}});return nodes.get(id);};
- const ctx=vm.createContext({URLSearchParams,location:{search:'',origin:'https://school.test'},Date,document:{getElementById:node,querySelectorAll:()=>[],addEventListener(){}},setInterval(){},apiRequest:async(path,options)=>{
-  if(path.startsWith('/api/leave-working-days')){const q=new URLSearchParams(path.split('?')[1]);return {working_days:q.get('end')==='2026-10-07'?2:1};}
-  if(path.startsWith('/api/leave-allowance'))return {period:{from:'2026-10-01',to:'2027-09-30'},types:[{leave_type:'lenient',max_count:3,approved:1,pending:1,remaining:1}]};
-  if(path==='/api/auth/me')return{user:{id:1,role:'superadmin'}};
-  if(path==='/api/leave-settings'){if(options){saved=options.body.line_template;return{line_template:saved};}return{limits:[],deputies:[],line_template:'วันที่ลา: '};}
-  return{profile:{},leave_requests:[]};
- }});
- vm.runInContext(fs.readFileSync('public/js/leave.js','utf8'),ctx);await new Promise(r=>setImmediate(r));
- assert.equal(node('lineTemplateSettings').hidden,false);
- node('insertLeaveDates').onclick();
- const input=node('leaveLineTemplate');input.value+='\nเหตุผล: ';input.selectionStart=input.selectionEnd=input.value.length;
- node('insertLeaveReason').onclick();
- input.value+='\nโทร: ';input.selectionStart=input.selectionEnd=input.value.length;node('insertLeavePhone').onclick();
- assert.equal(input.value,'วันที่ลา: {leave_dates}\nเหตุผล: {reason}\nโทร: {phone}');
- assert.match(node('leaveLinePreview').textContent,/วันที่ลา: 19\/10\/2569 ถึง 20\/10\/2569/);
- assert.match(node('leaveLinePreview').textContent,/เหตุผล: ไม่สบาย ขอพักรักษาตัว/);
- assert.match(node('leaveLinePreview').textContent,/โทร: 0800000000/);
- await node('saveLeaveLineTemplate').onclick();assert.equal(saved,input.value);
-});
 
 test('personal leave form exposes paternity and switches its preview and hint independently of maternity',async()=>{
  const h=submissionHarness({dayPreview:q=>({working_days:q.get('type')==='maternity'?4:2,counts_calendar_days:q.get('type')==='maternity'})});

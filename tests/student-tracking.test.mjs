@@ -142,7 +142,7 @@ test("แจ้งเตือน: เปิดเคส/บันทึกต�
   assert.equal(await trackingReminders(env, morning), 0, "เตือนแล้วภายใน 7 วันไม่ส่งซ้ำ");
 });
 
-test("กระดิ่งแสดงแจ้งเตือนติดตามนักเรียน (ไม่ส่ง LINE) และมีหมวดปิดได้บนมือถือ", async () => {
+test("กระดิ่งแสดงแจ้งเตือนติดตามนักเรียน และมีหมวดปิดได้บนมือถือ", async () => {
   const { ensureTrackingSchema } = await import("../src/routes/student-tracking.js");
   const { PUSH_CATEGORIES } = await import("../src/lib/push-feed.js");
   const env = await fixture();
@@ -154,8 +154,5 @@ test("กระดิ่งแสดงแจ้งเตือนติดต�
   const item = d.notifications.find((x) => x.message_key.startsWith("tracking:"));
   assert.ok(item, "แสดงในกระดิ่ง");
   assert.equal(item.url, "/student-tracking.html?case=77"); assert.match(item.title, /ติดตามนักเรียน/);
-  const { unreadNotificationsFor } = await import("../src/routes/notifications.js");
-  const raw = (await unreadNotificationsFor(env, { id: 1, role: "superadmin" }, 50, { forLine: true })).find((x) => x.message_key.startsWith("tracking:"));
-  assert.equal(Number(raw.line_ok), 0, "ไม่ส่ง LINE");
   assert(PUSH_CATEGORIES.some((c) => c.key === "tracking" && c.prefixes.includes("tracking:")));
 });
