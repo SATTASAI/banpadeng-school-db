@@ -93,10 +93,15 @@ async function teacherIndex(env) {
   return { map, first };
 }
 
+// ครูที่เปลี่ยนชื่อ: ชื่อในโฟลเดอร์ Drive (ชื่อเดิม) → ชื่อปัจจุบันในบัญชี (แจ้งโดยผู้ใช้)
+export const NAME_CHANGES = [['ราชาวดี สังข์ทอง', 'จรรยาภรณ์ สังข์ทอง']];
+
 // จับคู่ชื่อโฟลเดอร์ครูกับบัญชี: ชื่อเต็มตรง → ชื่อในบัญชีอยู่ในชื่อโฟลเดอร์ (คนเดียว) → ชื่อต้นตรงคนเดียว (โฟลเดอร์มีแค่ชื่อต้น)
 export function matchTeacher(index, folder) {
   if (!folder) return null;
-  const person = folderPersonName(folder), key = nameKey(person) || nameKey(folder);
+  let person = folderPersonName(folder);
+  for (const [from, to] of NAME_CHANGES) if (nameKey(person) === nameKey(from)) person = to;
+  const key = nameKey(person) || nameKey(folder);
   if (!key) return null;
   if (index.map.has(key)) return index.map.get(key);
   const whole = nameKey(folder);

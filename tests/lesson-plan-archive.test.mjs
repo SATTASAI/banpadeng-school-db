@@ -134,5 +134,7 @@ test('จับคู่ชื่อโฟลเดอร์ครูที่�
  assert.equal(matchTeacher(idx,'นางสาวรพีภรณ์ สร้อยดอกไม้ ป.2'),20);
  assert.equal(matchTeacher(idx,'นายณัฐกิจ ป.3'),51);
  assert.equal(matchTeacher(idx,'อ.1'),null);
+ idx.map.set(nameKey('นางสาวจรรยาภรณ์ สังข์ทอง'),15);
+ assert.equal(matchTeacher(idx,'นางสาวราชาวดี สังข์ทอง'),15,'เปลี่ยนชื่อ ราชาวดี → จรรยาภรณ์');
  assert.equal(matchTeacher(idx,'นายกิตติภณ จิตรดำรงค์ แผนป.5'),null);
 });
