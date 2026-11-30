@@ -7,7 +7,7 @@
 import { getCurrentUser, jsonResponse } from '../lib/auth.js';
 import { teachingWorkPermissions } from './teaching-works.js';
 
-export const DEFAULT_EBOOK_FOLDER_ID = '1DcH7USSmiA0NABxotIHsFxDqd1K3MFLX';
+export const DEFAULT_EBOOK_FOLDER_ID = '1UxDkLNSE3G4TLhxVGGQbUgosvP7JvTsm';
 const FOLDER = 'application/vnd.google-apps.folder';
 const PDF = 'application/pdf';
 const GDOC = 'application/vnd.google-apps.document';
