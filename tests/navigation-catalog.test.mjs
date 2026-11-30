@@ -5,6 +5,7 @@ const plain=value=>JSON.parse(JSON.stringify(value));
 test('leave approval is under administration and personal leave keeps its own navigation',()=>{
  assert(n.groups.administration.some(i=>i.label==='อนุมัติการลา'&&i.url==='/leave.html?view=approval'));
  assert.equal(n.parentFor('leave','/leave.html?view=approval'),'administration');
+ assert(n.groups.administration.some(i=>i.label==='นิเทศ ติดตามจากเขต'&&i.url==='https://bpdsupervisor.banpadengschool.ac.th/'&&i.external));
  assert.equal(n.parentFor('leave','/leave.html'),'leave');
 });
 test('menu destinations are unique, concise, and implemented; budget tabs remain distinct',()=>{
