@@ -83,13 +83,24 @@ async function teacherIndex(env) {
   return map;
 }
 
+// อธิบายสาเหตุที่มองไม่เห็นโฟลเดอร์: สิทธิ์ OAuth แบบ drive.file / บัญชีไม่มีสิทธิ์เปิดโฟลเดอร์ / โฟลเดอร์ว่าง
+async function diagnose(drive, token, root) {
+  const email = await drive.request(token, '/about?fields=user(emailAddress)').then((r) => r.json()).then((j) => j.user?.emailAddress || '').catch(() => '');
+  const scope = await fetch(`https://oauth2.googleapis.com/tokeninfo?access_token=${encodeURIComponent(token)}`).then((r) => r.json()).then((j) => String(j.scope || '')).catch(() => '');
+  const who = email ? `บัญชี ${email}` : 'บัญชี Google Drive ของระบบ';
+  if (scope && !/auth\/drive(\.readonly)?(\s|$)/.test(scope)) return `${who} ได้สิทธิ์ Google Drive แบบจำกัด (drive.file เห็นเฉพาะไฟล์ที่ระบบสร้างเอง) จึงอ่านโฟลเดอร์แผนการสอนไม่ได้ ต้องขอ refresh token ใหม่ด้วยสิทธิ์เต็ม (scripts/google-drive-oauth.mjs) แล้วตั้ง GOOGLE_DRIVE_REFRESH_TOKEN ใหม่`;
+  const folder = await drive.request(token, `/files/${encodeURIComponent(root)}?fields=id,name&supportsAllDrives=true`).then((r) => r.json()).catch(() => null);
+  if (!folder?.id) return `${who} เปิดโฟลเดอร์แผนการสอนไม่ได้ กรุณาแชร์โฟลเดอร์ "แผนการสอน" ให้ ${email || 'บัญชีนี้'} (ผู้มีสิทธิ์อ่าน)`;
+  return `ไม่พบโฟลเดอร์กลุ่มสาระในโฟลเดอร์ "${folder.name}" ที่ ${who} มองเห็น`;
+}
+
 // ซิงค์รายการไฟล์ของปีหนึ่งจาก Drive (เพิ่ม/อัปเดต/ลบรายการที่ไม่อยู่ใน Drive แล้ว) — ไม่แก้ไฟล์ใน Drive
 export async function syncArchive(env, drive, year) {
   await ensureArchiveSchema(env);
   const token = await drive.token(env);
   const root = String(env.LESSON_PLAN_ARCHIVE_FOLDER_ID || DEFAULT_ARCHIVE_FOLDER_ID).trim();
   const groups = (await listChildren(drive, token, [root])).filter((f) => f.mimeType === FOLDER);
-  if (!groups.length) throw new Error('ไม่พบโฟลเดอร์กลุ่มสาระในโฟลเดอร์แผนการสอน (ตรวจว่าบัญชี Drive ของระบบเปิดโฟลเดอร์นี้ได้)');
+  if (!groups.length) throw new Error(await diagnose(drive, token, root));
   const yearFolders = (await listChildren(drive, token, groups.map((g) => g.id)))
     .filter((f) => f.mimeType === FOLDER && norm(f.name).replace(/\s/g, '').includes(String(year)));
   const info = new Map();
