@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {fixture,call} from './notifications.test.mjs';
-import {parseTerm,parseUnit,nameKey,DEFAULT_ARCHIVE_FOLDER_ID} from '../src/routes/lesson-plan-archive.js';
+import {parseTerm,parseUnit,nameKey,matchTeacher,DEFAULT_ARCHIVE_FOLDER_ID} from '../src/routes/lesson-plan-archive.js';
 
 const ROOT=DEFAULT_ARCHIVE_FOLDER_ID,F='application/vnd.google-apps.folder',DOCX='application/vnd.openxmlformats-officedocument.wordprocessingml.document';
 const folder=(id,name)=>({id,name,mimeType:F});
@@ -122,4 +122,17 @@ test('ปีที่มีภาคเรียนจริง (2569): รว�
  assert.equal((await call(env,'/api/lesson-plans/archive-sync','POST',{term_id:term.id},1)).status,502);
  assert.match(env.raw.prepare('SELECT error FROM lesson_plan_archive_state WHERE year_be=2569').get().error,/drive\.file/);
  SCOPE='https://www.googleapis.com/auth/drive';reset();
+});
+
+test('จับคู่ชื่อโฟลเดอร์ครูที่มีคำเกิน/สะกดผิดเล็กน้อย/มีแค่ชื่อต้น กับบัญชี',()=>{
+ const users=[[16,'นางสาววรรณมาศ จันทร์ชัง'],[20,'นางสาวรพีภรณ์ สร้อยดอกไม้'],[39,'นางพรรณราย คงชาติ'],[46,'นางสาวจิราภา ไม้แก้ว'],[51,'นายณัฐกิจ พูลพิพัฒน์'],[65,'ว่าที่ร้อยตรีชรินทร์ คงชาติ']];
+ const map=new Map(users.map(([id,n])=>[nameKey(n),id])),first=new Map([['วรรณมาศ',16],['รพีภรณ์',20],['พรรณราย',39],['จิราภา',46],['ณัฐกิจ',51],['ชรินทร์',65]]);
+ const idx={map,first};
+ assert.equal(matchTeacher(idx,'แผนการสอนนางสาวจิราภา ไม้แก้วป.5'),46);
+ assert.equal(matchTeacher(idx,'ชรินทร์ คงชาติ (การงานป6)'),65);
+ assert.equal(matchTeacher(idx,'นางสาวรรณมาศ จันทร์ชัง'),16);
+ assert.equal(matchTeacher(idx,'นางสาวรพีภรณ์ สร้อยดอกไม้ ป.2'),20);
+ assert.equal(matchTeacher(idx,'นายณัฐกิจ ป.3'),51);
+ assert.equal(matchTeacher(idx,'อ.1'),null);
+ assert.equal(matchTeacher(idx,'นายกิตติภณ จิตรดำรงค์ แผนป.5'),null);
 });
