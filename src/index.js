@@ -35,6 +35,7 @@ import { handleStudentInsuranceRoute } from './routes/student-insurance.js';
 import { handleLearningBasesRoute } from './routes/learning-bases.js';
 import { handleScholarshipRoute, handleScholarshipVendor } from './routes/scholarships.js';
 import { handleMeritRoute } from './routes/student-merit.js';
+import { handleStudentTrackingRoute } from './routes/student-tracking.js';
 import { handleTeacherRecordsRoute } from './routes/teacher-records.js';
 import { handleStaffDeletionRoute } from './routes/staff-deletion.js';
 import { stripGradeOwned, GRADE_OWNED_MESSAGE } from './lib/grade-owned.js';
@@ -4990,6 +4991,8 @@ const app = {
       if (scholarshipResponse) return scholarshipResponse;
       const meritResponse = await handleMeritRoute(request, env, pathname, method, TEACHING_WORKS_DRIVE);
       if (meritResponse) return meritResponse;
+      const trackingResponse = await handleStudentTrackingRoute(request, env, pathname, method, TEACHING_WORKS_DRIVE);
+      if (trackingResponse) return trackingResponse;
       const teacherRecordsResponse = await handleTeacherRecordsRoute(request, env, pathname, method, TEACHING_WORKS_DRIVE);
       if (teacherRecordsResponse) return teacherRecordsResponse;
       const studentDeletionResponse = await handleStudentDeletionRoute(request, env, pathname, method);
