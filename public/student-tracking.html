@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ติดตามนักเรียน — โรงเรียนบ้านป่าเด็ง</title>
+<link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32.png" />
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+<link rel="manifest" href="/manifest.webmanifest" />
+<meta name="theme-color" content="#1E5FC0" />
+<meta name="apple-mobile-web-app-title" content="บ้านป่าเด็ง" />
+<link rel="stylesheet" href="/css/style.css">
+<link rel="stylesheet" href="/css/teaching-works.css">
+<style>
+.st-info{font-size:13px;color:var(--color-text-muted);margin:-6px 0 14px}
+.st-filters{display:flex;gap:10px;flex-wrap:wrap;margin:14px 0 10px}.st-filters input,.st-filters select{padding:8px 10px;border:1px solid var(--color-border);border-radius:10px;font:inherit;background:#fff}.st-filters input{flex:1;min-width:200px}
+.st-list{display:grid;gap:10px}
+.st-case{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 12px;padding:12px 14px;border:1px solid var(--color-border);border-left:4px solid #2D7FD3;border-radius:14px;background:#fff;cursor:pointer;text-align:left;font:inherit;width:100%}
+.st-case:hover{background:#f6faff}.st-case.done{border-left-color:#9aa8b8;opacity:.9}.st-case.alert{border-left-color:#d9534f}
+.st-case b{font-size:15px;color:var(--color-forest-900)}.st-case small{color:var(--color-text-muted);font-size:12.5px}
+.st-meta{grid-column:1/-1;display:flex;gap:6px 14px;flex-wrap:wrap;font-size:13px;color:#334155}
+.st-chip{display:inline-block;padding:2px 9px;border-radius:999px;font-size:12px;font-weight:600;white-space:nowrap;background:#eef2f7;color:#475569;align-self:start}
+.st-chip.tracking{background:rgba(45,127,211,.13);color:#1d5fa8}.st-chip.contacted{background:rgba(234,160,40,.16);color:#9a5b00}.st-chip.returned{background:rgba(46,157,106,.14);color:#1f7a50}
+.st-chip.dropped{background:rgba(196,80,95,.12);color:#a33a49}
+.st-days.long{color:#c0392b;font-weight:700}
+.st-empty{padding:26px;text-align:center;color:var(--color-text-muted);border:1px dashed var(--color-border);border-radius:14px;background:#fff}
+.st-dialog{width:min(820px,96vw)}
+.st-dialog .body{padding:20px 22px;display:grid;gap:14px;max-height:84vh;overflow:auto}
+.st-dialog h3{margin:4px 0 6px;font-size:15px;color:var(--color-forest-900)}
+.st-dl{display:grid;grid-template-columns:140px minmax(0,1fr);gap:4px 12px;font-size:14px}.st-dl dt{color:var(--color-text-muted)}.st-dl dd{margin:0;white-space:pre-wrap;word-break:break-word}
+@media(max-width:560px){.st-dl{grid-template-columns:1fr}.st-dl dt{margin-top:6px}}
+.st-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}@media(max-width:560px){.st-grid{grid-template-columns:1fr}}
+.st-grid label,.st-form label{display:grid;gap:4px;font-size:13px;color:#334155}.st-grid .full{grid-column:1/-1}
+.st-grid input,.st-grid select,.st-grid textarea,.st-form input,.st-form select,.st-form textarea{padding:9px 10px;border:1px solid var(--color-border);border-radius:10px;font:inherit;background:#fff;width:100%;box-sizing:border-box}
+.st-grid textarea,.st-form textarea{min-height:76px;resize:vertical}
+.st-acts{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}.st-acts .btn{width:auto}
+.st-log{border:1px solid var(--color-border);border-radius:12px;padding:10px 12px;background:#fbfdff}
+.st-log header{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:13px}.st-log p{margin:6px 0 0;white-space:pre-wrap;word-break:break-word;font-size:14px}
+.st-files{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.st-file{position:relative;display:flex;align-items:center;gap:6px;max-width:100%;padding:6px 10px;border:1px solid var(--color-border);border-radius:10px;background:#fff;font-size:13px;text-decoration:none;color:#1d4f8f}
+.st-file img{width:72px;height:72px;object-fit:cover;border-radius:8px;cursor:zoom-in;display:block}
+.st-file.img{padding:0;border:0;background:none}
+.st-file .x{position:absolute;top:-6px;right:-6px;width:22px;height:22px;border-radius:50%;border:0;background:#c0392b;color:#fff;font-size:13px;line-height:22px;cursor:pointer;padding:0}
+.st-link{background:none;border:0;padding:0;color:#1d5fa8;font:inherit;font-size:13px;cursor:pointer;text-decoration:underline}
+.st-link.danger{color:#b42318}
+.st-pick{max-height:220px;overflow:auto;border:1px solid var(--color-border);border-radius:10px}
+.st-pick button{display:block;width:100%;text-align:left;padding:8px 10px;border:0;border-bottom:1px solid var(--color-border);background:#fff;font:inherit;cursor:pointer}.st-pick button:hover,.st-pick button.sel{background:#e8f2fd}
+.st-hint{font-size:12.5px;color:var(--color-text-muted)}
+</style>
+</head>
+<body>
+<main class="tw-page">
+  <header class="tw-head">
+    <div><h1>ติดตามนักเรียน</h1><p>ติดตามนักเรียนที่ขาดเรียนนานหรือติดต่อไม่ได้ บันทึกการติดตามแต่ละครั้งพร้อมภาพและไฟล์</p></div>
+    <div class="tw-actions"><button type="button" class="btn btn-primary" id="newCase" hidden>+ เปิดเคสติดตาม</button></div>
+  </header>
+  <p class="st-info" id="info">บุคลากรทุกคนดูได้ · เปิด/แก้ไขได้เฉพาะครูประจำชั้นของนักเรียน ผู้บริหาร และผู้ดูแลระบบ · ภาพและไฟล์เก็บใน Google Drive ของโรงเรียน</p>
+  <div class="tw-error" id="error" role="alert"></div>
+  <section id="cards" class="tw-cards"></section>
+  <div class="st-filters">
+    <select id="fStatus"><option value="open">เคสที่ยังติดตาม</option><option value="">ทุกสถานะ</option></select>
+    <select id="fRoom"><option value="">ทุกห้อง</option></select>
+    <input type="search" id="q" placeholder="ค้นหา: ชื่อ เลขประจำตัว สาเหตุ" autocomplete="off">
+  </div>
+  <section class="st-list" id="list"><div class="st-empty">กำลังโหลด…</div></section>
+</main>
+
+<dialog class="tw-dialog st-dialog" id="caseDlg"><div class="body" id="caseBody"></div></dialog>
+<dialog class="tw-dialog st-dialog" id="newDlg"><form id="newForm" class="body" method="dialog"></form></dialog>
+<div class="tw-lightbox" id="lightbox" hidden><img alt="" id="lightImg"><button type="button" class="btn" id="lightClose">ปิด</button></div>
+
+<script src="/js/api.js"></script>
+<script>
+(()=>{
+const $=id=>document.getElementById(id);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[c]));
+const cmp=(a,b)=>String(a??'').localeCompare(String(b??''),'th',{numeric:true});
+const OPEN=['tracking','contacted'];
+let data=null,current=null,students=null;
+const room=c=>`${c.student_grade||c.grade_level||'ไม่ระบุชั้น'}${(c.student_room||c.classroom)?'/'+(c.student_room||c.classroom):''}`;
+const thDate=d=>{if(!d)return '–';const [y,m,dd]=String(d).slice(0,10).split('-').map(Number);return y?`${dd}/${m}/${y+543}`:'–'};
+const daysSince=d=>{if(!d||!data?.today)return null;return Math.round((Date.parse(data.today)-Date.parse(d))/864e5)};
+const chip=st=>`<span class="st-chip ${esc(st)}">${esc(data.statuses[st]||st)}</span>`;
+const size=n=>n>1048576?`${(n/1048576).toFixed(1)} MB`:`${Math.max(1,Math.round((n||0)/1024))} KB`;
+const isImg=f=>/^image\/(jpeg|png|webp|gif)$/.test(f.mime_type||'');
+function err(m){$('error').textContent=m||'';$('error').style.display=m?'block':'none'}
+
+async function load(){
+  try{data=await apiRequest('/api/student-tracking');err('');}
+  catch(e){err(e.message);$('list').innerHTML='';return}
+  $('newCase').hidden=!data.can_create;
+  const st=$('fStatus');if(st.options.length<=2)for(const [k,v] of Object.entries(data.statuses))st.insertAdjacentHTML('beforeend',`<option value="${esc(k)}">${esc(v)}</option>`);
+  const rooms=[...new Set(data.cases.map(room))].sort(cmp),fr=$('fRoom'),keep=fr.value;
+  fr.innerHTML='<option value="">ทุกห้อง</option>'+rooms.map(r=>`<option${r===keep?' selected':''}>${esc(r)}</option>`).join('');
+  render();
+}
+function render(){
+  const c=data.cases,count=s=>c.filter(x=>s.includes(x.status)).length;
+  $('cards').innerHTML=`<div class="tw-card"><span>กำลังติดตาม</span><strong>${count(['tracking'])} คน</strong></div><div class="tw-card"><span>ติดต่อได้แล้ว</span><strong>${count(['contacted'])} คน</strong></div><div class="tw-card"><span>กลับมาเรียนแล้ว</span><strong style="color:#1f7a50">${count(['returned'])} คน</strong></div><div class="tw-card"><span>ย้าย/ออกกลางคัน/ปิดเคส</span><strong>${count(['transferred','dropped','closed'])} คน</strong></div>`;
+  const fs=$('fStatus').value,fr=$('fRoom').value,q=$('q').value.trim().toLowerCase();
+  const list=c.filter(x=>(!fs||(fs==='open'?OPEN.includes(x.status):x.status===fs))&&(!fr||room(x)===fr)&&(!q||[x.full_name,x.student_code,x.reason,x.notes].some(v=>String(v||'').toLowerCase().includes(q))));
+  if(!list.length){$('list').innerHTML=`<div class="st-empty">${c.length?'ไม่พบเคสตามตัวกรอง':'ยังไม่มีเคสติดตาม'}</div>`;return}
+  $('list').innerHTML=list.map(x=>{const d=daysSince(x.absent_since),open=OPEN.includes(x.status);
+    return `<button type="button" class="st-case${open?(d>=30?' alert':''):' done'}" data-id="${x.id}"><div><b>${esc(x.full_name)}</b> <small>${esc(x.student_code||'')} · ${esc(room(x))}</small></div>${chip(x.status)}
+    <div class="st-meta"><span>สาเหตุ: ${esc(x.reason)}</span><span>เริ่มขาด ${thDate(x.absent_since)}${d!=null&&open?` <span class="st-days${d>=30?' long':''}">(${d} วัน)</span>`:''}</span><span>ติดตาม ${x.logs_count} ครั้ง${x.last_log_date?` · ล่าสุด ${thDate(x.last_log_date)}`:''}</span>${x.files_count?`<span>📎 ${x.files_count} ไฟล์</span>`:''}</div></button>`}).join('');
+}
+['fStatus','fRoom'].forEach(id=>$(id).addEventListener('change',render));$('q').addEventListener('input',render);
+$('list').addEventListener('click',e=>{const b=e.target.closest('.st-case');if(b)openCase(Number(b.dataset.id))});
+
+// ---------- รายละเอียดเคส ----------
+const fileHtml=(f,canEdit)=>{const url=`/api/student-tracking/files/${f.id}`,x=canEdit?`<button type="button" class="x" data-del-file="${f.id}" title="ลบไฟล์">×</button>`:'';
+  return isImg(f)?`<span class="st-file img"><img src="${url}" alt="${esc(f.file_name)}" data-zoom="${url}" loading="lazy">${x}</span>`
+    :`<span class="st-file"><a href="${url}" target="_blank" rel="noopener">📄 ${esc(f.file_name)}</a> <small>${size(f.file_size)}</small>${x}</span>`};
+const options=(list,sel)=>list.map(v=>`<option${v===sel?' selected':''}>${esc(v)}</option>`).join('');
+const statusOptions=(sel,blank)=>(blank?`<option value="">— ไม่เปลี่ยนสถานะ —</option>`:'')+Object.entries(data.statuses).map(([k,v])=>`<option value="${esc(k)}"${k===sel?' selected':''}>${esc(v)}</option>`).join('');
+async function openCase(id,keepOpen){
+  try{current=await apiRequest(`/api/student-tracking/${id}`)}catch(e){err(e.message);return}
+  renderCase();if(!keepOpen&&!$('caseDlg').open)$('caseDlg').showModal();
+}
+function renderCase(edit=false){
+  const {case:c,logs,files}=current,can=c.can_edit,caseFiles=files.filter(f=>!f.log_id),d=daysSince(c.absent_since);
+  const info=edit?`<form id="editForm" class="st-grid">
+      <label>สาเหตุ<select name="reason">${options(data.reasons.includes(c.reason)?data.reasons:[c.reason,...data.reasons],c.reason)}</select></label>
+      <label>วันที่เริ่มขาด<input type="date" name="absent_since" value="${esc(c.absent_since||'')}" max="${esc(data.today)}"></label>
+      <label>สถานะ<select name="status">${statusOptions(c.status)}</select></label>
+      <label>ผู้ปกครองที่ติดต่อ<input name="contact_name" value="${esc(c.contact_name||'')}" maxlength="200"></label>
+      <label>ความเกี่ยวข้อง<input name="contact_relation" value="${esc(c.contact_relation||'')}" maxlength="200" placeholder="เช่น แม่ ยาย"></label>
+      <label>เบอร์โทร<input name="contact_phone" value="${esc(c.contact_phone||'')}" maxlength="60" inputmode="tel"></label>
+      <label class="full">หมายเหตุ<textarea name="notes" maxlength="4000">${esc(c.notes||'')}</textarea></label>
+      <div class="st-acts full"><button type="button" class="btn" id="cancelEdit">ยกเลิก</button><button class="btn btn-primary">บันทึก</button></div></form>`
+    :`<dl class="st-dl"><dt>สถานะ</dt><dd>${chip(c.status)}</dd><dt>สาเหตุ</dt><dd>${esc(c.reason)}</dd>
+      <dt>เริ่มขาดเรียน</dt><dd>${thDate(c.absent_since)}${d!=null&&OPEN.includes(c.status)?` (${d} วัน)`:''}</dd>
+      <dt>ผู้ปกครองที่ติดต่อ</dt><dd>${esc([c.contact_name,c.contact_relation&&`(${c.contact_relation})`].filter(Boolean).join(' ')||'–')}${c.contact_phone?` · <a href="tel:${esc(c.contact_phone.replace(/[^\d+]/g,''))}">${esc(c.contact_phone)}</a>`:''}</dd>
+      <dt>หมายเหตุ</dt><dd>${esc(c.notes||'–')}</dd><dt>เปิดเคสโดย</dt><dd>${esc(c.created_by_name||'–')} · ${thDate(c.created_at)}${c.updated_by_name?` · แก้ล่าสุด ${esc(c.updated_by_name)}`:''}</dd></dl>`;
+  $('caseBody').innerHTML=`<header style="display:flex;justify-content:space-between;gap:10px;align-items:flex-start"><div><h2 style="margin:0;font-size:18px">${esc(c.full_name)}</h2><small class="st-hint">${esc(c.student_code||'')} · ${esc(room(c))}</small></div><button type="button" class="btn" id="closeCase" style="width:auto">ปิด</button></header>
+    <section>${info}${can&&!edit?`<div class="st-acts" style="margin-top:8px"><button type="button" class="st-link danger" id="deleteCase">ลบเคส</button><button type="button" class="btn" id="editCase">แก้ไขข้อมูลเคส</button></div>`:''}</section>
+    <section><h3>ไฟล์ของเคส</h3><div class="st-files">${caseFiles.map(f=>fileHtml(f,can)).join('')||'<span class="st-hint">ยังไม่มีไฟล์</span>'}</div>
+      ${can?`<form id="caseFilesForm" class="st-form" style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap;align-items:center"><input type="file" name="files" multiple style="flex:1;min-width:200px"><button class="btn" style="width:auto">อัปโหลด</button></form>`:''}</section>
+    <section><h3>บันทึกการติดตาม (${logs.length} ครั้ง)</h3>
+      ${can?`<form id="logForm" class="st-grid" style="margin-bottom:12px;padding:12px;border:1px dashed #b9cde4;border-radius:12px;background:#f7fbff">
+        <label>วันที่ติดตาม<input type="date" name="log_date" value="${esc(data.today)}" max="${esc(data.today)}" required></label>
+        <label>วิธีติดตาม<select name="method">${options(data.methods)}</select></label>
+        <label class="full">ผลการติดตาม<textarea name="result" maxlength="4000" placeholder="เช่น ผู้ปกครองแจ้งว่า… / ไม่มีผู้รับสาย / พบนักเรียนที่บ้าน"></textarea></label>
+        <label>เปลี่ยนสถานะเคส<select name="status">${statusOptions('',true)}</select></label>
+        <label>แนบภาพ/ไฟล์ (ไม่เกิน ${data.max_files} ไฟล์ ไฟล์ละ 20 MB)<input type="file" name="files" multiple></label>
+        <div class="st-acts full"><button class="btn btn-primary">บันทึกการติดตาม</button></div></form>`:''}
+      <div style="display:grid;gap:8px">${logs.map(l=>`<article class="st-log"><header><b>${thDate(l.log_date)} · ${esc(l.method)}</b><span class="st-hint">${esc(l.created_by_name||'')}${can?` · <button type="button" class="st-link danger" data-del-log="${l.id}">ลบ</button>`:''}</span></header>${l.result?`<p>${esc(l.result)}</p>`:''}
+        <div class="st-files">${files.filter(f=>f.log_id===l.id).map(f=>fileHtml(f,can)).join('')}</div></article>`).join('')||'<span class="st-hint">ยังไม่มีบันทึกการติดตาม</span>'}</div></section>`;
+  bindCase(edit);
+}
+async function act(fn){try{await fn();err('')}catch(e){alert(e.message)}}
+function bindCase(edit){
+  const c=current.case,body=$('caseBody');
+  $('closeCase').onclick=()=>$('caseDlg').close();
+  const ed=$('editCase');if(ed)ed.onclick=()=>renderCase(true);
+  const ce=$('cancelEdit');if(ce)ce.onclick=()=>renderCase(false);
+  const ef=$('editForm');if(ef)ef.onsubmit=e=>{e.preventDefault();act(async()=>{await apiRequest(`/api/student-tracking/${c.id}`,{method:'PATCH',body:Object.fromEntries(new FormData(ef))});await openCase(c.id,true);load()})};
+  const dc=$('deleteCase');if(dc)dc.onclick=()=>{const reason=prompt('เหตุผลที่ลบเคสนี้ (บันทึกไว้ในประวัติ)');if(!reason||!reason.trim())return;
+    act(async()=>{await apiRequest(`/api/student-tracking/${c.id}`,{method:'DELETE',body:{reason}});$('caseDlg').close();load()})};
+  const lf=$('logForm');if(lf)lf.onsubmit=e=>{e.preventDefault();const fd=new FormData(lf);if(fd.getAll('files').filter(f=>f.size).length>data.max_files)return alert(`แนบได้ครั้งละไม่เกิน ${data.max_files} ไฟล์`);
+    act(async()=>{const r=await apiRequest(`/api/student-tracking/${c.id}/logs`,{method:'POST',body:fd,timeoutMs:180000});if(r.warning)alert(r.warning);await openCase(c.id,true);load()})};
+  const cf=$('caseFilesForm');if(cf)cf.onsubmit=e=>{e.preventDefault();const fd=new FormData(cf);if(!fd.getAll('files').filter(f=>f.size).length)return;
+    act(async()=>{await apiRequest(`/api/student-tracking/${c.id}/files`,{method:'POST',body:fd,timeoutMs:180000});await openCase(c.id,true);load()})};
+  body.onclick=e=>{
+    const z=e.target.closest('[data-zoom]');if(z){$('lightImg').src=z.dataset.zoom;$('lightbox').hidden=false;return}
+    const df=e.target.closest('[data-del-file]');if(df){if(!confirm('ลบไฟล์นี้? (ไฟล์จะย้ายไปถังขยะ Google Drive)'))return;act(async()=>{await apiRequest(`/api/student-tracking/files/${df.dataset.delFile}`,{method:'DELETE'});await openCase(c.id,true);load()});return}
+    const dl=e.target.closest('[data-del-log]');if(dl){const reason=prompt('เหตุผลที่ลบบันทึกการติดตามนี้');if(!reason||!reason.trim())return;act(async()=>{await apiRequest(`/api/student-tracking/${c.id}/logs/${dl.dataset.delLog}`,{method:'DELETE',body:{reason}});await openCase(c.id,true);load()})}
+  };
+}
+$('lightClose').onclick=()=>{$('lightbox').hidden=true;$('lightImg').src=''};$('lightbox').onclick=e=>{if(e.target.id==='lightbox')$('lightClose').click()};
+
+// ---------- เปิดเคสใหม่ ----------
+$('newCase').onclick=async()=>{
+  try{if(!students)students=(await apiRequest('/api/student-tracking/students')).students}catch(e){err(e.message);return}
+  const f=$('newForm');
+  f.innerHTML=`<header style="display:flex;justify-content:space-between;gap:10px"><h2 style="margin:0;font-size:18px">เปิดเคสติดตามนักเรียน</h2><button type="button" class="btn" id="closeNew" style="width:auto">ปิด</button></header>
+    <div class="st-form"><label>นักเรียน<input type="search" id="pickQ" placeholder="พิมพ์ชื่อ เลขประจำตัว หรือห้อง" autocomplete="off"></label><div class="st-pick" id="pickList"></div><input type="hidden" name="student_id" id="pickId"><div class="st-hint" id="pickSel">ยังไม่ได้เลือกนักเรียน</div></div>
+    <div class="st-grid">
+      <label>สาเหตุ<select name="reason">${options(data.reasons)}</select></label>
+      <label>วันที่เริ่มขาดเรียน<input type="date" name="absent_since" max="${esc(data.today)}"></label>
+      <label>ผู้ปกครองที่ติดต่อ<input name="contact_name" id="cName" maxlength="200"></label>
+      <label>ความเกี่ยวข้อง<input name="contact_relation" id="cRel" maxlength="200" placeholder="เช่น แม่ ยาย"></label>
+      <label>เบอร์โทร<input name="contact_phone" id="cPhone" maxlength="60" inputmode="tel"></label>
+      <label>สถานะ<select name="status">${statusOptions('tracking')}</select></label>
+      <label class="full">หมายเหตุ<textarea name="notes" maxlength="4000"></textarea></label>
+    </div><div class="st-acts"><button class="btn btn-primary" id="saveNew">เปิดเคส</button></div>`;
+  const draw=()=>{const q=$('pickQ').value.trim().toLowerCase(),sel=$('pickId').value;
+    const list=students.filter(s=>!q||[s.full_name,s.student_code,`${s.grade_level}/${s.classroom}`].some(v=>String(v||'').toLowerCase().includes(q))).slice(0,80);
+    $('pickList').innerHTML=list.map(s=>`<button type="button" data-sid="${s.id}"${String(s.id)===sel?' class="sel"':''}>${esc(s.full_name)} <small class="st-hint">${esc(s.student_code||'')} · ${esc(s.grade_level||'')}${s.classroom?'/'+esc(s.classroom):''}</small></button>`).join('')||'<div class="st-hint" style="padding:8px 10px">ไม่พบนักเรียน</div>'};
+  draw();$('pickQ').oninput=draw;
+  $('pickList').onclick=e=>{const b=e.target.closest('[data-sid]');if(!b)return;const s=students.find(x=>x.id===Number(b.dataset.sid));$('pickId').value=s.id;
+    $('pickSel').textContent=`เลือก: ${s.full_name} (${s.grade_level||''}${s.classroom?'/'+s.classroom:''})`;const g=s.guardians[0];
+    if(g){if(!$('cName').value)$('cName').value=g.full_name||'';if(!$('cRel').value)$('cRel').value=g.relationship||'';if(!$('cPhone').value)$('cPhone').value=g.phone||''}draw()};
+  $('closeNew').onclick=()=>$('newDlg').close();
+  f.onsubmit=e=>{e.preventDefault();if(!$('pickId').value)return alert('กรุณาเลือกนักเรียน');
+    act(async()=>{const body=Object.fromEntries(new FormData(f));body.student_id=Number(body.student_id);
+      try{const r=await apiRequest('/api/student-tracking',{method:'POST',body});$('newDlg').close();await load();openCase(r.id)}
+      catch(x){if(x.status===409&&x.data?.case_id&&confirm(`${x.message} — เปิดเคสเดิม?`)){$('newDlg').close();openCase(x.data.case_id)}else throw x}})};
+  $('newDlg').showModal();
+};
+load();
+})();
+</script>
+</body></html>
