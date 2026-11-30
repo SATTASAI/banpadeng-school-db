@@ -43,3 +43,27 @@ test('หน้าข้อความ (แอดมิน): จุดแดง
  assert.equal(env.raw.prepare('SELECT last_id FROM anonymous_feedback_seen WHERE user_id=1').get().last_id,2,'ไม่เกิน id ล่าสุดจริง');
  assert.deepEqual(env.raw.prepare('PRAGMA table_info(anonymous_feedback)').all().map(c=>c.name),['id','message','created_at'],'ไม่เพิ่มคอลัมน์ผู้ส่ง');
 });
+
+test('จุดเก็บข้อเสนอแนะ (บัญชีของฉัน): ช่วงวันที่ไทย + สรุปตาราง PDF/DOCX',async()=>{
+ const env=await fixture();
+ await call(env,'/api/feedback','POST',{message:'ข้อเสนอเก่า'},2);
+ env.raw.exec(`INSERT INTO anonymous_feedback (message,created_at) VALUES ('ปลายเดือน','2026-10-31 18:00:00'),('ต้นเดือน','2026-11-01 05:00:00')`);
+ const get=async q=>(await call(env,'/api/feedback'+q)).json();
+ let d=await get('?from=2026-11-01&to=2026-11-01');
+ assert.deepEqual(d.items.map(x=>x.message).sort(),['ต้นเดือน','ปลายเดือน'].sort(),'18:00 UTC 31 ต.ค. = 1 พ.ย. เวลาไทย');assert.equal(d.total,3);
+ d=await get('?to=2026-10-31');assert.equal(d.items.length,0);
+ assert.equal((await call(env,'/api/feedback?from=2026-12-01&to=2026-11-01')).status,400);
+ assert.equal((await get('?all=1')).items.length,3);
+ assert.equal((await (await call(env,'/api/feedback?all=1','GET',undefined,2)).json()).items,undefined,'ครูทั่วไปอ่านไม่ได้');
+ await import('../public/js/feedback-export.js');const FX=globalThis.FeedbackExport;
+ const items=[{id:2,message:'ห้องน้ำ <ชั้น 2> & ก๊อกน้ำ',created_at:'2026-11-01 05:00:00'},{id:1,message:'ข้อแรก',created_at:'2026-10-31 18:00:00'}];
+ const m=FX.model(items,{from:'2026-11-01',to:''});
+ assert.deepEqual(m.rows.map(r=>r[0]+':'+r[2]),['1:ข้อแรก','2:ห้องน้ำ <ชั้น 2> & ก๊อกน้ำ'],'เรียงเก่า→ใหม่');
+ assert.match(m.sub,/จำนวน 2 รายการ/);assert.match(m.sub,/ถึง ปัจจุบัน/);
+ const doc=FX.docxFiles(items)['word/document.xml'];
+ assert.match(doc,/<w:tblHeader\/>/);assert.match(doc,/ห้องน้ำ &lt;ชั้น 2&gt; &amp; ก๊อกน้ำ/);assert(!doc.includes('<ชั้น'),'escape XML');
+ const pdf=FX.pdfDefinition(items);const table=pdf.content.find(c=>c.table).table;
+ assert.equal(table.headerRows,1);assert.equal(table.body.length,3);
+ assert.equal(FX.pdfDefinition([]).content.find(c=>c.table).table.body[1][0].text,'ไม่มีข้อเสนอแนะในช่วงนี้');
+ const long='ข้อเสนอแนะยาวมาก'.repeat(40);assert(FX.breakText(long,300).includes('\n'),'ตัดบรรทัดภาษาไทย');
+});

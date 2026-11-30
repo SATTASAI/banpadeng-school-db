@@ -63,8 +63,16 @@ export async function handleFeedbackRoute(request,env,pathname,method){
  if(pathname!=='/api/feedback')return jsonResponse({error:'Method not allowed'},405);
  if(method==='GET'){
   if(!isAdmin(user))return jsonResponse({canRead:false,max:FEEDBACK_MAX_LENGTH},200,{'Cache-Control':'no-store'});
-  const {results}=await env.DB.prepare('SELECT id,message,created_at FROM anonymous_feedback ORDER BY id DESC LIMIT 200').all();
-  return jsonResponse({canRead:true,items:results,max:FEEDBACK_MAX_LENGTH},200,{'Cache-Control':'no-store'});
+  // ?from=YYYY-MM-DD&to=YYYY-MM-DD (วันที่ไทย) หรือ ?all=1 → ทุกรายการในช่วง (สูงสุด 5000) ไว้สรุป PDF/DOCX · ไม่ส่ง = ล่าสุด 200 รายการ
+  const url=new URL(request.url),iso=v=>/^\d{4}-\d{2}-\d{2}$/.test(v||'')?v:'';
+  const from=iso(url.searchParams.get('from')),to=iso(url.searchParams.get('to')),ranged=!!(from||to||url.searchParams.get('all'));
+  if(from&&to&&from>to)return jsonResponse({error:'วันที่เริ่มต้องไม่เกินวันที่สิ้นสุด'},400);
+  const where=[],binds=[];
+  if(from){where.push("date(created_at,'+7 hours')>=?");binds.push(from);}
+  if(to){where.push("date(created_at,'+7 hours')<=?");binds.push(to);}
+  const {results}=await env.DB.prepare(`SELECT id,message,created_at FROM anonymous_feedback${where.length?' WHERE '+where.join(' AND '):''} ORDER BY id DESC LIMIT ${ranged?5000:200}`).bind(...binds).all();
+  const total=Number((await env.DB.prepare('SELECT COUNT(*) AS n FROM anonymous_feedback').first())?.n||0);
+  return jsonResponse({canRead:true,items:results,total,max:FEEDBACK_MAX_LENGTH},200,{'Cache-Control':'no-store'});
  }
  if(method==='POST'){
   if(user.view_as)return jsonResponse({error:'โหมดดูในสิทธิ์ผู้อื่นส่งข้อเสนอแนะไม่ได้'},403);
