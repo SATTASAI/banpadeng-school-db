@@ -13,7 +13,7 @@ test('new connection baselines all old work including more than 50 rows and only
   env.raw.exec("UPDATE task_assignees SET status='done' WHERE 'task:'||task_id IN (SELECT message_key FROM push_feed_sent)");
   await run();assert.equal(sent.length,0);
   env.raw.exec("INSERT INTO tasks(id,title,created_by,created_at) VALUES(999,'งานใหม่หลังเชื่อม',1,datetime('now','+2 seconds'));INSERT INTO task_assignees(task_id,user_id) VALUES(999,2)");
-  await run();assert.equal(sent.length,1);assert.match(sent[0].body,/งานใหม่หลังเชื่อม/);assert(!sent[0].body.includes('งานเดิม'));
+  await run();assert.equal(sent.length,1);assert(!JSON.stringify(sent[0]).includes('งานใหม่หลังเชื่อม'));assert(!sent[0].body.includes('งานเดิม'));assert.equal(sent[0].body,'แตะเพื่อดูรายละเอียด');
  }finally{globalThis.fetch=original;}
 });
 
