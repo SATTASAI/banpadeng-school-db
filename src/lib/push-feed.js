@@ -275,14 +275,14 @@ async function deliver(env, user, origin, stats) {
     const transferItem = items.find(r => isTransferNotice(r.message_key));
     const workLink = transferItem ? `\nตรวจสอบแจ้งย้าย: ${new URL(transferItem.path, origin).href}` : "";
     const renewal = single && isLicenseReminder(items[0].message_key);
-    const lines = items.slice(0, MAX_LINES).map((r) => `• ${trim(r.title, 60)}: ${trim(r.message, 80)}`);
+    // Web Push เข้ารหัสด้วย ECC (ควอนตัมถอดได้ในอนาคต) — ส่งแค่หัวข้อ ไม่ใส่ข้อความ/รายละเอียด ให้กดเข้าไปอ่านหลังล็อกอิน
+    const lines = items.slice(0, MAX_LINES).map((r) => `• ${trim(r.title, 60)}`);
     if (items.length > MAX_LINES) lines.push(`และอีก ${items.length - MAX_LINES} รายการ`);
-    const leaveLine = (d) => d ? [d.start_date === d.end_date ? `วันที่ ${d.start_date}` : `${d.start_date} ถึง ${d.end_date}`, d.reason && `เหตุผล: ${trim(d.reason, 80)}`].filter(Boolean).join(" · ") : "";
     const res = await notifyFetch(env, "/api/notifications", {
       method: "POST",
       body: JSON.stringify({
         title: single ? trim(items[0].title, 120) : `แจ้งเตือนใหม่ ${items.length} รายการ`,
-        body: (single ? trim([items[0].message, leaveLine(items[0].details)].filter(Boolean).join("\n"), 500 - workLink.length) : lines.join("\n")) + workLink,
+        body: (single ? "แตะเพื่อดูรายละเอียด" + (renewal ? `\nต่ออายุ: ${LICENSE_RENEWAL_URL}` : "") : lines.join("\n")) + workLink,
         url: renewal ? LICENSE_RENEWAL_URL : single && (transfer || items[0].leave) ? new URL(items[0].path, origin).href : new URL(single ? `/notification.html?key=${encodeURIComponent(items[0].message_key)}` : "/notification.html", origin).href,
         actions: renewal ? [{title:"ต่ออายุใบประกอบวิชาชีพ",url:LICENSE_RENEWAL_URL}] : transfer ? [{title:"ตรวจสอบแจ้งย้าย",url:new URL(items[0].path, origin).href}] : single ? [{ title: items[0].label || actionLabel(items[0].message_key), url: new URL(items[0].path, origin).href }, { title: "ดูรายละเอียด", url: new URL(`/notification.html?key=${encodeURIComponent(items[0].message_key)}`, origin).href }]
           : [{ title: "ดูทั้งหมด", url: new URL("/notification.html", origin).href }],
