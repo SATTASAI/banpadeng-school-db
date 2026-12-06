@@ -178,10 +178,8 @@ export async function handlePortalRoute(request, env, pathname, method, deps) {
   if ((pathname === "/" || pathname === "/index.html") && method === "GET") {
     return redirect(office && url.origin === office ? "/dashboard.html" : "/portal.html");
   }
-  // ระบบบริหารโรงเรียนเดิมใช้ลิงก์ใหม่: เปิดหน้าแรกเดิมที่ portal → ส่งไป office (ล็อกอินต่อให้เอง)
-  if (pathname === "/dashboard.html" && method === "GET" && office && url.origin !== office) {
-    return redirect(`/api/office-sso?to=${encodeURIComponent("/dashboard.html" + url.search)}`);
-  }
+  // ไม่บังคับย้าย /dashboard.html ของโดเมน portal ไป office: แอปที่ติดตั้งบน iPhone (PWA) ออกนอกโดเมนตัวเองไม่ได้
+  // (iOS เปิดเป็นหน้าต่าง Safari ซ้อน) จึงให้เปิดระบบบริหารโรงเรียนในโดเมนเดิมเมื่ออยู่ในแอป — ดู public/portal.html
   if (pathname === "/sso" && method === "GET") return handleOfficeExchange(request, env, url, deps);
   if (pathname === "/api/office-sso" && method === "GET") return handleOfficeSso(request, env, url);
   if (pathname === "/api/bank-sso" && method === "GET") return handleBankSso(request, env);

@@ -92,13 +92,17 @@ main{max-width:1080px;margin:0 auto;padding:18px 20px 60px}
   var $=function(id){return document.getElementById(id)};
   var esc=function(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})};
   var svg=function(k){return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+ICONS[k]+'</svg>'};
+  // แอปที่ติดตั้งบนมือถือ (PWA): iPhone เปิดลิงก์ต่างโดเมนเป็นหน้าต่าง Safari ซ้อน
+  // ระบบบริหารโรงเรียนอยู่ใน Worker เดียวกับ portal จึงเปิดในโดเมนนี้ได้เลย (อยู่ในแอปต่อ)
+  var standalone=(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||window.navigator.standalone===true;
+  function appUrl(app){return app.key==='office'&&standalone?'/dashboard.html':app.url}
   var launching=false;
   var reduce=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   function launch(a,app){
     if(launching)return;launching=true;
     var icon=a.querySelector('.icon'),r=icon.getBoundingClientRect();
-    if(reduce){location.href=app.url;return;}
+    if(reduce){location.href=appUrl(app);return;}
     var bg=document.createElement('div');bg.className='launch-bg';document.body.appendChild(bg);
     var clone=icon.cloneNode(true);clone.classList.add('launch-icon');
     clone.style.left=r.left+'px';clone.style.top=r.top+'px';clone.style.width=r.width+'px';clone.style.height=r.height+'px';
@@ -112,7 +116,7 @@ main{max-width:1080px;margin:0 auto;padding:18px 20px 60px}
       clone.style.transform='translate('+dx+'px,'+dy+'px) scale('+scale+')';
       clone.style.boxShadow='0 30px 80px '+app.sh;
     })});
-    setTimeout(function(){location.href=app.url},650);
+    setTimeout(function(){location.href=appUrl(app)},650);
   }
   // กดย้อนกลับจากระบบปลายทาง (bfcache) → คืนหน้าเดิม
   window.addEventListener('pageshow',function(e){if(e.persisted){launching=false;document.querySelectorAll('.launch-bg,.launch-icon,.launch-label').forEach(function(n){n.remove()});document.querySelectorAll('.icon').forEach(function(n){n.style.visibility=''})}});
