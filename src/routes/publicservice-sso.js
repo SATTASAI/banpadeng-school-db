@@ -1,6 +1,7 @@
 // เปิดระบบคะแนนพฤติกรรม (publicservice.banpadengschool.ac.th) — เมนู ฝ่ายทั่วไป › รายงานพฤติกรรม — จากเมนู system โดยไม่ต้องล็อกอินซ้ำ
 // system ออกรหัสใช้ครั้งเดียว (อายุ 60 วินาที) เก็บใน D1 ที่ใช้ร่วมกัน → publicservice /sso แลกเป็น session ของตัวเอง
 import { getCurrentUser } from "../lib/auth.js";
+import { ssoLoginRedirect } from "./grades-sso.js";
 
 const PS_ORIGIN = "https://publicservice.banpadengschool.ac.th";
 
@@ -13,7 +14,8 @@ export async function handlePublicServiceSsoRoute(request, env, pathname, method
   if (pathname !== "/api/publicservice-sso" || method !== "GET") return null;
   const current = await getCurrentUser(request, env);
   const user = current?.impersonator || current; // โหมดมุมมองบุคคลอื่น → ใช้บัญชีจริงของผู้ดูแล
-  if (!user || user.role === "viewer") return Response.redirect(`${PS_ORIGIN}/`, 302);
+  if (!user) return ssoLoginRedirect(request); // ยังไม่ล็อกอิน system → ล็อกอินแล้วกลับมา
+  if (user.role === "viewer") return Response.redirect(`${PS_ORIGIN}/`, 302);
   await env.DB.prepare(`CREATE TABLE IF NOT EXISTS publicservice_sso_codes (
     code_hash TEXT PRIMARY KEY, user_id INTEGER NOT NULL, session_version INTEGER NOT NULL,
     expires_at INTEGER NOT NULL)`).run();

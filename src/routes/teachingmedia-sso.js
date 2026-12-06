@@ -1,6 +1,7 @@
 // เปิดเว็บสื่อการสอน (teachingmedia.banpadengschool.ac.th) จากเมนู system โดยไม่ต้องล็อกอินซ้ำ
 // system ออกรหัสใช้ครั้งเดียว (อายุ 60 วินาที) เก็บใน D1 ที่ใช้ร่วมกัน → teachingmedia /sso แลกเป็น session ของตัวเอง (สื่อของครูแต่ละคน เข้าได้เฉพาะเจ้าของ)
 import { getCurrentUser } from "../lib/auth.js";
+import { ssoLoginRedirect } from "./grades-sso.js";
 
 const TM_ORIGIN = "https://teachingmedia.banpadengschool.ac.th";
 
@@ -13,7 +14,8 @@ export async function handleTeachingMediaSsoRoute(request, env, pathname, method
   if (pathname !== "/api/teachingmedia-sso" || method !== "GET") return null;
   const current = await getCurrentUser(request, env);
   const user = current?.impersonator || current; // โหมดมุมมองบุคคลอื่น → ใช้บัญชีจริงของผู้ดูแล
-  if (!user || user.role === "viewer") return Response.redirect(`${TM_ORIGIN}/`, 302);
+  if (!user) return ssoLoginRedirect(request); // ยังไม่ล็อกอิน system → ล็อกอินแล้วกลับมา
+  if (user.role === "viewer") return Response.redirect(`${TM_ORIGIN}/`, 302);
   await env.DB.prepare(`CREATE TABLE IF NOT EXISTS tm_sso_codes (
     code_hash TEXT PRIMARY KEY, user_id INTEGER NOT NULL, session_version INTEGER NOT NULL,
     expires_at INTEGER NOT NULL)`).run();

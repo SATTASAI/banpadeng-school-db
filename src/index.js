@@ -24,6 +24,7 @@ import {handleProjectFilesRoute} from './routes/project-files.js';
 import {handleActivitySsoRoute} from './routes/activity-sso.js';
 import {handleTeachingMediaSsoRoute} from './routes/teachingmedia-sso.js';
 import {handlePublicServiceSsoRoute} from './routes/publicservice-sso.js';
+import {handleGradesSsoRoute} from './routes/grades-sso.js';
 import {handleBpdSupervisorSsoRoute} from './routes/bpdsupervisor-sso.js';
 import {createSession,revokeSession,revokeAllSessions,listSessions,alertLockout,lockedNow,verifyTurnstile,TURNSTILE_ERROR,securityAlert,superadminIds,applySecurityHeaders,ensureSessionSchema} from './lib/auth-sessions.js';
 import {googleOAuthTokenError} from './lib/google-oauth-errors.js';
@@ -4542,6 +4543,8 @@ const app = {
       if(tmSsoResponse)return tmSsoResponse;
       const psSsoResponse=await handlePublicServiceSsoRoute(request,env,pathname,method);
       if(psSsoResponse)return psSsoResponse;
+      const grSsoResponse=await handleGradesSsoRoute(request,env,pathname,method);
+      if(grSsoResponse)return grSsoResponse;
       const svSsoResponse=await handleBpdSupervisorSsoRoute(request,env,pathname,method);
       if(svSsoResponse)return svSsoResponse;
       const lessonPlansResponse=await handleLessonPlansRoute(request,env,pathname,method,TEACHING_WORKS_DRIVE,context);
