@@ -13,8 +13,8 @@ test("หน้าแรก: portal ที่ system · ระบบบริห
   assert.equal((await run(`${SYS}/`, {})).headers.get("Location"), "/portal.html");
 });
 
-test("หน้าแรกเดิมที่ system ส่งไปลิงก์ใหม่เมื่อเปิดใช้ office แล้วเท่านั้น", async () => {
-  assert.equal((await run(`${SYS}/dashboard.html?x=1`, { OFFICE_ORIGIN: OFFICE })).headers.get("Location"), "/api/office-sso?to=%2Fdashboard.html%3Fx%3D1");
+test("หน้าแรกเดิมเปิดได้ทั้งสองโดเมน (แอปบน iPhone ใช้โดเมน portal ต่อได้)", async () => {
+  assert.equal(await run(`${SYS}/dashboard.html?x=1`, { OFFICE_ORIGIN: OFFICE }), null);
   assert.equal(await run(`${SYS}/dashboard.html`, {}), null);
   assert.equal(await run(`${OFFICE}/dashboard.html`, { OFFICE_ORIGIN: OFFICE }), null);
 });
@@ -44,5 +44,6 @@ test("หน้า login: ปลายทางปกติ = portal · รั�
   assert.match(login, /indexOf\('office\.'\)/);
   const portal = readFileSync(new URL("../public/portal.html", import.meta.url), "utf8");
   for (const u of ["/api/office-sso", "/api/grades-sso", "/api/publicservice-sso", "/api/activity-sso", "/api/bank-sso", "https://notify.banpadengschool.ac.th/admin"]) assert.ok(portal.includes(`'${u}'`), u);
+  assert.match(portal, /app\.key==='office'&&standalone\?'\/dashboard\.html'/);
   assert.ok(!portal.includes("/api/teachingmedia-sso") && !portal.includes("school-announcement"), "เอาสื่อการสอน/ประกาศข่าวออกจาก portal");
 });

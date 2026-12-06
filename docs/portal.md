@@ -4,7 +4,8 @@
   แสดงไอคอนเฉพาะระบบที่บัญชีใช้ได้ (ไม่มีสื่อการสอน/ประกาศข่าว · School Notify เฉพาะแอดมิน) (`GET /api/portal/apps`; ประเมิน PA ใช้ `/api/evaluation/permissions`) กดแล้วไอคอนขยายกลางจอแล้วเปิดระบบ
 - **ระบบบริหารโรงเรียนเดิม**: ลิงก์ใหม่ตาม var `OFFICE_ORIGIN` (เช่น `https://office.banpadengschool.ac.th`) — Worker เดียวกัน
   - ไม่ตั้ง `OFFICE_ORIGIN` = ใช้โดเมนเดิม (ไอคอนพาไป `/dashboard.html`)
-  - ตั้งแล้ว: `system/dashboard.html` → `/api/office-sso` → `office/sso?code=` (รหัสใช้ครั้งเดียว 60 วินาที `office_sso_codes`) → ตั้ง session ของโดเมน office
+  - ตั้งแล้ว: ไอคอน → `/api/office-sso` → `office/sso?code=` (รหัสใช้ครั้งเดียว 60 วินาที `office_sso_codes`) → ตั้ง session ของโดเมน office
+  - แอปที่ติดตั้งบน iPhone (PWA) เปิด `/dashboard.html` ในโดเมน portal แทน (iOS เปิดลิงก์ต่างโดเมนเป็นหน้าต่าง Safari ซ้อน) — ระบบอื่น (grades ฯลฯ) อยู่ต่างโดเมนจึงยังเปิดเป็นหน้าต่างซ้อน
   - หน้า `login.html` บนโดเมน office ส่งไปล็อกอินที่ portal แล้วกลับหน้าเดิม
 - **ระบบอื่น**: grades / publicservice / activity / teachingmedia ใช้ `/api/<ระบบ>-sso` เดิม
 - **ธนาคาร** (`/api/bank-sso`): จับคู่บัญชี system ↔ ผู้ใช้ธนาคารใน BANK_DB `portal_bank_links`
