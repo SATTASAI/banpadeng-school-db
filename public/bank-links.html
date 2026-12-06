@@ -18,15 +18,24 @@ select{font:inherit;width:100%;padding:7px 8px;border:1px solid #cfd8ee;border-r
 .tag{display:inline-block;font-size:11px;padding:2px 8px;border-radius:6px;background:#eef2ff;color:#3b4fa8;margin-left:6px}
 .tag.off{background:#fdeeee;color:#a63a3a}.tag.auto{background:#e8f6ee;color:#23704a}
 .msg{margin:10px 0;font-size:14px}.msg.err{color:#a63a3a}
+.btn{font:inherit;font-size:13px;font-weight:700;border:0;border-radius:9px;padding:7px 12px;cursor:pointer;background:#2b4fc0;color:#fff;margin:2px}
+.btn.no{background:#fff;color:#a63a3a;border:1px solid #e8c4c4}.btn:disabled{opacity:.5}
+h2{font-size:17px;margin:22px 0 8px}#reqBox[hidden]{display:none}
 @media(max-width:640px){th:nth-child(2),td:nth-child(2){display:none}}
 </style>
 </head>
 <body>
 <main>
   <a href="/portal.html">‹ กลับหน้า portal</a>
-  <h1>จับคู่บัญชีธนาคาร</h1>
+  <h1>บัญชีธนาคารของครู</h1>
   <p class="muted">ผู้ใช้ธนาคารเข้าสู่ระบบผ่าน portal ด้วยบัญชี system ที่จับคู่ไว้ · อีเมลตรงกัน (ชื่อผู้ใช้ธนาคารหรืออีเมลกู้รหัส) ระบบจับคู่ให้อัตโนมัติเมื่อกดเข้าธนาคารครั้งแรก · สิทธิ์ในธนาคารยังเป็นของเดิม</p>
   <div class="msg" id="msg"></div>
+  <div id="reqBox" hidden>
+    <h2>คำขอใช้ระบบธนาคาร</h2>
+    <p class="muted">ครูที่ยังไม่มีบัญชีธนาคารกดไอคอนธนาคารแล้วส่งคำขอมา · อนุมัติแล้วจะได้บัญชีธนาคารสิทธิ์ "ผู้ใช้งาน (ดูอย่างเดียว)" ดูบัญชีสมาชิกได้ทุกบัญชีแต่ทำรายการไม่ได้ · ปรับสิทธิ์เพิ่มได้ในหน้าจัดการผู้ใช้ของระบบธนาคาร</p>
+    <div class="card"><table><thead><tr><th>ครู</th><th>ส่งคำขอเมื่อ</th><th></th></tr></thead><tbody id="reqRows"></tbody></table></div>
+    <h2>ผู้ใช้ธนาคาร</h2>
+  </div>
   <div class="card"><table><thead><tr><th>ผู้ใช้ธนาคาร</th><th>บทบาท</th><th>บัญชี system</th></tr></thead><tbody id="rows"><tr><td colspan="3">กำลังโหลด…</td></tr></tbody></table></div>
 </main>
 <script>
@@ -36,6 +45,12 @@ select{font:inherit;width:100%;padding:7px 8px;border:1px solid #cfd8ee;border-r
   var say=function(t,err){$('msg').textContent=t;$('msg').className='msg'+(err?' err':'')};
   function load(){
     fetch('/api/portal/bank-links',{credentials:'same-origin',cache:'no-store'}).then(function(r){return r.json().then(function(d){if(!r.ok)throw new Error(d.error||'โหลดไม่สำเร็จ');return d})}).then(function(d){
+      var reqs=d.requests||[];$('reqBox').hidden=!reqs.length;
+      $('reqRows').innerHTML=reqs.map(function(q){
+        var when=new Date(q.requested_at).toLocaleString('th-TH',{dateStyle:'medium',timeStyle:'short'});
+        return '<tr><td><b>'+esc(q.full_name)+'</b>'+(q.status==='REJECTED'?'<span class="tag off">ไม่อนุมัติ</span>':'')+'<br><small>'+esc(q.email)+'</small></td><td>'+esc(when)+'</td><td style="text-align:right;white-space:nowrap"><button class="btn" data-act="approve" data-id="'+q.system_user_id+'">อนุมัติ</button>'+(q.status==='PENDING'?'<button class="btn no" data-act="reject" data-id="'+q.system_user_id+'">ไม่อนุมัติ</button>':'')+'</td></tr>';
+      }).join('');
+      document.querySelectorAll('button[data-act]').forEach(function(b){b.onclick=function(){decide(b)}});
       var opts=d.system_users.map(function(u){return '<option value="'+u.id+'">'+esc(u.full_name)+' · '+esc(u.email)+'</option>'}).join('');
       $('rows').innerHTML=d.bank_users.map(function(b){
         return '<tr><td><b>'+esc(b.display_name)+'</b>'+(b.active?'':'<span class="tag off">ปิดใช้งาน</span>')+(b.method==='email'?'<span class="tag auto">จับคู่อัตโนมัติ</span>':'')+'<br><small>'+esc(b.username)+'</small></td><td>'+esc(b.role)+'</td><td><select data-bank="'+esc(b.id)+'"><option value="">— ยังไม่จับคู่ —</option>'+opts+'</select></td></tr>';
@@ -43,6 +58,12 @@ select{font:inherit;width:100%;padding:7px 8px;border:1px solid #cfd8ee;border-r
       d.bank_users.forEach(function(b){var s=document.querySelector('select[data-bank="'+CSS.escape(b.id)+'"]');if(s)s.value=b.system_user_id==null?'':String(b.system_user_id)});
       document.querySelectorAll('select[data-bank]').forEach(function(s){s.onchange=function(){save(s)}});
     }).catch(function(e){say(e.message,true);$('rows').innerHTML=''});
+  }
+  function decide(b){
+    if(b.dataset.act==='reject'&&!confirm('ไม่อนุมัติคำขอนี้?'))return;
+    b.disabled=true;say('กำลังบันทึก…');
+    fetch('/api/portal/bank-links',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:b.dataset.act,system_user_id:Number(b.dataset.id)})})
+      .then(function(r){return r.json().then(function(d){if(!r.ok)throw new Error(d.error||'บันทึกไม่สำเร็จ')})}).then(function(){say(b.dataset.act==='approve'?'อนุมัติแล้ว':'บันทึกแล้ว');load()}).catch(function(e){say(e.message,true);b.disabled=false});
   }
   function save(s){
     s.disabled=true;say('กำลังบันทึก…');

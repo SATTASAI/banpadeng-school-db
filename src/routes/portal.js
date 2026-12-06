@@ -3,6 +3,7 @@
 //   เข้าด้วยรหัสใช้ครั้งเดียว (/api/office-sso → OFFICE/sso) · ยังไม่ตั้ง OFFICE_ORIGIN = ใช้โดเมนเดิมเหมือนก่อน
 // - ธนาคารโรงเรียน: จับคู่บัญชี system ↔ ผู้ใช้ธนาคาร (อีเมลตรงกันจับคู่อัตโนมัติ ที่เหลือ superadmin จับคู่เอง)
 //   แล้วออกรหัสใช้ครั้งเดียวลงฐานธนาคาร (/api/bank-sso → bank /sso)
+//   ครูที่ยังไม่มีบัญชีธนาคาร: กดครั้งแรก = ส่งคำขอ → superadmin อนุมัติที่ /bank-links.html → ได้ role VIEWER (ดูบัญชีอย่างเดียว)
 import { getCurrentUser, jsonResponse, isAdmin } from "../lib/auth.js";
 import { ssoLoginRedirect } from "./grades-sso.js";
 
@@ -37,6 +38,9 @@ async function ensureBankPortalTables(env) {
     env.BANK_DB.prepare(`CREATE TABLE IF NOT EXISTS portal_bank_links (
       system_user_id INTEGER PRIMARY KEY, bank_user_id TEXT NOT NULL UNIQUE, method TEXT NOT NULL,
       linked_by INTEGER, created_at INTEGER NOT NULL)`),
+    env.BANK_DB.prepare(`CREATE TABLE IF NOT EXISTS portal_bank_requests (
+      system_user_id INTEGER PRIMARY KEY, full_name TEXT, email TEXT, status TEXT NOT NULL DEFAULT 'PENDING',
+      requested_at INTEGER NOT NULL, decided_at INTEGER, decided_by INTEGER)`),
     env.BANK_DB.prepare(`CREATE TABLE IF NOT EXISTS portal_bank_sso_codes (
       code_hash TEXT PRIMARY KEY, bank_user_id TEXT NOT NULL, expires_at INTEGER NOT NULL)`),
   ]);
@@ -63,6 +67,54 @@ export async function resolveBankUser(env, user, { link = false } = {}) {
   return { id: results[0].id };
 }
 
+// ยังไม่มีบัญชีธนาคาร: เข้าครั้งแรกส่งคำขอให้ superadmin อนุมัติ (อนุมัติแล้วได้ role VIEWER = ดูบัญชีอย่างเดียว)
+async function bankAccessPending(env, user) {
+  const linked = await env.BANK_DB.prepare("SELECT 1 AS x FROM portal_bank_links WHERE system_user_id = ?").bind(user.id).first();
+  if (linked) return page("บัญชีธนาคารของคุณถูกปิดใช้งาน กรุณาติดต่อผู้ดูแลระบบ", 403);
+  const req = await env.BANK_DB.prepare("SELECT status FROM portal_bank_requests WHERE system_user_id = ?").bind(user.id).first();
+  if (req?.status === "REJECTED") return page("คำขอใช้ระบบธนาคารของคุณไม่ได้รับอนุมัติ กรุณาติดต่อผู้ดูแลระบบ", 403);
+  if (!req || req.status !== "PENDING") {
+    await env.BANK_DB.prepare(`INSERT INTO portal_bank_requests (system_user_id, full_name, email, status, requested_at)
+      VALUES (?, ?, ?, 'PENDING', ?) ON CONFLICT(system_user_id) DO UPDATE SET status = 'PENDING', full_name = excluded.full_name,
+      email = excluded.email, requested_at = excluded.requested_at, decided_at = NULL, decided_by = NULL`)
+      .bind(user.id, user.full_name || "", user.email || "", Date.now()).run();
+  }
+  return page("ส่งคำขอใช้ระบบธนาคารแล้ว รอผู้ดูแลระบบอนุมัติสิทธิ์ก่อนจึงจะเข้าใช้งานได้");
+}
+
+export const BANK_VIEWER_PERMISSIONS = ["CAN_VIEW_ALL_STUDENTS", "CAN_VIEW_TRANSACTIONS"];
+
+async function decideBankRequest(env, admin, systemUserId, action) {
+  const req = await env.BANK_DB.prepare("SELECT status FROM portal_bank_requests WHERE system_user_id = ?").bind(systemUserId).first();
+  if (!req) return jsonResponse({ error: "ไม่พบคำขอ" }, 404);
+  const now = Date.now();
+  const mark = (status) => env.BANK_DB.prepare("UPDATE portal_bank_requests SET status = ?, decided_at = ?, decided_by = ? WHERE system_user_id = ?")
+    .bind(status, now, admin.id, systemUserId);
+  if (action === "reject") { await mark("REJECTED").run(); return jsonResponse({ ok: true }); }
+  const sys = await env.DB.prepare("SELECT id, full_name, email FROM users WHERE id = ? AND status = 'active'").bind(systemUserId).first();
+  if (!sys) return jsonResponse({ error: "ไม่พบบัญชี system หรือถูกปิดใช้งาน" }, 404);
+  const linked = await env.BANK_DB.prepare("SELECT 1 AS x FROM portal_bank_links WHERE system_user_id = ?").bind(systemUserId).first();
+  if (linked) { await mark("APPROVED").run(); return jsonResponse({ ok: true }); }
+  const email = String(sys.email || "").trim().toLowerCase();
+  let username = email && email.length <= 50 && !/\s/.test(email) ? email : "";
+  if (username && await env.BANK_DB.prepare("SELECT 1 AS x FROM users WHERE lower(username) = ?").bind(username).first()) username = "";
+  if (!username) username = `portal-${systemUserId}`;
+  const bankId = `USR-${crypto.randomUUID().replaceAll("-", "").slice(0, 12).toUpperCase()}`;
+  await env.BANK_DB.batch([
+    // รหัสผ่านใช้ไม่ได้ ('!' ไม่ใช่รูปแบบ salt:hash) — เข้าได้ทาง portal เท่านั้น
+    env.BANK_DB.prepare(`INSERT INTO users (id, username, password_hash, display_name, role, active, classroom, created_at)
+      VALUES (?, ?, '!portal-sso', ?, 'VIEWER', 1, '', ?)`).bind(bankId, username, String(sys.full_name || username).slice(0, 100), now),
+    ...BANK_VIEWER_PERMISSIONS.map((p) => env.BANK_DB.prepare("INSERT INTO user_permissions (user_id, permission, granted) VALUES (?, ?, 1)").bind(bankId, p)),
+    env.BANK_DB.prepare("INSERT INTO portal_bank_links (system_user_id, bank_user_id, method, linked_by, created_at) VALUES (?, ?, 'approved', ?, ?)")
+      .bind(systemUserId, bankId, admin.id, now),
+    mark("APPROVED"),
+    env.BANK_DB.prepare(`INSERT INTO audit_log (id, user_id, action, entity_type, entity_id, detail_json, created_at)
+      VALUES (?, NULL, 'PORTAL_APPROVE_USER', 'USER', ?, ?, ?)`)
+      .bind(`AUD-${crypto.randomUUID()}`, bankId, JSON.stringify({ system_user_id: systemUserId, approved_by: admin.id, role: "VIEWER" }), now),
+  ]);
+  return jsonResponse({ ok: true, bank_user_id: bankId });
+}
+
 async function handleBankSso(request, env) {
   const current = await getCurrentUser(request, env);
   const user = current?.impersonator || current;
@@ -70,7 +122,7 @@ async function handleBankSso(request, env) {
   if (user.role === "viewer") return page("บัญชีผู้ชมภายนอกใช้ระบบธนาคารไม่ได้", 403);
   if (!env.BANK_DB) return page("ยังไม่ได้เชื่อมฐานข้อมูลธนาคาร", 503);
   const bankUser = await resolveBankUser(env, user, { link: true });
-  if (!bankUser) return page("บัญชีของคุณยังไม่ได้รับสิทธิ์ใช้ระบบธนาคาร หรือยังไม่ได้จับคู่บัญชี กรุณาติดต่อผู้ดูแลระบบ", 403);
+  if (!bankUser) return bankAccessPending(env, user);
   const code = newCode();
   const now = Date.now();
   await env.BANK_DB.batch([
@@ -126,11 +178,18 @@ async function handleApps(request, env) {
   if (!user) return jsonResponse({ error: "กรุณาเข้าสู่ระบบ" }, 401);
   const real = user.impersonator || user;
   const viewer = user.role === "viewer";
-  let bank = false;
-  if (!viewer) bank = !!(await resolveBankUser(env, real).catch(() => null));
+  // ครูทุกคนเห็นไอคอนธนาคาร · ยังไม่มีบัญชีธนาคาร = กดแล้วส่งคำขอรออนุมัติ (/api/bank-sso)
+  const superadmin = real.role === "superadmin";
+  let bankRequests = 0;
+  if (superadmin && env.BANK_DB) {
+    bankRequests = await ensureBankPortalTables(env)
+      .then(() => env.BANK_DB.prepare("SELECT COUNT(*) AS n FROM portal_bank_requests WHERE status = 'PENDING'").first())
+      .then((r) => Number(r?.n || 0)).catch(() => 0);
+  }
   return jsonResponse({
-    user: { id: user.id, full_name: user.full_name, role: user.role, superadmin: real.role === "superadmin" },
-    apps: { office: true, grades: !viewer, publicservice: !viewer, activity: !viewer, bank, notify: isAdmin(real) },
+    user: { id: user.id, full_name: user.full_name, role: user.role, superadmin },
+    bank_requests: bankRequests,
+    apps: { office: true, grades: !viewer, publicservice: !viewer, activity: !viewer, bank: !viewer, notify: isAdmin(real) },
   });
 }
 
@@ -146,11 +205,18 @@ async function handleBankLinks(request, env, method) {
       l.system_user_id, l.method FROM users u LEFT JOIN portal_bank_links l ON l.bank_user_id = u.id ORDER BY u.active DESC, u.display_name LIMIT 500`).all();
     const { results: systemUsers = [] } = await env.DB.prepare(`SELECT id, full_name, email FROM users
       WHERE status = 'active' AND role IS NOT NULL AND role <> 'viewer' ORDER BY full_name LIMIT 1000`).all();
-    return jsonResponse({ bank_users: bankUsers, system_users: systemUsers });
+    const { results: requests = [] } = await env.BANK_DB.prepare(`SELECT system_user_id, full_name, email, status, requested_at
+      FROM portal_bank_requests WHERE status IN ('PENDING', 'REJECTED') ORDER BY status, requested_at LIMIT 500`).all();
+    return jsonResponse({ bank_users: bankUsers, system_users: systemUsers, requests });
   }
   if (method === "POST") {
     let body = {};
     try { body = await request.json(); } catch { /* */ }
+    if (body.action === "approve" || body.action === "reject") {
+      const id = Number(body.system_user_id);
+      if (!Number.isInteger(id)) return jsonResponse({ error: "บัญชี system ไม่ถูกต้อง" }, 400);
+      return decideBankRequest(env, user, id, body.action);
+    }
     const bankUserId = String(body.bank_user_id || "");
     const systemUserId = body.system_user_id == null || body.system_user_id === "" ? null : Number(body.system_user_id);
     const bankUser = await env.BANK_DB.prepare("SELECT id FROM users WHERE id = ?").bind(bankUserId).first();
