@@ -25,6 +25,7 @@ import {handleActivitySsoRoute} from './routes/activity-sso.js';
 import {handleTeachingMediaSsoRoute} from './routes/teachingmedia-sso.js';
 import {handlePublicServiceSsoRoute} from './routes/publicservice-sso.js';
 import {handleGradesSsoRoute} from './routes/grades-sso.js';
+import {handlePortalRoute} from './routes/portal.js';
 import {handleBpdSupervisorSsoRoute} from './routes/bpdsupervisor-sso.js';
 import {createSession,revokeSession,revokeAllSessions,listSessions,alertLockout,lockedNow,verifyTurnstile,TURNSTILE_ERROR,securityAlert,superadminIds,applySecurityHeaders,ensureSessionSchema} from './lib/auth-sessions.js';
 import {googleOAuthTokenError} from './lib/google-oauth-errors.js';
@@ -4208,6 +4209,9 @@ const app = {
     const method = request.method;
 
     try {
+      // portal: หน้าแรก/ล็อกอินครั้งเดียว/ระบบบริหารโรงเรียนที่ลิงก์ใหม่/ธนาคาร (src/routes/portal.js)
+      const portalResponse = await handlePortalRoute(request, env, pathname, method, { createSession, signJWT, buildSessionCookie });
+      if (portalResponse) return portalResponse;
       // ตรวจสอบการเข้าใช้งาน: สัญญาณเวลาใช้งาน (ก่อนตัวกันโหมดมุมมองบุคคลอื่น) และรายงานของผู้ดูแลระบบ
       if (pathname === "/api/activity/ping" || pathname === "/api/admin/usage") {
         const usageResponse = await handleUsageRoute(request, env, pathname, method);
