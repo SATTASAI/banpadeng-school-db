@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>จับคู่บัญชีธนาคาร — Portal โรงเรียนบ้านป่าเด็ง</title>
+<link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32.png">
+<style>
+@font-face{font-family:Sarabun;src:url('/fonts/Sarabun-Regular.ttf') format('truetype');font-display:swap}
+@font-face{font-family:Sarabun;src:url('/fonts/Sarabun-Bold.ttf') format('truetype');font-weight:700;font-display:swap}
+*{box-sizing:border-box}body{margin:0;font-family:Sarabun,system-ui,sans-serif;background:#f2f5fc;color:#14224d}
+main{max-width:980px;margin:0 auto;padding:22px 16px 60px}
+a{color:#2b4fc0}h1{font-size:24px;margin:10px 0 4px}p.muted{color:#6a7aa6;margin:0 0 18px;font-size:14px}
+.card{background:#fff;border:1px solid #dfe5f3;border-radius:16px;overflow:hidden}
+table{width:100%;border-collapse:collapse}th,td{padding:10px 12px;border-bottom:1px solid #edf0f8;text-align:left;font-size:14px;vertical-align:middle}
+th{background:#f6f8fd;font-size:13px;color:#53608a}
+select{font:inherit;width:100%;padding:7px 8px;border:1px solid #cfd8ee;border-radius:9px;background:#fff}
+.tag{display:inline-block;font-size:11px;padding:2px 8px;border-radius:6px;background:#eef2ff;color:#3b4fa8;margin-left:6px}
+.tag.off{background:#fdeeee;color:#a63a3a}.tag.auto{background:#e8f6ee;color:#23704a}
+.msg{margin:10px 0;font-size:14px}.msg.err{color:#a63a3a}
+@media(max-width:640px){th:nth-child(2),td:nth-child(2){display:none}}
+</style>
+</head>
+<body>
+<main>
+  <a href="/portal.html">‹ กลับหน้า portal</a>
+  <h1>จับคู่บัญชีธนาคาร</h1>
+  <p class="muted">ผู้ใช้ธนาคารเข้าสู่ระบบผ่าน portal ด้วยบัญชี system ที่จับคู่ไว้ · อีเมลตรงกัน (ชื่อผู้ใช้ธนาคารหรืออีเมลกู้รหัส) ระบบจับคู่ให้อัตโนมัติเมื่อกดเข้าธนาคารครั้งแรก · สิทธิ์ในธนาคารยังเป็นของเดิม</p>
+  <div class="msg" id="msg"></div>
+  <div class="card"><table><thead><tr><th>ผู้ใช้ธนาคาร</th><th>บทบาท</th><th>บัญชี system</th></tr></thead><tbody id="rows"><tr><td colspan="3">กำลังโหลด…</td></tr></tbody></table></div>
+</main>
+<script>
+(function(){
+  var $=function(id){return document.getElementById(id)};
+  var esc=function(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})};
+  var say=function(t,err){$('msg').textContent=t;$('msg').className='msg'+(err?' err':'')};
+  function load(){
+    fetch('/api/portal/bank-links',{credentials:'same-origin',cache:'no-store'}).then(function(r){return r.json().then(function(d){if(!r.ok)throw new Error(d.error||'โหลดไม่สำเร็จ');return d})}).then(function(d){
+      var opts=d.system_users.map(function(u){return '<option value="'+u.id+'">'+esc(u.full_name)+' · '+esc(u.email)+'</option>'}).join('');
+      $('rows').innerHTML=d.bank_users.map(function(b){
+        return '<tr><td><b>'+esc(b.display_name)+'</b>'+(b.active?'':'<span class="tag off">ปิดใช้งาน</span>')+(b.method==='email'?'<span class="tag auto">จับคู่อัตโนมัติ</span>':'')+'<br><small>'+esc(b.username)+'</small></td><td>'+esc(b.role)+'</td><td><select data-bank="'+esc(b.id)+'"><option value="">— ยังไม่จับคู่ —</option>'+opts+'</select></td></tr>';
+      }).join('')||'<tr><td colspan="3">ไม่มีผู้ใช้ธนาคาร</td></tr>';
+      d.bank_users.forEach(function(b){var s=document.querySelector('select[data-bank="'+CSS.escape(b.id)+'"]');if(s)s.value=b.system_user_id==null?'':String(b.system_user_id)});
+      document.querySelectorAll('select[data-bank]').forEach(function(s){s.onchange=function(){save(s)}});
+    }).catch(function(e){say(e.message,true);$('rows').innerHTML=''});
+  }
+  function save(s){
+    s.disabled=true;say('กำลังบันทึก…');
+    fetch('/api/portal/bank-links',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({bank_user_id:s.dataset.bank,system_user_id:s.value||null})})
+      .then(function(r){return r.json().then(function(d){if(!r.ok)throw new Error(d.error||'บันทึกไม่สำเร็จ')})}).then(function(){say('บันทึกแล้ว');load()}).catch(function(e){say(e.message,true);s.disabled=false});
+  }
+  load();
+})();
+</script>
+</body>
+</html>

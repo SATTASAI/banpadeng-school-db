@@ -1,0 +1,47 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { handlePortalRoute, safeOfficePath, officeOrigin } from "../src/routes/portal.js";
+
+const OFFICE = "https://office.banpadengschool.ac.th";
+const SYS = "https://system.banpadengschool.ac.th";
+const run = (url, env = {}, method = "GET") => handlePortalRoute(new Request(url, { method }), env, new URL(url).pathname, method, {});
+
+test("หน้าแรก: portal ที่ system · ระบบบริหารโรงเรียนที่ office", async () => {
+  assert.equal((await run(`${SYS}/`, { OFFICE_ORIGIN: OFFICE })).headers.get("Location"), "/portal.html");
+  assert.equal((await run(`${OFFICE}/`, { OFFICE_ORIGIN: OFFICE })).headers.get("Location"), "/dashboard.html");
+  assert.equal((await run(`${SYS}/`, {})).headers.get("Location"), "/portal.html");
+});
+
+test("หน้าแรกเดิมที่ system ส่งไปลิงก์ใหม่เมื่อเปิดใช้ office แล้วเท่านั้น", async () => {
+  assert.equal((await run(`${SYS}/dashboard.html?x=1`, { OFFICE_ORIGIN: OFFICE })).headers.get("Location"), "/api/office-sso?to=%2Fdashboard.html%3Fx%3D1");
+  assert.equal(await run(`${SYS}/dashboard.html`, {}), null);
+  assert.equal(await run(`${OFFICE}/dashboard.html`, { OFFICE_ORIGIN: OFFICE }), null);
+});
+
+test("office-sso: ยังไม่เปิดโดเมนใหม่ = เปิดหน้าเดิมบนโดเมนเดิม", async () => {
+  assert.equal((await run(`${SYS}/api/office-sso?to=/leave.html`, {})).headers.get("Location"), "/leave.html");
+});
+
+test("ปลายทางหลังเข้า office รับเฉพาะ path ภายใน", () => {
+  assert.equal(safeOfficePath("/leave.html?request=3"), "/leave.html?request=3");
+  for (const bad of ["https://evil.example", "//evil.example", "/\\evil", "", null]) assert.equal(safeOfficePath(bad), "/dashboard.html");
+  assert.equal(officeOrigin({ OFFICE_ORIGIN: "http://office.x" }), "");
+  assert.equal(officeOrigin({ OFFICE_ORIGIN: OFFICE + "/" }), OFFICE);
+});
+
+test("แลกรหัส office ผิดรูปแบบ → กลับไปล็อกอินที่ portal", async () => {
+  const r = await run(`${OFFICE}/sso?code=xyz&to=/leave.html`, { OFFICE_ORIGIN: OFFICE });
+  assert.match(r.headers.get("Location"), /^https:\/\/system\.banpadengschool\.ac\.th\/login\.html\?next=%2Fapi%2Foffice-sso/);
+  assert.equal(r.headers.get("Set-Cookie"), null);
+});
+
+test("หน้า login: ปลายทางปกติ = portal · รับ next ของธนาคาร/office · office ส่งไปล็อกอินที่ portal", () => {
+  const login = readFileSync(new URL("../public/login.html", import.meta.url), "utf8");
+  assert.match(login, /user\.role \? "\/portal\.html"/);
+  assert.ok(login.includes("'/api/bank-sso'"));
+  assert.ok(login.includes("next.pathname==='/api/office-sso'"));
+  assert.match(login, /indexOf\('office\.'\)/);
+  const portal = readFileSync(new URL("../public/portal.html", import.meta.url), "utf8");
+  for (const u of ["/api/office-sso", "/api/grades-sso", "/api/publicservice-sso", "/api/activity-sso", "/api/teachingmedia-sso", "/api/bank-sso"]) assert.ok(portal.includes(`'${u}'`), u);
+});

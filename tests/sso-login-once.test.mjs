@@ -27,6 +27,6 @@ test("หน้า login รับ next เฉพาะเส้นทาง SSO
   const login = readFileSync(new URL("../public/login.html", import.meta.url), "utf8");
   for (const p of ["/api/grades-sso", "/api/publicservice-sso", "/api/activity-sso", "/api/teachingmedia-sso"]) assert.ok(login.includes(`'${p}'`), p);
   const dash = readFileSync(new URL("../public/dashboard.html", import.meta.url), "utf8");
-  assert.match(dash, /id="appHub"/);
+  assert.doesNotMatch(dash, /id="appHub"/); // การ์ดระบบย้ายไปหน้า portal แล้ว
   assert.match(dash, /href="\/api\/grades-sso"/);
 });

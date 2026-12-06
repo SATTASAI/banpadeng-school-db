@@ -1,0 +1,18 @@
+# Portal โรงเรียน + ล็อกอินครั้งเดียว
+
+- **portal**: `https://system.banpadengschool.ac.th` — ครูล็อกอินที่นี่ครั้งเดียว หลังล็อกอินมาที่ `/portal.html`
+  แสดงไอคอนเฉพาะระบบที่บัญชีใช้ได้ (`GET /api/portal/apps`; ประเมิน PA ใช้ `/api/evaluation/permissions`) กดแล้วไอคอนขยายกลางจอแล้วเปิดระบบ
+- **ระบบบริหารโรงเรียนเดิม**: ลิงก์ใหม่ตาม var `OFFICE_ORIGIN` (เช่น `https://office.banpadengschool.ac.th`) — Worker เดียวกัน
+  - ไม่ตั้ง `OFFICE_ORIGIN` = ใช้โดเมนเดิม (ไอคอนพาไป `/dashboard.html`)
+  - ตั้งแล้ว: `system/dashboard.html` → `/api/office-sso` → `office/sso?code=` (รหัสใช้ครั้งเดียว 60 วินาที `office_sso_codes`) → ตั้ง session ของโดเมน office
+  - หน้า `login.html` บนโดเมน office ส่งไปล็อกอินที่ portal แล้วกลับหน้าเดิม
+- **ระบบอื่น**: grades / publicservice / activity / teachingmedia ใช้ `/api/<ระบบ>-sso` เดิม
+- **ธนาคาร** (`/api/bank-sso`): จับคู่บัญชี system ↔ ผู้ใช้ธนาคารใน BANK_DB `portal_bank_links`
+  - อีเมล system ตรงกับชื่อผู้ใช้ธนาคารหรืออีเมลกู้รหัส (ต้องเจอคนเดียว) = จับคู่อัตโนมัติเมื่อกดเข้าครั้งแรก
+  - ที่เหลือ superadmin จับคู่ที่ `/bank-links.html` · สิทธิ์ในธนาคารยังเป็นของเดิม
+  - ออกรหัสลง `portal_bank_sso_codes` → `bank/sso?code=` ธนาคารปิดล็อกอินรหัสผ่านของตัวเองแล้ว
+
+## เปิดใช้โดเมน office
+
+1. Cloudflare → Workers → `banpadeng-school-db` → Settings → Domains & Routes → Add Custom domain `office.banpadengschool.ac.th`
+2. Settings → Variables → เพิ่ม `OFFICE_ORIGIN` = `https://office.banpadengschool.ac.th` แล้ว Deploy
