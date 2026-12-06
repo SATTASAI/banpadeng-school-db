@@ -75,6 +75,15 @@ body{margin:0;min-height:100vh;font-family:Sarabun,-apple-system,system-ui,sans-
 .menu a:hover,.menu .item:hover{background:#f2f3f8}
 .menu svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;color:var(--ink-2)}
 .menu .danger,.menu .danger svg{color:var(--red)}
+/* เปิดระบบเต็มจอภายในแอป (PWA บน iPhone ออกนอกโดเมนแล้วเป็นหน้าต่าง Safari ซ้อน) */
+.appframe{position:fixed;inset:0;z-index:60;display:none;flex-direction:column;background:#fff}
+.appframe.on{display:flex}
+.appbar{flex:none;display:flex;align-items:center;gap:8px;padding:calc(env(safe-area-inset-top) + 4px) 12px 6px;background:rgba(246,247,251,.92);-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px);border-bottom:1px solid #e6e8f0}
+.appbar button{font:inherit;font-size:15px;border:0;background:none;color:#3a4bc9;display:flex;align-items:center;gap:2px;padding:6px 4px;cursor:pointer}
+.appbar button svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.appbar b{flex:1;text-align:center;font-size:15px;margin-right:64px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.appframe iframe{flex:1;width:100%;border:0;display:block;background:#fff}
+.appframe .pad{flex:none;height:env(safe-area-inset-bottom);background:#fff}
 /* ไอคอนขยายกลางจอก่อนเปิดระบบ */
 .launch-bg{position:fixed;inset:0;z-index:50;background:rgba(236,238,246,0);transition:background .45s ease;pointer-events:none}
 .launch-bg.on{background:rgba(236,238,246,.9);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
@@ -112,6 +121,11 @@ body{margin:0;min-height:100vh;font-family:Sarabun,-apple-system,system-ui,sans-
   <div class="grid" id="findResults"></div>
 </div>
 
+<div class="appframe" id="appFrame" role="dialog" aria-label="ระบบที่เปิดอยู่">
+  <div class="appbar"><button type="button" id="frameHome" aria-label="กลับหน้าหลัก"><svg viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></svg>หน้าหลัก</button><b id="frameTitle"></b></div>
+  <iframe id="frameView" title="ระบบโรงเรียน" allow="clipboard-write; fullscreen; camera; web-share"></iframe>
+  <div class="pad"></div>
+</div>
 <div class="menu-bg" id="menuBg"></div>
 <div class="menu" id="menu" role="menu" aria-label="บัญชีของฉัน">
   <div class="me"><span class="avatar" id="menuAvatar" aria-hidden="true"></span><div><b id="menuName"></b><small id="menuRole"></small></div></div>
@@ -121,6 +135,8 @@ body{margin:0;min-height:100vh;font-family:Sarabun,-apple-system,system-ui,sans-
 
 <script>
 (function(){
+  // portal ถูกโหลดซ้อนในกรอบของตัวเอง (เช่น ออกจากระบบธนาคาร/ระบบปลายทางพากลับ portal) → ปิดกรอบ กลับหน้าหลัก
+  try{if(window.parent!==window&&window.parent.__portalCloseApp){window.parent.__portalCloseApp();return;}}catch(e){}
   // ไอคอนสัญลักษณ์ทึบ: เติมไล่เฉดน้ำเงินคราม + แสงสะท้อนครึ่งบน (ช่องเจาะใช้ evenodd · ธนาคารเจาะ ฿ ด้วย mask)
   var P={office:'M32 6 6 20v6h52v-6L32 6Zm0 7a3 3 0 1 1 0 6 3 3 0 0 1 0-6ZM10 30h44v22h4v6H6v-6h4V30Zm8 6v12h6V36h-6Zm11 0v16h6V36h-6Zm11 0v12h6V36h-6Z',
 grades:'M8 12c8-3 16-2 22 3v39c-6-5-14-6-22-3V12Zm48 0c-8-3-16-2-22 3v39c6-5 14-6 22-3V12ZM36 24l5 1-1 3-5-1 1-3Zm0 8 12 2-1 3-12-2 1-3Zm0 8 12 2-1 3-12-2 1-3Z',
@@ -153,6 +169,23 @@ pa:'M24 6h16a3 3 0 0 1 3 3v3h7a4 4 0 0 1 4 4v38a4 4 0 0 1-4 4H14a4 4 0 0 1-4-4V1
   // ระบบบริหารโรงเรียนอยู่ใน Worker เดียวกับ portal จึงเปิดในโดเมนนี้ได้เลย (อยู่ในแอปต่อ)
   var standalone=(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||window.navigator.standalone===true;
   function appUrl(app){return app.key==='office'&&standalone?'/dashboard.html':app.url}
+  // ระบบที่อนุญาตให้ portal ฝังได้ (frame-ancestors) → ในแอปเปิดเต็มจอในกรอบ ไม่เด้งไป Safari
+  var FRAMED={grades:1,publicservice:1,activity:1,bank:1};
+  function inFrame(app){return standalone&&FRAMED[app.key]}
+  function openApp(app){
+    if(!inFrame(app)){location.href=appUrl(app);return;}
+    $('frameTitle').textContent=app.name;$('frameView').src=app.url;$('appFrame').classList.add('on');
+    try{history.pushState({portalApp:app.key},'','#'+app.key)}catch(e){}
+    setTimeout(clearLaunch,350);
+  }
+  function closeApp(){
+    if(!$('appFrame').classList.contains('on'))return;
+    $('appFrame').classList.remove('on');$('frameView').src='about:blank';clearLaunch();
+    if(history.state&&history.state.portalApp){try{history.back()}catch(e){}}
+  }
+  window.__portalCloseApp=closeApp;
+  window.addEventListener('popstate',function(){if($('appFrame').classList.contains('on')){$('appFrame').classList.remove('on');$('frameView').src='about:blank';clearLaunch();}});
+  function clearLaunch(){launching=false;document.querySelectorAll('.launch-bg,.launch-icon,.launch-label').forEach(function(n){n.remove()});document.querySelectorAll('.tile').forEach(function(n){n.style.visibility=''})}
 
   // ---------- วิดเจ็ตวันที่ + คำทัก (เวลาไทย) ----------
   function bkk(o){try{return new Intl.DateTimeFormat('th-TH',Object.assign({timeZone:'Asia/Bangkok'},o)).format(new Date())}catch(e){return ''}}
@@ -170,13 +203,14 @@ pa:'M24 6h16a3 3 0 0 1 3 3v3h7a4 4 0 0 1 4 4v38a4 4 0 0 1-4 4H14a4 4 0 0 1-4-4V1
   function openMenu(on){$('menu').classList.toggle('on',on);$('menuBg').classList.toggle('on',on);$('avatarBtn').setAttribute('aria-expanded',on?'true':'false')}
   $('avatarBtn').onclick=function(){openMenu(!$('menu').classList.contains('on'))};
   $('menuBg').onclick=function(){openMenu(false)};
+  $('frameHome').onclick=closeApp;
   $('logoutBtn').onclick=function(){fetch('/api/auth/logout',{method:'POST',credentials:'same-origin'}).catch(function(){}).then(function(){location.replace('/login.html')})};
 
   // ---------- เปิดระบบ: ไอคอนขยายกลางจอ ----------
   var launching=false;
   function launch(a,app){
     if(launching)return;launching=true;
-    if(reduce){location.href=appUrl(app);return;}
+    if(reduce){openApp(app);return;}
     var icon=a.querySelector('.tile'),r=icon.getBoundingClientRect();
     var bg=document.createElement('div');bg.className='launch-bg';document.body.appendChild(bg);
     var clone=icon.cloneNode(true);clone.classList.add('launch-icon');
@@ -191,9 +225,9 @@ pa:'M24 6h16a3 3 0 0 1 3 3v3h7a4 4 0 0 1 4 4v38a4 4 0 0 1-4 4H14a4 4 0 0 1-4-4V1
       clone.style.transform='translate('+dx+'px,'+dy+'px) scale('+scale+')';
       clone.style.boxShadow='0 40px 80px -24px rgba(27,33,96,.55)';
     })});
-    setTimeout(function(){location.href=appUrl(app)},650);
+    setTimeout(function(){openApp(app)},650);
   }
-  window.addEventListener('pageshow',function(e){if(e.persisted){launching=false;document.querySelectorAll('.launch-bg,.launch-icon,.launch-label').forEach(function(n){n.remove()});document.querySelectorAll('.tile').forEach(function(n){n.style.visibility=''})}});
+  window.addEventListener('pageshow',function(e){if(e.persisted)clearLaunch()});
 
   function tileHtml(app,i){return '<a class="app" href="'+esc(app.url)+'" data-key="'+app.key+'" aria-label="'+esc(app.name)+'" title="'+esc(app.name)+'" style="animation-delay:'+(i*45)+'ms"><span class="tile glass">'+glyph(app.key)+'</span><span>'+esc(app.short)+'</span></a>'}
   function bind(box){box.querySelectorAll('.app').forEach(function(a){a.addEventListener('click',function(e){if(e.metaKey||e.ctrlKey||e.shiftKey)return;e.preventDefault();launch(a,APPS.find(function(x){return x.key===a.dataset.key}))})})}
