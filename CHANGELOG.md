@@ -17,7 +17,7 @@
 - **ขนาด:** กลาง (หลายรีโป — หน้ารวมระบบ + ล็อกอินครั้งเดียว)
 - หน้าแรก system มีการ์ด "ระบบทั้งหมด" เปิดทุกระบบของโรงเรียนได้จากที่เดียว (ผลการเรียน ฝ่ายปกครอง ภาพกิจกรรม สื่อการสอน ธนาคาร ประเมิน PA ประกาศข่าว ศิลปหัตถกรรม)
 - ล็อกอิน system ครั้งเดียวใช้ได้กับ grades, publicservice, activity, teachingmedia: เปิดระบบเหล่านี้ตรงๆ จะเช็ก session ที่ system ก่อน ยังไม่ล็อกอินจะไปหน้าเข้าสู่ระบบของ system แล้วกลับมาเอง · เพิ่ม SSO เข้า grades (`/api/grades-sso`, รหัสใช้ครั้งเดียว 60 วินาที)
-- PR: [banpadeng-school-db](https://github.com/SATTASAI/banpadeng-school-db/pulls) · [students-report #62](https://github.com/SATTASAI/students-report/pull/62) · [publicservice #38](https://github.com/SATTASAI/publicservice/pull/38) · [teaching-media #9](https://github.com/SATTASAI/teaching-media/pull/9) · [bpdactivity #13](https://github.com/SATTASAI/bpdactivity/pull/13)
+- PR: [banpadeng-school-db #303](https://github.com/SATTASAI/banpadeng-school-db/pull/303) · [students-report #62](https://github.com/SATTASAI/students-report/pull/62) · [publicservice #38](https://github.com/SATTASAI/publicservice/pull/38) · [teaching-media #9](https://github.com/SATTASAI/teaching-media/pull/9) · [bpdactivity #13](https://github.com/SATTASAI/bpdactivity/pull/13)
 
 ### Patch 1.5.17 — 6 ธันวาคม 2569
 
