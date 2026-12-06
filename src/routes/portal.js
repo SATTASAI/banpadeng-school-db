@@ -3,7 +3,7 @@
 //   เข้าด้วยรหัสใช้ครั้งเดียว (/api/office-sso → OFFICE/sso) · ยังไม่ตั้ง OFFICE_ORIGIN = ใช้โดเมนเดิมเหมือนก่อน
 // - ธนาคารโรงเรียน: จับคู่บัญชี system ↔ ผู้ใช้ธนาคาร (อีเมลตรงกันจับคู่อัตโนมัติ ที่เหลือ superadmin จับคู่เอง)
 //   แล้วออกรหัสใช้ครั้งเดียวลงฐานธนาคาร (/api/bank-sso → bank /sso)
-import { getCurrentUser, jsonResponse } from "../lib/auth.js";
+import { getCurrentUser, jsonResponse, isAdmin } from "../lib/auth.js";
 import { ssoLoginRedirect } from "./grades-sso.js";
 
 export const BANK_ORIGIN = "https://bank.banpadengschool.ac.th";
@@ -130,7 +130,7 @@ async function handleApps(request, env) {
   if (!viewer) bank = !!(await resolveBankUser(env, real).catch(() => null));
   return jsonResponse({
     user: { id: user.id, full_name: user.full_name, role: user.role, superadmin: real.role === "superadmin" },
-    apps: { office: true, grades: !viewer, publicservice: !viewer, activity: !viewer, teachingmedia: !viewer, announcement: !viewer, bank },
+    apps: { office: true, grades: !viewer, publicservice: !viewer, activity: !viewer, bank, notify: isAdmin(real) },
   });
 }
 

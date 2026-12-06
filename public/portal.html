@@ -77,6 +77,7 @@ main{max-width:1080px;margin:0 auto;padding:18px 20px 60px}
     teachingmedia:'<rect x="2" y="4" width="20" height="13" rx="2"/><path d="m10 8 5 2.5-5 2.5z"/><path d="M8 21h8M12 17v4"/>',
     bank:'<path d="M3 10h18L12 4z"/><path d="M5 10v8M9.5 10v8M14.5 10v8M19 10v8"/><path d="M3 21h18"/>',
     evaluate:'<path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/>',
+    notify:'<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/>',
     announcement:'<path d="M3 11v2a1 1 0 0 0 1 1h3l5 4V6L7 10H4a1 1 0 0 0-1 1z"/><path d="M16 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/>'
   };
   var APPS=[
@@ -84,10 +85,9 @@ main{max-width:1080px;margin:0 auto;padding:18px 20px 60px}
     {key:'grades',name:'รายงานผลการเรียน',desc:'คะแนน ปพ.5 ปพ.6',url:'/api/grades-sso',bg:'linear-gradient(135deg,#7c6cf2,#4c3fc4)',sh:'rgba(76,63,196,.35)'},
     {key:'publicservice',name:'ฝ่ายปกครอง',desc:'คะแนนพฤติกรรมนักเรียน',url:'/api/publicservice-sso',bg:'linear-gradient(135deg,#f0727e,#c43b55)',sh:'rgba(196,59,85,.35)'},
     {key:'activity',name:'ภาพกิจกรรม',desc:'อัลบั้มกิจกรรมโรงเรียน',url:'/api/activity-sso',bg:'linear-gradient(135deg,#f58fc0,#d1478e)',sh:'rgba(209,71,142,.35)'},
-    {key:'teachingmedia',name:'สื่อการสอน',desc:'สื่อและแผนการสอนของฉัน',url:'/api/teachingmedia-sso',bg:'linear-gradient(135deg,#3cc8a6,#16866c)',sh:'rgba(22,134,108,.35)'},
     {key:'bank',name:'ธนาคารโรงเรียน',desc:'ฝาก–ถอนของนักเรียน',url:'/api/bank-sso',bg:'linear-gradient(135deg,#5fbf6a,#2a7d39)',sh:'rgba(42,125,57,.35)'},
-    {key:'evaluate',name:'ประเมิน PA',desc:'ประเมินผลการปฏิบัติงาน',url:'https://evaluate.banpadengschool.ac.th/',bg:'linear-gradient(135deg,#f5b14c,#c7780f)',sh:'rgba(199,120,15,.35)'},
-    {key:'announcement',name:'ประกาศข่าว',desc:'ทำข่าวจากอัลบั้มกิจกรรม',url:'https://school-announcement.banpadengschool.ac.th/',bg:'linear-gradient(135deg,#4fb3f0,#1673b8)',sh:'rgba(22,115,184,.35)'}
+    {key:'notify',name:'School Notify',desc:'ส่งแจ้งเตือนครู ผู้ปกครอง นักเรียน',url:'https://notify.banpadengschool.ac.th/admin',bg:'linear-gradient(135deg,#8a7cf0,#3d2fa6)',sh:'rgba(61,47,166,.35)'},
+    {key:'evaluate',name:'ประเมิน PA',desc:'ประเมินผลการปฏิบัติงาน',url:'https://evaluate.banpadengschool.ac.th/',bg:'linear-gradient(135deg,#f5b14c,#c7780f)',sh:'rgba(199,120,15,.35)'}
   ];
   var $=function(id){return document.getElementById(id)};
   var esc=function(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})};

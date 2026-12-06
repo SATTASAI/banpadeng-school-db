@@ -43,5 +43,6 @@ test("หน้า login: ปลายทางปกติ = portal · รั�
   assert.ok(login.includes("next.pathname==='/api/office-sso'"));
   assert.match(login, /indexOf\('office\.'\)/);
   const portal = readFileSync(new URL("../public/portal.html", import.meta.url), "utf8");
-  for (const u of ["/api/office-sso", "/api/grades-sso", "/api/publicservice-sso", "/api/activity-sso", "/api/teachingmedia-sso", "/api/bank-sso"]) assert.ok(portal.includes(`'${u}'`), u);
+  for (const u of ["/api/office-sso", "/api/grades-sso", "/api/publicservice-sso", "/api/activity-sso", "/api/bank-sso", "https://notify.banpadengschool.ac.th/admin"]) assert.ok(portal.includes(`'${u}'`), u);
+  assert.ok(!portal.includes("/api/teachingmedia-sso") && !portal.includes("school-announcement"), "เอาสื่อการสอน/ประกาศข่าวออกจาก portal");
 });
