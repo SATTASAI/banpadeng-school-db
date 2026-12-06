@@ -208,6 +208,18 @@
   .academic-context .btn { width:auto; padding:5px 10px; margin-left:auto; font-size:12px; text-decoration:none; }
   .updated-at { color:var(--color-text-muted); font-size:12px; margin-top:5px; text-align:right; }
   .dashboard-section { margin-top:32px; }
+  .app-hub { margin:18px 0 6px; }
+  .app-hub-head { display:flex; align-items:baseline; gap:10px; flex-wrap:wrap; margin-bottom:10px; }
+  .app-hub-head h3 { margin:0; font-size:16px; }
+  .app-hub-head small { color:var(--color-muted,#6b7a90); font-size:12px; }
+  .app-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(190px,1fr)); gap:10px; }
+  .app-tile { display:flex; align-items:center; gap:10px; padding:11px 12px; background:rgba(255,255,255,.85); border:1px solid var(--color-border); border-radius:var(--radius-lg); text-decoration:none; color:inherit; transition:transform .15s, box-shadow .15s; }
+  .app-tile:hover, .app-tile:focus-visible { transform:translateY(-1px); box-shadow:0 8px 20px rgba(57,91,128,.12); }
+  .app-icon { flex:none; width:40px; height:40px; border-radius:12px; display:grid; place-items:center; background:var(--app); color:#fff; font-weight:700; font-size:13px; }
+  .app-text { display:flex; flex-direction:column; min-width:0; }
+  .app-text strong { font-size:14px; line-height:1.3; }
+  .app-text small { font-size:12px; color:var(--color-muted,#6b7a90); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  @media (max-width:560px){ .app-grid { grid-template-columns:repeat(2,minmax(0,1fr)); } .app-tile { flex-direction:column; text-align:center; padding:12px 6px; } .app-text small { white-space:normal; } }
   .section-head { display:flex; justify-content:space-between; align-items:center; gap:12px; margin-bottom:12px; }
   .section-head p { margin:0; color:var(--color-text-muted); font-size:13px; }
   .department-grid { display:grid; grid-template-columns:repeat(4, minmax(150px, 1fr)); gap:14px; }
@@ -487,7 +499,7 @@ html[data-theme="dark"] .sec-head.sec-dot::after{box-shadow:0 0 0 2px #162230}
 @media(prefers-reduced-motion:reduce){.sidebar nav>[data-sec].sec-on{animation:none}.sec-head .sh-ic,.sec-head .sh-chev::before{transition:none}}
 </style>
 <style>/* เมนูย่อยบันทึกความดี: ความดี = ฟ้า · เจอเงิน = ชมพู */.nav-child[data-url="/merit.html"]::before,.nav-child[data-url="/merit.html?tab=money"]::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:8px;vertical-align:middle;background:#2D7FD3}.nav-child[data-url="/merit.html?tab=money"]::before{background:#D9578A}</style>
-<style>.viewer-banner{margin:0 0 16px;padding:12px 14px;border-radius:12px;background:#fff6e6;border:1px solid #f1dcb4;color:#7a5414;font-size:14px}.viewer-mode #balanceRequestInbox,.viewer-mode .license-section{display:none}</style>
+<style>.viewer-banner{margin:0 0 16px;padding:12px 14px;border-radius:12px;background:#fff6e6;border:1px solid #f1dcb4;color:#7a5414;font-size:14px}.viewer-mode #balanceRequestInbox,.viewer-mode .license-section,.viewer-mode #appHub{display:none}</style>
 <link rel="stylesheet" href="/css/project-workflow.css">
 <link rel="stylesheet" href="/css/project-balance.css"><link rel="stylesheet" href="/css/project-allocation-chart.css"><link rel="stylesheet" href="/css/mobile.css"><link rel="stylesheet" href="/css/work-calendar.css"></head>
 <body>
@@ -512,7 +524,7 @@ html[data-theme="dark"] .sec-head.sec-dot::after{box-shadow:0 0 0 2px #162230}
       <a href="/dmcreport/" class="nav-transfers"><span class="nav-number">ย้าย</span>ทะเบียนย้ายเข้า–ย้ายออก</a>
       <a href="/staff.html" data-page="staff"><span class="nav-number">03</span>บุคลากร</a>
       <a href="/academic-years.html" data-page="academic-periods"><span class="nav-number">ปี</span>ปีการศึกษา</a>
-      <a href="https://grades.banpadengschool.ac.th/" target="_blank" rel="noopener" class="nav-grades" title="เปิดระบบรายงานผลการเรียนในแท็บใหม่"><span class="nav-number">ผล</span>ระบบรายงานผลการเรียน<span class="nav-external" aria-hidden="true">↗</span></a>
+      <a href="/api/grades-sso" target="_blank" rel="noopener" class="nav-grades" title="เปิดระบบรายงานผลการเรียนในแท็บใหม่"><span class="nav-number">ผล</span>ระบบรายงานผลการเรียน<span class="nav-external" aria-hidden="true">↗</span></a>
       <a href="/api/activity-sso" target="_blank" rel="noopener" class="nav-activity" title="เปิดหน้าภาพกิจกรรมในแท็บใหม่"><span class="nav-number">ภาพ</span>ภาพกิจกรรม<span class="nav-external" aria-hidden="true">↗</span></a>
       <a href="https://bank.banpadengschool.ac.th" target="_blank" rel="noopener" class="nav-bank" title="เปิดระบบธนาคารโรงเรียนในแท็บใหม่"><span class="nav-number">ธน.</span>ธนาคารโรงเรียน<span class="nav-external" aria-hidden="true">↗</span></a>
       <a href="https://handicraftandart.banpadengschool.ac.th/" target="_blank" rel="noopener" class="nav-handicraft" title="เปิดระบบงานศิลปหัตถกรรมในแท็บใหม่"><span class="nav-number">ศป.</span>ศิลปหัตถกรรม<span class="nav-external" aria-hidden="true">↗</span></a>
@@ -608,6 +620,11 @@ html[data-theme="dark"] .sec-head.sec-dot::after{box-shadow:0 0 0 2px #162230}
 
       <div class="error-box" id="errorBox"></div>
       <div class="stat-panel" id="overviewGrid"></div>
+
+      <section class="app-hub" id="appHub" aria-label="ระบบทั้งหมดของโรงเรียน">
+        <div class="app-hub-head"><h3>ระบบทั้งหมด</h3><small>ล็อกอินที่นี่ครั้งเดียว เปิดระบบอื่นได้เลย</small></div>
+        <div class="app-grid"><a class="app-tile" href="/api/grades-sso" target="_blank" rel="noopener" style="--app:#5b5bd6"><span class="app-icon">ผล</span><span class="app-text"><strong>ระบบรายงานผลการเรียน</strong><small>กรอกคะแนน ปพ.5 ปพ.6</small></span></a><a class="app-tile" href="/api/publicservice-sso" target="_blank" rel="noopener" style="--app:#d9534f"><span class="app-icon">ปค.</span><span class="app-text"><strong>ฝ่ายปกครอง</strong><small>คะแนนพฤติกรรมนักเรียน</small></span></a><a class="app-tile" href="/api/activity-sso" target="_blank" rel="noopener" style="--app:#d6479b"><span class="app-icon">ภาพ</span><span class="app-text"><strong>ภาพกิจกรรม</strong><small>อัปโหลด/ดูอัลบั้มกิจกรรม</small></span></a><a class="app-tile" href="/api/teachingmedia-sso" target="_blank" rel="noopener" style="--app:#1f8a70"><span class="app-icon">สื่อ</span><span class="app-text"><strong>สื่อการสอน</strong><small>สื่อและแผนการสอนของฉัน</small></span></a><a class="app-tile" href="https://bank.banpadengschool.ac.th" target="_blank" rel="noopener" style="--app:#2e7d32"><span class="app-icon">ธน.</span><span class="app-text"><strong>ธนาคารโรงเรียน</strong><small>ฝาก–ถอนของนักเรียน</small></span></a><a class="app-tile" href="https://evaluate.banpadengschool.ac.th/" target="_blank" rel="noopener" style="--app:#b26a00"><span class="app-icon">PA</span><span class="app-text"><strong>ประเมิน PA</strong><small>ประเมินผลการปฏิบัติงาน</small></span></a><a class="app-tile" href="https://school-announcement.banpadengschool.ac.th/" target="_blank" rel="noopener" style="--app:#0b72b9"><span class="app-icon">ข่าว</span><span class="app-text"><strong>ประกาศข่าว</strong><small>ทำข่าวจากอัลบั้มกิจกรรม</small></span></a><a class="app-tile" href="https://handicraftandart.banpadengschool.ac.th/" target="_blank" rel="noopener" style="--app:#7a4fbf"><span class="app-icon">ศป.</span><span class="app-text"><strong>ศิลปหัตถกรรม</strong><small>ลงทะเบียนแข่งขันเครือข่าย</small></span></a></div>
+      </section>
 
       <div class="dash-tabs" role="tablist" aria-label="หมวดข้อมูลแดชบอร์ด">
         <button type="button" role="tab" data-tab="overview" aria-selected="true">ภาพรวม</button>
@@ -1006,7 +1023,7 @@ html[data-theme="dark"] .sec-head.sec-dot::after{box-shadow:0 0 0 2px #162230}
     {title:"ระบบดูแลช่วยเหลือนักเรียน",subtitle:"คัดกรอง เยี่ยมบ้าน และติดตาม",page_key:"student-support",url:"/support.html",keywords:"ทุน กลุ่มเสี่ยง เยี่ยมบ้าน"},
     {title:"เอกสารและคลังไฟล์",subtitle:"ดาวน์โหลดแบบฟอร์มของโรงเรียน",page_key:"documents",url:"/documents.html",keywords:"ไฟล์ pdf หนังสือ เอกสาร แบบฟอร์ม ดาวน์โหลด"},
     {title:"รายงานและส่งออกข้อมูล",subtitle:"รายงานสำหรับผู้บริหาร",page_key:"reports",url:"/reports.html",keywords:"รายงาน excel pdf word ส่งออก"},
-    {title:"ระบบรายงานผลการเรียน",subtitle:"กรอกคะแนน ปพ.5 ปพ.6 ครูประจำชั้น",page_key:"grades",url:"https://grades.banpadengschool.ac.th/",keywords:"เกรด คะแนน ผลการเรียน ปพ5 ปพ6 ปพ.5 ปพ.6 ครูประจำชั้น เวลาเรียน",external:true},
+    {title:"ระบบรายงานผลการเรียน",subtitle:"กรอกคะแนน ปพ.5 ปพ.6 ครูประจำชั้น",page_key:"grades",url:"/api/grades-sso",keywords:"เกรด คะแนน ผลการเรียน ปพ5 ปพ6 ปพ.5 ปพ.6 ครูประจำชั้น เวลาเรียน",external:true},
     {title:"งานมอบหมาย",subtitle:"งานที่ได้รับมอบหมาย",page_key:"tasks",url:"/tasks.html",keywords:"งาน มอบหมาย กำหนดส่ง"},
     {title:"การลา",subtitle:"ยื่นและอนุมัติคำขอลา",page_key:"leave",url:"/leave.html",keywords:"ลา ป่วย กิจ อนุมัติ"},
     {title:"ป่าเด็งโมเดล",subtitle:"ระบบสนับสนุน · ส่งแบบรายงาน + ภาพกิจกรรม ภาคเรียนละ 2 ครั้ง ต่อวิชา",page_key:"padeng-model",url:"/padeng-model.html",keywords:"ป่าเด็งโมเดล padeng model ส่งงาน ภาพกิจกรรม pdf"},
