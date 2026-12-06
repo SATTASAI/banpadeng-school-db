@@ -7,167 +7,169 @@
 <link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32.png">
 <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
 <link rel="manifest" href="/manifest.webmanifest">
-<meta name="theme-color" content="#161E4D">
+<meta name="theme-color" content="#e9ecf7">
 <style>
 @font-face{font-family:Sarabun;src:url('/fonts/Sarabun-Regular.ttf') format('truetype');font-display:swap}
 @font-face{font-family:Sarabun;src:url('/fonts/Sarabun-Bold.ttf') format('truetype');font-weight:700;font-display:swap}
-:root{
-  --navy-1:#121a45;--navy-2:#1d2a6e;--indigo:#3a4bc9;--ink:#141a33;--ink-2:#4a5275;--muted:#8a90ad;
-  --paper:#f4f5f9;--card:#ffffff;--line:#e8eaf2;--gold:#c9a96e;
-  --ease:cubic-bezier(.2,.8,.2,1)
-}
+:root{--ink:#121629;--ink-2:#41476a;--muted:#6a7093;--red:#c2364b;--ease:cubic-bezier(.2,.8,.2,1)}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html,body{margin:0;min-height:100%;background:var(--paper)}
-body{font-family:Sarabun,-apple-system,system-ui,sans-serif;color:var(--ink);-webkit-font-smoothing:antialiased;min-height:100vh}
-
-/* ---------- ส่วนหัว ---------- */
-.hero{position:relative;color:#fff;overflow:hidden;
-  background:radial-gradient(900px 380px at 85% -40%,rgba(120,140,255,.35),transparent 60%),radial-gradient(600px 300px at -10% 120%,rgba(201,169,110,.18),transparent 60%),linear-gradient(160deg,var(--navy-1) 0%,var(--navy-2) 100%);
-  padding:calc(env(safe-area-inset-top) + 18px) max(22px,env(safe-area-inset-right)) 92px max(22px,env(safe-area-inset-left))}
-.hero::after{content:"";position:absolute;inset:0;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cg fill='none' stroke='white' stroke-opacity='.05'%3E%3Ccircle cx='80' cy='80' r='79'/%3E%3Ccircle cx='80' cy='80' r='50'/%3E%3C/g%3E%3C/svg%3E") right -40px top -40px/320px no-repeat;pointer-events:none}
-.bar,.hello{max-width:960px;margin:0 auto;position:relative;z-index:1}
-.bar{display:flex;align-items:center;gap:12px}
-.crest{width:38px;height:38px;border-radius:12px;background:#fff;padding:3px;box-shadow:0 4px 14px rgba(0,0,0,.25)}
-.crest img{width:100%;height:100%;border-radius:9px;object-fit:cover;display:block}
-.wordmark{flex:1;min-width:0;line-height:1.15}
-.wordmark strong{display:block;font-size:15px;font-weight:700;letter-spacing:.2px}
-.wordmark small{display:block;font-size:10.5px;letter-spacing:.28em;color:rgba(255,255,255,.6);margin-top:2px}
-.avatar{width:42px;height:42px;border-radius:50%;border:0;padding:0;cursor:pointer;font:700 15px/1 Sarabun,system-ui,sans-serif;color:var(--navy-1);display:inline-grid;place-items:center;flex:none;
-  background:linear-gradient(145deg,#f4e7cc,var(--gold));box-shadow:0 0 0 2px rgba(255,255,255,.85),0 6px 18px rgba(0,0,0,.3);transition:transform .2s var(--ease)}
+html{background:#eceef6}
+body{margin:0;min-height:100vh;font-family:Sarabun,-apple-system,system-ui,sans-serif;color:var(--ink);-webkit-font-smoothing:antialiased;
+  background:radial-gradient(60vmax 60vmax at 15% 5%,#cdd5ff,transparent 70%),radial-gradient(60vmax 60vmax at 95% 55%,#ddd5f8,transparent 70%),radial-gradient(60vmax 55vmax at 15% 100%,#cfe4f6,transparent 70%),#eceef6;background-attachment:fixed}
+.glass{background:linear-gradient(155deg,rgba(255,255,255,.78),rgba(255,255,255,.38));-webkit-backdrop-filter:blur(18px) saturate(1.4);backdrop-filter:blur(18px) saturate(1.4);
+  border:1px solid rgba(255,255,255,.88);box-shadow:inset 0 1px 1px rgba(255,255,255,.95),0 10px 24px -12px rgba(30,40,90,.35)}
+.screen{max-width:480px;margin:0 auto;min-height:100vh;position:relative;padding:calc(env(safe-area-inset-top) + 14px) 20px calc(env(safe-area-inset-bottom) + 130px)}
+/* ส่วนหัว: ตราโรงเรียน + โปรไฟล์ */
+.top{display:flex;align-items:center;gap:10px;padding:2px 4px 0}
+.crest{height:46px;width:auto;display:block;filter:drop-shadow(0 3px 6px rgba(40,40,90,.18))}
+.school{flex:1;min-width:0;line-height:1.2}
+.school b{display:block;font-size:15px}
+.school small{font-size:10.5px;letter-spacing:.24em;color:var(--muted)}
+.avatar{width:42px;height:42px;border-radius:50%;border:0;padding:0;cursor:pointer;display:inline-grid;place-items:center;flex:none;font:700 15px/1 Sarabun,system-ui,sans-serif;
+  color:#fff;background:linear-gradient(160deg,#4a5cdc,#1b2160);box-shadow:0 0 0 2px rgba(255,255,255,.9),0 6px 16px -6px rgba(27,33,96,.6)}
 .avatar:active{transform:scale(.94)}
-.hello{margin-top:30px}
-.date{font-size:12.5px;letter-spacing:.06em;color:rgba(255,255,255,.62)}
-.greet{margin:6px 0 0;font-size:clamp(26px,5.4vw,36px);font-weight:700;letter-spacing:-.4px;line-height:1.2}
-.greet span{display:block;font-size:.62em;font-weight:400;color:rgba(255,255,255,.78);letter-spacing:0;margin-top:4px}
-
-/* ---------- แผ่นแอป ---------- */
-.sheet{max-width:960px;margin:-60px auto 0;position:relative;z-index:2;padding:0 max(14px,env(safe-area-inset-right)) 0 max(14px,env(safe-area-inset-left))}
-.panel{background:var(--card);border-radius:28px;padding:22px 18px 26px;box-shadow:0 1px 0 rgba(255,255,255,.9) inset,0 24px 60px -24px rgba(18,26,69,.28),0 2px 8px rgba(18,26,69,.04);border:1px solid rgba(232,234,242,.9)}
-.section{display:flex;align-items:baseline;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:0 6px 18px}
-.section h2{margin:0;font-size:15px;font-weight:700;color:var(--ink)}
-.section small{font-size:12px;color:var(--muted)}
-.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:24px 8px}
-.app{display:flex;flex-direction:column;align-items:center;gap:9px;text-decoration:none;color:inherit;padding:6px 2px;border-radius:20px;
-  opacity:0;transform:translateY(10px) scale(.98);animation:rise .55s var(--ease) forwards;outline:none}
-.app:focus-visible .icon{box-shadow:0 0 0 3px #fff,0 0 0 5px var(--indigo)}
-.icon{position:relative;width:68px;height:68px;border-radius:21px;display:grid;place-items:center;color:#fff;background:var(--bg);
-  box-shadow:0 10px 20px -8px var(--sh),0 2px 4px rgba(18,26,69,.08);transition:transform .25s var(--ease),box-shadow .25s var(--ease)}
-.icon::before{content:"";position:absolute;inset:0;border-radius:inherit;background:linear-gradient(180deg,rgba(255,255,255,.28),rgba(255,255,255,0) 52%);pointer-events:none}
-.icon::after{content:"";position:absolute;inset:0;border-radius:inherit;box-shadow:inset 0 0 0 1px rgba(255,255,255,.14);pointer-events:none}
-.icon svg{width:31px;height:31px;position:relative;z-index:1}
-.app:hover .icon{transform:translateY(-3px);box-shadow:0 16px 28px -10px var(--sh),0 2px 4px rgba(18,26,69,.08)}
-.app:active .icon{transform:scale(.92)}
-.name{font-size:13.5px;font-weight:700;text-align:center;line-height:1.3;max-width:120px}
-.desc{font-size:11.5px;color:var(--muted);text-align:center;line-height:1.35;max-width:130px;margin-top:-5px}
+/* วิดเจ็ต */
+.widgets{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-top:18px}
+.wd{height:150px;border-radius:24px;padding:14px 16px;display:flex;flex-direction:column;justify-content:space-between}
+.wl{font-size:11px;text-align:center;margin-top:6px;color:var(--ink-2)}
+.day{font-size:13px;font-weight:700;color:var(--red)}
+.num{font-size:54px;font-weight:700;line-height:.95;letter-spacing:-1px}
+.wd small{font-size:12px;color:var(--muted)}
+.greet b{display:block;font-size:18px;line-height:1.25}
+.greet .tm{font-size:30px;line-height:1}
+/* ไอคอน */
+.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:20px 0;margin-top:24px}
+.app{display:flex;flex-direction:column;align-items:center;gap:6px;text-decoration:none;color:var(--ink);font-size:11.5px;text-align:center;line-height:1.2;outline:none;
+  opacity:0;transform:translateY(8px) scale(.96);animation:rise .5s var(--ease) forwards}
+.tile{width:62px;height:62px;border-radius:15px;display:grid;place-items:center;transition:transform .2s var(--ease)}
+.tile svg{width:38px;height:38px;filter:drop-shadow(0 3px 3px rgba(27,33,96,.25))}
+.app:active .tile{transform:scale(.9)}
+.app:focus-visible .tile{box-shadow:0 0 0 3px #fff,0 0 0 5px #4a5cdc}
 @keyframes rise{to{opacity:1;transform:none}}
-.empty,.err{grid-column:1/-1;text-align:center;color:var(--muted);padding:34px 10px}
-.err a{color:var(--indigo)}
-footer{text-align:center;color:var(--muted);font-size:11.5px;letter-spacing:.08em;padding:26px 16px calc(28px + env(safe-area-inset-bottom))}
-
-/* ---------- เมนูโปรไฟล์ ---------- */
-.menu-bg{position:fixed;inset:0;z-index:40;background:rgba(10,14,40,.22);opacity:0;pointer-events:none;transition:opacity .25s ease}
+.msg{grid-column:1/-1;text-align:center;color:var(--muted);padding:26px 0}
+.msg a{color:#3a4bc9}
+/* ค้นหา + Dock */
+.search{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom) + 122px);padding:7px 16px;border-radius:20px;font:inherit;font-size:13px;color:var(--ink-2);display:flex;gap:6px;align-items:center;cursor:pointer;z-index:5}
+.search svg{width:14px;height:14px}
+.dock{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom) + 12px);width:min(456px,calc(100vw - 24px));height:96px;border-radius:38px;display:flex;justify-content:space-around;align-items:center;z-index:5}
+.dock .app{gap:0}.dock .app span:last-child{display:none}
+/* หน้าค้นหา */
+.find{position:fixed;inset:0;z-index:30;display:none;flex-direction:column;padding:calc(env(safe-area-inset-top) + 18px) 20px 20px;background:rgba(236,238,246,.72);-webkit-backdrop-filter:blur(24px);backdrop-filter:blur(24px)}
+.find.on{display:flex}
+.find-bar{max-width:480px;width:100%;margin:0 auto;display:flex;gap:10px;align-items:center}
+.find input{flex:1;font:inherit;font-size:16px;padding:11px 14px;border-radius:14px;border:1px solid rgba(255,255,255,.9);background:rgba(255,255,255,.8);outline:none;color:var(--ink)}
+.find button{font:inherit;font-size:15px;border:0;background:none;color:#3a4bc9;cursor:pointer}
+.find .grid{max-width:480px;width:100%;margin:22px auto 0}
+/* เมนูบัญชี */
+.menu-bg{position:fixed;inset:0;z-index:40;background:rgba(10,14,40,.18);opacity:0;pointer-events:none;transition:opacity .25s ease}
 .menu-bg.on{opacity:1;pointer-events:auto}
-.menu{position:fixed;z-index:41;top:calc(env(safe-area-inset-top) + 66px);right:max(16px,env(safe-area-inset-right));width:min(290px,calc(100vw - 32px));
-  background:rgba(255,255,255,.96);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);border-radius:20px;box-shadow:0 30px 70px -20px rgba(10,14,40,.45);border:1px solid var(--line);
-  padding:8px;transform-origin:top right;transform:scale(.92) translateY(-6px);opacity:0;pointer-events:none;transition:transform .25s var(--ease),opacity .2s ease}
+.menu{position:fixed;z-index:41;top:calc(env(safe-area-inset-top) + 66px);right:max(16px,calc(50vw - 224px));width:min(290px,calc(100vw - 32px));border-radius:20px;padding:8px;
+  background:rgba(255,255,255,.92);-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px);border:1px solid rgba(255,255,255,.9);box-shadow:0 30px 70px -20px rgba(10,14,40,.45);
+  transform-origin:top right;transform:scale(.92) translateY(-6px);opacity:0;pointer-events:none;transition:transform .25s var(--ease),opacity .2s ease}
 .menu.on{transform:none;opacity:1;pointer-events:auto}
-.me{display:flex;gap:12px;align-items:center;padding:12px 12px 14px;border-bottom:1px solid var(--line);margin-bottom:6px}
-.me .avatar{width:44px;height:44px;box-shadow:none;cursor:default}
-.me b{display:block;font-size:14.5px;line-height:1.3}
-.me small{color:var(--muted);font-size:12px}
-.menu a,.menu button.item{display:flex;align-items:center;gap:10px;width:100%;padding:11px 12px;border:0;background:none;border-radius:12px;font:inherit;font-size:14px;color:var(--ink);text-decoration:none;cursor:pointer;text-align:left}
+.me{display:flex;gap:12px;align-items:center;padding:12px 12px 14px;border-bottom:1px solid #e8eaf2;margin-bottom:6px}
+.me .avatar{width:44px;height:44px;cursor:default;box-shadow:none}
+.me b{display:block;font-size:14.5px;line-height:1.3}.me small{color:var(--muted);font-size:12px}
+.menu a,.menu .item{display:flex;align-items:center;gap:10px;width:100%;padding:11px 12px;border:0;background:none;border-radius:12px;font:inherit;font-size:14px;color:var(--ink);text-decoration:none;cursor:pointer;text-align:left}
 .menu a[hidden]{display:none}
-.menu a:hover,.menu button.item:hover{background:#f2f3f8}
-.menu svg{width:18px;height:18px;color:var(--ink-2)}
-.menu .danger,.menu .danger svg{color:#c2364b}
-
-/* ---------- ไอคอนขยายกลางจอก่อนเปิดระบบ ---------- */
-.launch-bg{position:fixed;inset:0;z-index:50;background:rgba(244,245,249,0);transition:background .45s ease,backdrop-filter .45s ease;pointer-events:none}
-.launch-bg.on{background:rgba(244,245,249,.88);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+.menu a:hover,.menu .item:hover{background:#f2f3f8}
+.menu svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;color:var(--ink-2)}
+.menu .danger,.menu .danger svg{color:var(--red)}
+/* ไอคอนขยายกลางจอก่อนเปิดระบบ */
+.launch-bg{position:fixed;inset:0;z-index:50;background:rgba(236,238,246,0);transition:background .45s ease;pointer-events:none}
+.launch-bg.on{background:rgba(236,238,246,.9);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
 .launch-icon{position:fixed;z-index:51;margin:0;transition:transform .55s cubic-bezier(.2,.9,.25,1.12),box-shadow .55s ease;will-change:transform}
-.launch-label{position:fixed;z-index:51;left:0;right:0;text-align:center;font-weight:700;font-size:20px;color:var(--ink);opacity:0;transform:translateY(6px);transition:opacity .35s ease .22s,transform .35s var(--ease) .22s}
+.launch-label{position:fixed;z-index:51;left:0;right:0;text-align:center;font-weight:700;font-size:20px;opacity:0;transform:translateY(6px);transition:opacity .35s ease .22s,transform .35s var(--ease) .22s}
 .launch-label.on{opacity:1;transform:none}
 .launch-label small{display:block;font-weight:400;font-size:13px;color:var(--muted);margin-top:4px}
-
-@media (min-width:700px){.grid{grid-template-columns:repeat(4,1fr);gap:30px 12px}.panel{padding:30px 28px 34px}.icon{width:78px;height:78px;border-radius:24px}.icon svg{width:34px;height:34px}}
-@media (max-width:520px){.desc{display:none}.grid{grid-template-columns:repeat(3,1fr);gap:22px 4px}.panel{padding:20px 12px 24px}}
-@media (max-width:380px){.icon{width:60px;height:60px;border-radius:18px}.icon svg{width:27px;height:27px}.name{font-size:12.5px}}
+@media (max-width:360px){.screen{padding-left:12px;padding-right:12px}.tile{width:56px;height:56px;border-radius:14px}.tile svg{width:34px;height:34px}.widgets{gap:12px}}
 @media (prefers-reduced-motion:reduce){.app{animation:none;opacity:1;transform:none}.launch-icon,.launch-bg,.launch-label,.menu,.menu-bg{transition:none}}
 </style>
 </head>
 <body>
-<header class="hero">
-  <div class="bar">
-    <div class="crest"><img src="/logo.jpg" alt="ตราโรงเรียน"></div>
-    <div class="wordmark"><strong>โรงเรียนบ้านป่าเด็ง</strong><small>SCHOOL PORTAL</small></div>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<linearGradient id="gf" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4a5cdc"/><stop offset="1" stop-color="#1b2160"/></linearGradient>
+<linearGradient id="hl" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".45"/><stop offset=".5" stop-color="#fff" stop-opacity="0"/></linearGradient>
+<mask id="mb" maskUnits="userSpaceOnUse" x="0" y="0" width="64" height="64"><rect width="64" height="64" fill="#fff"/><text x="32" y="38.5" text-anchor="middle" font-family="Sarabun,sans-serif" font-weight="700" font-size="27" fill="#000">฿</text></mask>
+</defs></svg>
+<main class="screen">
+  <div class="top">
+    <img class="crest" src="/img/crest.png" alt="ตราโรงเรียนบ้านป่าเด็ง">
+    <div class="school"><b>โรงเรียนบ้านป่าเด็ง</b><small>SCHOOL PORTAL</small></div>
     <button class="avatar" id="avatarBtn" type="button" aria-haspopup="menu" aria-expanded="false" aria-label="บัญชีของฉัน"></button>
   </div>
-  <div class="hello">
-    <div class="date" id="dateText"></div>
-    <h1 class="greet" id="greetText">สวัสดี<span>เลือกระบบที่ต้องการใช้งาน</span></h1>
+  <div class="widgets">
+    <div><div class="wd glass"><span class="day" id="wDay"></span><span class="num" id="wNum"></span><small id="wMonth"></small></div><div class="wl">ปฏิทิน</div></div>
+    <div><div class="wd glass greet"><span class="tm" id="wIcon" aria-hidden="true"></span><div><b id="wGreet">สวัสดี</b><small id="wName"></small></div></div><div class="wl">บ้านป่าเด็ง</div></div>
   </div>
-</header>
-
-<main class="sheet">
-  <section class="panel">
-    <div class="section"><h2>ระบบของโรงเรียน</h2><small>ล็อกอินครั้งเดียว ใช้ได้ทุกระบบ</small></div>
-    <div class="grid" id="apps" aria-live="polite"></div>
-  </section>
+  <div class="grid" id="apps" aria-live="polite"></div>
 </main>
-<footer>BAN PA DENG SCHOOL · PORTAL</footer>
+<button class="search glass" id="searchBtn" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>ค้นหา</button>
+<nav class="dock glass" id="dock" aria-label="ระบบที่ใช้บ่อย"></nav>
+
+<div class="find" id="find" role="dialog" aria-label="ค้นหาระบบ">
+  <div class="find-bar"><input id="findInput" type="search" placeholder="ค้นหาระบบ" autocomplete="off"><button type="button" id="findClose">ยกเลิก</button></div>
+  <div class="grid" id="findResults"></div>
+</div>
 
 <div class="menu-bg" id="menuBg"></div>
 <div class="menu" id="menu" role="menu" aria-label="บัญชีของฉัน">
   <div class="me"><span class="avatar" id="menuAvatar" aria-hidden="true"></span><div><b id="menuName"></b><small id="menuRole"></small></div></div>
-  <a href="/bank-links.html" id="bankLinks" role="menuitem" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></svg>จับคู่บัญชีธนาคาร</a>
-  <button class="item danger" id="logoutBtn" type="button" role="menuitem"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/></svg>ออกจากระบบ</button>
+  <a href="/bank-links.html" id="bankLinks" role="menuitem" hidden><svg viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></svg>จับคู่บัญชีธนาคาร</a>
+  <button class="item danger" id="logoutBtn" type="button" role="menuitem"><svg viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/></svg>ออกจากระบบ</button>
 </div>
 
 <script>
 (function(){
-  var ICONS={
-    office:'<path d="M3 21h18"/><path d="M5 21V7l7-4 7 4v14"/><path d="M9 21v-6h6v6"/><path d="M9 10h.01M15 10h.01"/>',
-    grades:'<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/><path d="M9 7h7M9 11h5"/>',
-    publicservice:'<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/>',
-    activity:'<rect x="3" y="5" width="18" height="15" rx="2"/><circle cx="12" cy="12.5" r="3.5"/><path d="M8 5l1.5-2h5L16 5"/>',
-    bank:'<path d="M3 10h18L12 4z"/><path d="M5 10v8M9.5 10v8M14.5 10v8M19 10v8"/><path d="M3 21h18"/>',
-    notify:'<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/>',
-    evaluate:'<path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/>'
-  };
-  // โทนเดียวกันทั้งชุด: น้ำเงินคราม–ม่วง–เขียวหม่น–ทอง ไม่ฉูดฉาด
+  // ไอคอนสัญลักษณ์ทึบ: เติมไล่เฉดน้ำเงินคราม + แสงสะท้อนครึ่งบน (ช่องเจาะใช้ evenodd · ธนาคารเจาะ ฿ ด้วย mask)
+  var P={office:'M32 6 6 20v6h52v-6L32 6Zm0 7a3 3 0 1 1 0 6 3 3 0 0 1 0-6ZM10 30h44v22h4v6H6v-6h4V30Zm8 6v12h6V36h-6Zm11 0v16h6V36h-6Zm11 0v12h6V36h-6Z',
+grades:'M8 12c8-3 16-2 22 3v39c-6-5-14-6-22-3V12Zm48 0c-8-3-16-2-22 3v39c6-5 14-6 22-3V12ZM36 24l5 1-1 3-5-1 1-3Zm0 8 12 2-1 3-12-2 1-3Zm0 8 12 2-1 3-12-2 1-3Z',
+ps:'M32 4 8 13v17c0 16 11 26 24 30 13-4 24-14 24-30V13L32 4Zm-3 37-10-10 4-4 6 6 13-13 4 4-17 17Z',
+act:'M24 10h16l4 6h10a4 4 0 0 1 4 4v28a4 4 0 0 1-4 4H10a4 4 0 0 1-4-4V20a4 4 0 0 1 4-4h10l4-6Zm8 12a11 11 0 1 0 0 22 11 11 0 0 0 0-22Zm0 6a5 5 0 1 1 0 10 5 5 0 0 1 0-10Zm16-6h4v4h-4v-4Z',
+bank:'M32 8c13 0 24 9 24 20s-11 20-24 20S8 39 8 28 19 8 32 8Zm-3 7v3c-4 1-7 3-7 7 0 5 4 6 8 7 4 1 5 2 5 3 0 2-2 3-4 3-3 0-5-1-6-3l-4 2c1 3 4 5 8 6v3h5v-3c5-1 8-4 8-8 0-5-4-6-8-7-4-1-5-2-5-3s1-3 4-3c2 0 4 1 5 3l4-2c-1-3-4-5-8-5v-3h-5ZM12 50c5 4 12 6 20 6s15-2 20-6v4c-5 4-12 6-20 6s-15-2-20-6v-4Z',
+notify:'M32 6c-9 0-16 7-16 17v9l-6 9v4h44v-4l-6-9v-9c0-10-7-17-16-17Zm-7 43h14a7 7 0 0 1-14 0Z',
+pa:'M24 6h16a3 3 0 0 1 3 3v3h7a4 4 0 0 1 4 4v38a4 4 0 0 1-4 4H14a4 4 0 0 1-4-4V16a4 4 0 0 1 4-4h7V9a3 3 0 0 1 3-3Zm2 4v6h12v-6H26Zm-3 25 4-4 4 4 9-9 4 4-13 13-8-8Z'};
+  var BANK='M32 8c13 0 24 9 24 20s-11 20-24 20S8 39 8 28 19 8 32 8ZM12 50c5 4 12 6 20 6s15-2 20-6v4c-5 4-12 6-20 6s-15-2-20-6v-4Z';
+  function glyph(k){
+    if(k==='bank')return '<svg viewBox="0 0 64 64" aria-hidden="true"><g mask="url(#mb)"><path fill="url(#gf)" d="'+BANK+'"/><path fill="url(#hl)" d="'+BANK+'"/></g></svg>';
+    var d=P[k==='publicservice'?'ps':k==='activity'?'act':k==='evaluate'?'pa':k];
+    return '<svg viewBox="0 0 64 64" aria-hidden="true"><path fill="url(#gf)" fill-rule="evenodd" d="'+d+'"/><path fill="url(#hl)" fill-rule="evenodd" d="'+d+'"/></svg>';
+  }
   var APPS=[
-    {key:'office',name:'ระบบบริหารโรงเรียน',desc:'งานฝ่าย นักเรียน บุคลากร',url:'/api/office-sso',bg:'linear-gradient(150deg,#4255d6,#1d2a6e)',sh:'rgba(29,42,110,.55)'},
-    {key:'grades',name:'รายงานผลการเรียน',desc:'คะแนน ปพ.5 ปพ.6',url:'/api/grades-sso',bg:'linear-gradient(150deg,#7a6ff0,#3f35a8)',sh:'rgba(63,53,168,.5)'},
-    {key:'publicservice',name:'ฝ่ายปกครอง',desc:'คะแนนพฤติกรรมนักเรียน',url:'/api/publicservice-sso',bg:'linear-gradient(150deg,#e0697d,#9c2f4a)',sh:'rgba(156,47,74,.45)'},
-    {key:'activity',name:'ภาพกิจกรรม',desc:'อัลบั้มกิจกรรมโรงเรียน',url:'/api/activity-sso',bg:'linear-gradient(150deg,#d97bb4,#8e3a78)',sh:'rgba(142,58,120,.45)'},
-    {key:'bank',name:'ธนาคารโรงเรียน',desc:'ฝาก–ถอนของนักเรียน',url:'/api/bank-sso',bg:'linear-gradient(150deg,#3fae8c,#17614f)',sh:'rgba(23,97,79,.45)'},
-    {key:'notify',name:'School Notify',desc:'ส่งแจ้งเตือนครู ผู้ปกครอง นักเรียน',url:'https://notify.banpadengschool.ac.th/admin',bg:'linear-gradient(150deg,#5a6b8f,#2b3550)',sh:'rgba(43,53,80,.5)'},
-    {key:'evaluate',name:'ประเมิน PA',desc:'ประเมินผลการปฏิบัติงาน',url:'https://evaluate.banpadengschool.ac.th/',bg:'linear-gradient(150deg,#d6b06b,#93682a)',sh:'rgba(147,104,42,.45)'}
+    {key:'office',name:'ระบบบริหารโรงเรียน',short:'ระบบบริหาร',url:'/api/office-sso',kw:'system ฝ่าย นักเรียน บุคลากร ใบลา โครงการ'},
+    {key:'grades',name:'รายงานผลการเรียน',short:'ผลการเรียน',url:'/api/grades-sso',kw:'เกรด คะแนน ปพ5 ปพ6'},
+    {key:'publicservice',name:'ฝ่ายปกครอง',short:'ฝ่ายปกครอง',url:'/api/publicservice-sso',kw:'พฤติกรรม ตัดคะแนน'},
+    {key:'activity',name:'ภาพกิจกรรม',short:'ภาพกิจกรรม',url:'/api/activity-sso',kw:'รูป อัลบั้ม'},
+    {key:'bank',name:'ธนาคารโรงเรียน',short:'ธนาคาร',url:'/api/bank-sso',kw:'ฝาก ถอน เงิน'},
+    {key:'notify',name:'School Notify',short:'Notify',url:'https://notify.banpadengschool.ac.th/admin',kw:'แจ้งเตือน'},
+    {key:'evaluate',name:'ประเมิน PA',short:'ประเมิน PA',url:'https://evaluate.banpadengschool.ac.th/',kw:'ประเมิน pa'}
   ];
+  var DOCK=['office','grades','bank','notify'];
   var ROLE={teacher:'ครู',executive:'ผู้บริหาร',staff:'เจ้าหน้าที่ธุรการ',education_staff:'บุคลากรทางการศึกษา',superadmin:'ผู้ดูแลระบบ',viewer:'ผู้ชมภายนอก'};
   var $=function(id){return document.getElementById(id)};
   var esc=function(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})};
-  var svg=function(k){return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+ICONS[k]+'</svg>'};
   var reduce=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches;
   // แอปที่ติดตั้งบนมือถือ (PWA): iPhone เปิดลิงก์ต่างโดเมนเป็นหน้าต่าง Safari ซ้อน
   // ระบบบริหารโรงเรียนอยู่ใน Worker เดียวกับ portal จึงเปิดในโดเมนนี้ได้เลย (อยู่ในแอปต่อ)
   var standalone=(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||window.navigator.standalone===true;
   function appUrl(app){return app.key==='office'&&standalone?'/dashboard.html':app.url}
 
-  // ---------- วันที่ + คำทักตามเวลา (เวลาไทย) ----------
-  function bangkokHour(){try{return Number(new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Bangkok',hour:'2-digit',hour12:false}).format(new Date()))%24}catch(e){return new Date().getHours()}}
-  function greeting(){var h=bangkokHour();return h>=5&&h<11?'อรุณสวัสดิ์':h>=11&&h<16?'สวัสดีตอนบ่าย':h>=16&&h<19?'สวัสดีตอนเย็น':'สวัสดีตอนค่ำ'}
-  try{$('dateText').textContent=new Date().toLocaleDateString('th-TH',{timeZone:'Asia/Bangkok',weekday:'long',day:'numeric',month:'long',year:'numeric'})}catch(e){}
-  function paintGreeting(first){$('greetText').innerHTML=esc(greeting())+(first?'<span>ครู'+esc(first)+'</span>':'<span>เลือกระบบที่ต้องการใช้งาน</span>')}
-  paintGreeting('');
+  // ---------- วิดเจ็ตวันที่ + คำทัก (เวลาไทย) ----------
+  function bkk(o){try{return new Intl.DateTimeFormat('th-TH',Object.assign({timeZone:'Asia/Bangkok'},o)).format(new Date())}catch(e){return ''}}
+  function hour(){try{return Number(new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Bangkok',hour:'2-digit',hour12:false}).format(new Date()))%24}catch(e){return new Date().getHours()}}
+  $('wDay').textContent=bkk({weekday:'long'});
+  $('wNum').textContent=(function(){try{return new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Bangkok',day:'numeric'}).format(new Date())}catch(e){return new Date().getDate()}})();
+  $('wMonth').textContent=bkk({month:'long',year:'numeric'});
+  var h=hour();
+  $('wGreet').textContent=h>=5&&h<11?'อรุณสวัสดิ์':h>=11&&h<16?'สวัสดีตอนบ่าย':h>=16&&h<19?'สวัสดีตอนเย็น':'สวัสดีตอนค่ำ';
+  $('wIcon').textContent=h>=6&&h<18?'☀︎':'☾';
 
-  // ---------- โปรไฟล์ตัวย่อชื่อ ----------
+  // ---------- โปรไฟล์ ----------
   function nameParts(full){return String(full||'').replace(/^(นาย|นางสาว|นาง|ว่าที่\s*ร\.?\s*ต\.?\s*(หญิง)?|ดร\.|Mr\.|Mrs\.|Ms\.)\s*/,'').trim().split(/\s+/)}
   function initials(full){var n=nameParts(full),pick=function(w){var m=String(w||'').match(/[ก-ฮA-Za-z]/);return m?m[0].toUpperCase():''};return (pick(n[0])+pick(n[1]))||'•'}
   function openMenu(on){$('menu').classList.toggle('on',on);$('menuBg').classList.toggle('on',on);$('avatarBtn').setAttribute('aria-expanded',on?'true':'false')}
   $('avatarBtn').onclick=function(){openMenu(!$('menu').classList.contains('on'))};
   $('menuBg').onclick=function(){openMenu(false)};
-  document.addEventListener('keydown',function(e){if(e.key==='Escape')openMenu(false)});
   $('logoutBtn').onclick=function(){fetch('/api/auth/logout',{method:'POST',credentials:'same-origin'}).catch(function(){}).then(function(){location.replace('/login.html')})};
 
   // ---------- เปิดระบบ: ไอคอนขยายกลางจอ ----------
@@ -175,48 +177,58 @@ footer{text-align:center;color:var(--muted);font-size:11.5px;letter-spacing:.08e
   function launch(a,app){
     if(launching)return;launching=true;
     if(reduce){location.href=appUrl(app);return;}
-    var icon=a.querySelector('.icon'),r=icon.getBoundingClientRect();
+    var icon=a.querySelector('.tile'),r=icon.getBoundingClientRect();
     var bg=document.createElement('div');bg.className='launch-bg';document.body.appendChild(bg);
     var clone=icon.cloneNode(true);clone.classList.add('launch-icon');
     clone.style.left=r.left+'px';clone.style.top=r.top+'px';clone.style.width=r.width+'px';clone.style.height=r.height+'px';
     document.body.appendChild(clone);icon.style.visibility='hidden';
-    var size=Math.min(window.innerWidth,window.innerHeight)*0.34,scale=Math.max(1.6,size/r.width);
+    var scale=Math.max(1.8,Math.min(window.innerWidth,window.innerHeight)*0.34/r.width);
     var label=document.createElement('div');label.className='launch-label';label.innerHTML=esc(app.name)+'<small>กำลังเปิด…</small>';
     label.style.top=(window.innerHeight/2+r.height*scale/2+2)+'px';document.body.appendChild(label);
     requestAnimationFrame(function(){requestAnimationFrame(function(){
       bg.classList.add('on');label.classList.add('on');
       var dx=window.innerWidth/2-(r.left+r.width/2),dy=window.innerHeight/2-(r.top+r.height/2)-20;
       clone.style.transform='translate('+dx+'px,'+dy+'px) scale('+scale+')';
-      clone.style.boxShadow='0 40px 90px -20px '+app.sh;
+      clone.style.boxShadow='0 40px 80px -24px rgba(27,33,96,.55)';
     })});
     setTimeout(function(){location.href=appUrl(app)},650);
   }
-  // กดย้อนกลับจากระบบปลายทาง (bfcache) → คืนหน้าเดิม
-  window.addEventListener('pageshow',function(e){if(e.persisted){launching=false;document.querySelectorAll('.launch-bg,.launch-icon,.launch-label').forEach(function(n){n.remove()});document.querySelectorAll('.icon').forEach(function(n){n.style.visibility=''})}});
+  window.addEventListener('pageshow',function(e){if(e.persisted){launching=false;document.querySelectorAll('.launch-bg,.launch-icon,.launch-label').forEach(function(n){n.remove()});document.querySelectorAll('.tile').forEach(function(n){n.style.visibility=''})}});
 
-  function render(list){
-    var box=$('apps');
-    if(!list.length){box.innerHTML='<div class="empty">ยังไม่มีระบบที่บัญชีนี้ใช้ได้</div>';return;}
-    box.innerHTML=list.map(function(app,i){return '<a class="app" href="'+esc(app.url)+'" data-key="'+app.key+'" style="animation-delay:'+(i*50)+'ms"><span class="icon" style="--bg:'+app.bg+';--sh:'+app.sh+'">'+svg(app.key)+'</span><span class="name">'+esc(app.name)+'</span><span class="desc">'+esc(app.desc)+'</span></a>'}).join('');
-    box.querySelectorAll('.app').forEach(function(a){a.addEventListener('click',function(e){if(e.metaKey||e.ctrlKey||e.shiftKey)return;e.preventDefault();launch(a,APPS.find(function(x){return x.key===a.dataset.key}))})});
+  function tileHtml(app,i){return '<a class="app" href="'+esc(app.url)+'" data-key="'+app.key+'" aria-label="'+esc(app.name)+'" title="'+esc(app.name)+'" style="animation-delay:'+(i*45)+'ms"><span class="tile glass">'+glyph(app.key)+'</span><span>'+esc(app.short)+'</span></a>'}
+  function bind(box){box.querySelectorAll('.app').forEach(function(a){a.addEventListener('click',function(e){if(e.metaKey||e.ctrlKey||e.shiftKey)return;e.preventDefault();launch(a,APPS.find(function(x){return x.key===a.dataset.key}))})})}
+  var allowed=[];
+  function render(){
+    var dock=allowed.filter(function(a){return DOCK.indexOf(a.key)>=0}).slice(0,4);
+    // หน้าจอแสดงทุกระบบพร้อมชื่อ · Dock = ทางลัดระบบที่ใช้บ่อย (แบบหน้าโฮม iPhone)
+    $('apps').innerHTML=allowed.length?allowed.map(tileHtml).join(''):'<div class="msg">ยังไม่มีระบบที่บัญชีนี้ใช้ได้</div>';
+    $('dock').innerHTML=dock.map(tileHtml).join('');$('dock').hidden=!dock.length;
+    bind($('apps'));bind($('dock'));
   }
+  // ---------- ค้นหา ----------
+  function find(){var q=$('findInput').value.trim().toLowerCase();var list=allowed.filter(function(a){return !q||(a.name+' '+a.short+' '+a.kw).toLowerCase().indexOf(q)>=0});
+    $('findResults').innerHTML=list.length?list.map(tileHtml).join(''):'<div class="msg">ไม่พบระบบ</div>';bind($('findResults'))}
+  $('searchBtn').onclick=function(){$('find').classList.add('on');$('findInput').value='';find();setTimeout(function(){$('findInput').focus()},50)};
+  $('findClose').onclick=function(){$('find').classList.remove('on')};
+  $('findInput').oninput=find;
+  document.addEventListener('keydown',function(e){if(e.key==='Escape'){openMenu(false);$('find').classList.remove('on')}});
 
   fetch('/api/portal/apps',{credentials:'same-origin',cache:'no-store'}).then(function(r){
     if(r.status===401){location.replace('/login.html?next=%2Fportal.html');throw 0;}
     return r.json();
   }).then(function(d){
-    var u=d.user||{};
-    paintGreeting(nameParts(u.full_name)[0]||'');
+    var u=d.user||{},first=nameParts(u.full_name)[0]||'';
+    $('wName').textContent=first?'ครู'+first:(u.full_name||'');
     var ini=initials(u.full_name);$('avatarBtn').textContent=ini;$('menuAvatar').textContent=ini;
     $('menuName').textContent=u.full_name||'';$('menuRole').textContent=ROLE[u.role]||u.role||'';
     if(u.superadmin)$('bankLinks').hidden=false;
     var apps=d.apps||{};
-    render(APPS.filter(function(a){return a.key!=='evaluate'&&apps[a.key]}));
+    allowed=APPS.filter(function(a){return a.key!=='evaluate'&&apps[a.key]});render();
     // ประเมิน PA: แสดงเฉพาะผู้มีสิทธิ์ (สิทธิ์เดียวกับเมนูเดิม)
     if(u.role!=='viewer')fetch('/api/evaluation/permissions',{credentials:'same-origin'}).then(function(r){return r.ok?r.json():null}).then(function(p){
-      if(p&&p.access)render(APPS.filter(function(a){return a.key==='evaluate'||apps[a.key]}));
+      if(p&&p.access){allowed=APPS.filter(function(a){return a.key==='evaluate'||apps[a.key]});render();}
     }).catch(function(){});
-  }).catch(function(e){if(e!==0)$('apps').innerHTML='<div class="err">โหลดรายการระบบไม่สำเร็จ <a href="/portal.html">ลองใหม่</a></div>';});
+  }).catch(function(e){if(e!==0)$('apps').innerHTML='<div class="msg">โหลดรายการระบบไม่สำเร็จ <a href="/portal.html">ลองใหม่</a></div>';});
 })();
 </script>
 </body>
