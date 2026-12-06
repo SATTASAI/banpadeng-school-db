@@ -53,6 +53,8 @@ test("แอปบน iPhone: ระบบที่ฝังได้เปิ�
   assert.match(portal, /var FRAMED=\{grades:1,publicservice:1,activity:1,bank:1\}/);
   assert.match(portal, /window\.parent\.__portalCloseApp/);
   assert.match(portal, /id="frameView"/);
+  assert.match(portal, /id="frameEdge"/); // ปัดจากขอบซ้ายกลับหน้าหลัก
+  assert.ok(!portal.includes("frameHome"), "ไม่มีปุ่มกลับหน้าหลัก");
 });
 
 

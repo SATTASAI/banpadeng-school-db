@@ -76,12 +76,11 @@ body{margin:0;min-height:100vh;font-family:Sarabun,-apple-system,system-ui,sans-
 .menu svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;color:var(--ink-2)}
 .menu .danger,.menu .danger svg{color:var(--red)}
 /* เปิดระบบเต็มจอภายในแอป (PWA บน iPhone ออกนอกโดเมนแล้วเป็นหน้าต่าง Safari ซ้อน) */
-.appframe{position:fixed;inset:0;z-index:60;display:none;flex-direction:column;background:#fff}
+.appframe{position:fixed;inset:0;z-index:60;display:none;flex-direction:column;background:#fff;padding-top:env(safe-area-inset-top);box-shadow:-12px 0 30px rgba(10,14,40,.18);will-change:transform}
+.appframe.slide{transition:transform .28s var(--ease)}
+/* ขอบซ้ายสำหรับปัดกลับ (แตะในกรอบต่างโดเมนหน้า portal รับไม่ได้ จึงมีแถบใสบางๆ ทับขอบ) */
+.edge{position:absolute;left:0;top:0;bottom:0;width:18px;z-index:2;touch-action:none}
 .appframe.on{display:flex}
-.appbar{flex:none;display:flex;align-items:center;gap:8px;padding:calc(env(safe-area-inset-top) + 4px) 12px 6px;background:rgba(246,247,251,.92);-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px);border-bottom:1px solid #e6e8f0}
-.appbar button{font:inherit;font-size:15px;border:0;background:none;color:#3a4bc9;display:flex;align-items:center;gap:2px;padding:6px 4px;cursor:pointer}
-.appbar button svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
-.appbar b{flex:1;text-align:center;font-size:15px;margin-right:64px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .appframe iframe{flex:1;width:100%;border:0;display:block;background:#fff}
 .appframe .pad{flex:none;height:env(safe-area-inset-bottom);background:#fff}
 /* ไอคอนขยายกลางจอก่อนเปิดระบบ */
@@ -122,7 +121,7 @@ body{margin:0;min-height:100vh;font-family:Sarabun,-apple-system,system-ui,sans-
 </div>
 
 <div class="appframe" id="appFrame" role="dialog" aria-label="ระบบที่เปิดอยู่">
-  <div class="appbar"><button type="button" id="frameHome" aria-label="กลับหน้าหลัก"><svg viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></svg>หน้าหลัก</button><b id="frameTitle"></b></div>
+  <div class="edge" id="frameEdge" aria-hidden="true"></div>
   <iframe id="frameView" title="ระบบโรงเรียน" allow="clipboard-write; fullscreen; camera; web-share"></iframe>
   <div class="pad"></div>
 </div>
@@ -174,13 +173,13 @@ pa:'M24 6h16a3 3 0 0 1 3 3v3h7a4 4 0 0 1 4 4v38a4 4 0 0 1-4 4H14a4 4 0 0 1-4-4V1
   function inFrame(app){return standalone&&FRAMED[app.key]}
   function openApp(app){
     if(!inFrame(app)){location.href=appUrl(app);return;}
-    $('frameTitle').textContent=app.name;$('frameView').src=app.url;$('appFrame').classList.add('on');
+    $('frameView').title=app.name;$('frameView').src=app.url;$('appFrame').style.transform='';$('appFrame').classList.add('on');
     try{history.pushState({portalApp:app.key},'','#'+app.key)}catch(e){}
     setTimeout(clearLaunch,350);
   }
   function closeApp(){
     if(!$('appFrame').classList.contains('on'))return;
-    $('appFrame').classList.remove('on');$('frameView').src='about:blank';clearLaunch();
+    $('appFrame').classList.remove('on','slide');$('appFrame').style.transform='';$('frameView').src='about:blank';clearLaunch();
     if(history.state&&history.state.portalApp){try{history.back()}catch(e){}}
   }
   window.__portalCloseApp=closeApp;
@@ -203,7 +202,14 @@ pa:'M24 6h16a3 3 0 0 1 3 3v3h7a4 4 0 0 1 4 4v38a4 4 0 0 1-4 4H14a4 4 0 0 1-4-4V1
   function openMenu(on){$('menu').classList.toggle('on',on);$('menuBg').classList.toggle('on',on);$('avatarBtn').setAttribute('aria-expanded',on?'true':'false')}
   $('avatarBtn').onclick=function(){openMenu(!$('menu').classList.contains('on'))};
   $('menuBg').onclick=function(){openMenu(false)};
-  $('frameHome').onclick=closeApp;
+  // ปัดจากขอบซ้ายไปขวาเพื่อกลับหน้าหลัก
+  (function(){var fr=$('appFrame'),edge=$('frameEdge'),x0=0,t0=0,dx=0,on=false;
+    edge.addEventListener('touchstart',function(e){on=true;x0=e.touches[0].clientX;t0=Date.now();dx=0;fr.classList.remove('slide')},{passive:true});
+    edge.addEventListener('touchmove',function(e){if(!on)return;dx=Math.max(0,e.touches[0].clientX-x0);fr.style.transform='translateX('+dx+'px)'},{passive:true});
+    function end(){if(!on)return;on=false;var fast=dx>40&&dx/Math.max(1,Date.now()-t0)>.5;fr.classList.add('slide');
+      if(dx>window.innerWidth*.33||fast){fr.style.transform='translateX(100%)';setTimeout(closeApp,280)}else{fr.style.transform=''}}
+    edge.addEventListener('touchend',end);edge.addEventListener('touchcancel',end);
+  })();
   $('logoutBtn').onclick=function(){fetch('/api/auth/logout',{method:'POST',credentials:'same-origin'}).catch(function(){}).then(function(){location.replace('/login.html')})};
 
   // ---------- เปิดระบบ: ไอคอนขยายกลางจอ ----------
