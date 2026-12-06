@@ -55,3 +55,9 @@ test("แอปบน iPhone: ระบบที่ฝังได้เปิ�
   assert.match(portal, /id="frameView"/);
 });
 
+
+test("CSP ของ portal อนุญาตกรอบไปยังระบบที่เปิดเต็มจอในแอป (ไม่งั้นกรอบขาว)", async () => {
+  const { CONTENT_SECURITY_POLICY } = await import("../src/lib/auth-sessions.js");
+  const frameSrc = CONTENT_SECURITY_POLICY.split(";").map((x) => x.trim()).find((x) => x.startsWith("frame-src"));
+  for (const o of ["grades", "publicservice", "activity", "bank"]) assert.ok(frameSrc.includes(`https://${o}.banpadengschool.ac.th`), o);
+});
