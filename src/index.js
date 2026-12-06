@@ -38,6 +38,7 @@ import { handleLearningBasesRoute } from './routes/learning-bases.js';
 import { handleScholarshipRoute, handleScholarshipVendor } from './routes/scholarships.js';
 import { handleMeritRoute } from './routes/student-merit.js';
 import { handleStudentTrackingRoute, trackingReminders } from './routes/student-tracking.js';
+import { weeklyCalendarPush } from './lib/weekly-calendar-push.js';
 import { handleTeacherRecordsRoute } from './routes/teacher-records.js';
 import { handleStaffDeletionRoute } from './routes/staff-deletion.js';
 import { stripGradeOwned, GRADE_OWNED_MESSAGE } from './lib/grade-owned.js';
@@ -4663,5 +4664,7 @@ export default {
     context.waitUntil(dispatchPushNotifications(env, { trigger: "cron" }).catch((error) => console.error("push feed", error)));
     // ติดตามนักเรียน: เตือนเคสค้างเกิน 7 วัน (วันละครั้ง; รอบ push ถัดไปส่งขึ้นมือถือ)
     context.waitUntil(trackingReminders(env).catch((error) => console.error("student tracking reminders", error?.message)));
+    // ทุกวันอาทิตย์ 18:00: แจ้งกิจกรรม/วันหยุดของสัปดาห์ถัดไปให้ครู
+    context.waitUntil(weeklyCalendarPush(env).catch((error) => console.error("weekly calendar push", error?.message)));
   },
 };
