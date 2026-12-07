@@ -45,7 +45,8 @@ test("หน้า login: ปลายทางปกติ = portal · รั�
   const portal = readFileSync(new URL("../public/portal.html", import.meta.url), "utf8");
   for (const u of ["/api/office-sso", "/api/grades-sso", "/api/publicservice-sso", "/api/activity-sso", "/api/bank-sso", "https://notify.banpadengschool.ac.th/admin"]) assert.ok(portal.includes(`'${u}'`), u);
   assert.match(portal, /app\.key==='office'&&standalone\?'\/dashboard\.html'/);
-  assert.ok(!portal.includes("/api/teachingmedia-sso") && !portal.includes("school-announcement"), "เอาสื่อการสอน/ประกาศข่าวออกจาก portal");
+  const apps = portal.slice(portal.indexOf("var APPS=["), portal.indexOf("var DOCK="));
+  assert.ok(!apps.includes("teachingmedia") && !portal.includes("school-announcement"), "ไม่มีไอคอนสื่อการสอน/ประกาศข่าวใน portal");
 });
 
 test("แอปบน iPhone: ระบบที่ฝังได้เปิดเต็มจอในกรอบของ portal · portal ที่ถูกโหลดในกรอบปิดกรอบกลับหน้าหลัก", () => {
@@ -62,4 +63,13 @@ test("CSP ของ portal อนุญาตกรอบไปยังระ�
   const { CONTENT_SECURITY_POLICY } = await import("../src/lib/auth-sessions.js");
   const frameSrc = CONTENT_SECURITY_POLICY.split(";").map((x) => x.trim()).find((x) => x.startsWith("frame-src"));
   for (const o of ["grades", "publicservice", "activity", "bank"]) assert.ok(frameSrc.includes(`https://${o}.banpadengschool.ac.th`), o);
+});
+
+test("งานของฉันวันนี้: การ์ดใน portal ใช้แผนฯ ที่ยังไม่ส่ง + แจ้งเตือนที่ยังไม่อ่าน", () => {
+  const portal = readFileSync(new URL("../public/portal.html", import.meta.url), "utf8");
+  assert.match(portal, /id="today"/);
+  assert.ok(portal.includes("'/api/portal/today'") && portal.includes("'/api/notifications'"));
+  assert.ok(portal.includes("'/api/notifications/read'"), "แตะแจ้งเตือน = อ่านแล้ว");
+  assert.ok(portal.includes("'/api/teachingmedia-sso?to=plans'"), "แตะแผนฯ ไปหน้าส่งแผนใน teachingmedia");
+  assert.match(portal, /u\.role&&u\.role!=='viewer'\)loadToday\(\)/);
 });

@@ -67,6 +67,31 @@ async function progress(env, url, opts) {
   return jsonResponse({ term, terms, teachers: list });
 }
 
+// portal → งานของฉันวันนี้: วิชาที่ครูคนนี้สอนในภาคเรียนปัจจุบัน (ตามที่ฝ่ายวัดผลกำหนด) แต่ยังไม่มีไฟล์แผนฯ ใน teachingmedia สักไฟล์
+// จับคู่วิชาแบบเดียวกับหน้าความคืบหน้า (รหัสวิชาหรือชื่อ + ชั้น) · ไม่มีวิชาที่สอน = null
+export async function missingLessonPlansFor(env, user) {
+  const term = await env.DB.prepare(`SELECT t.id, t.term_number, y.year_be FROM academic_terms t JOIN academic_years y ON y.id = t.academic_year_id
+    ORDER BY (t.status = 'active') DESC, y.year_be DESC, t.term_number DESC LIMIT 1`).first();
+  if (!term) return null;
+  const master = await teachingMaster(env, { termId: term.id });
+  const key = (code, name, grade) => `${norm(code) || norm(name)}|${norm(grade)}`;
+  const expected = new Map();
+  for (const c of master.courses) {
+    if (!c.teachers.some((t) => Number(t.user_id) === Number(user.id))) continue;
+    const k = key(c.subject_code, c.subject, c.grade_level);
+    if (!expected.has(k)) expected.set(k, subjectLabel({ subject_name: c.subject, subject_code: c.subject_code, grade_level: c.grade_level }));
+  }
+  if (!expected.size) return null;
+  const total = expected.size;
+  if (await tableExists(env, 'tm_lesson_plans')) {
+    const { results } = await env.DB.prepare(`SELECT DISTINCT subject_code, subject_name, grade_level FROM tm_lesson_plans
+      WHERE academic_term_id = ? AND owner_id = ?`).bind(term.id, user.id).all();
+    for (const r of results) expected.delete(key(r.subject_code, r.subject_name, r.grade_level));
+  }
+  return { term: { id: term.id, year_be: term.year_be, term_number: term.term_number }, subjects: total,
+    missing: [...expected.values()].sort((a, b) => a.localeCompare(b, 'th')) };
+}
+
 // โหลดไฟล์จากโฟลเดอร์ Drive "แผนการสอน" ของปีนั้น — ยังไม่เคยดึงสำเร็จ = เริ่มดึงเบื้องหลัง แล้วตอบจากรายการที่มีทันที (ผิดพลาดบันทึกสาเหตุไว้)
 // ดึงจาก Drive เบื้องหลัง (ctx.waitUntil) ไม่ให้หน้ารอ · กันดึงซ้ำซ้อนในเครื่องเดียวกันภายใน 5 นาที
 const SYNC_GAP_MS = 5 * 60 * 1000;

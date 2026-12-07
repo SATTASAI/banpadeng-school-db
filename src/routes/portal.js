@@ -6,6 +6,7 @@
 //   ครูที่ยังไม่มีบัญชีธนาคาร: กดครั้งแรก = ส่งคำขอ → superadmin อนุมัติที่ /bank-links.html → ได้ role VIEWER (ดูบัญชีอย่างเดียว)
 import { getCurrentUser, jsonResponse, isAdmin } from "../lib/auth.js";
 import { ssoLoginRedirect } from "./grades-sso.js";
+import { missingLessonPlansFor } from "./lesson-plans.js";
 
 export const BANK_ORIGIN = "https://bank.banpadengschool.ac.th";
 const SYSTEM_PORTAL = "https://system.banpadengschool.ac.th";
@@ -193,6 +194,16 @@ async function handleApps(request, env) {
   });
 }
 
+// ---------- งานของฉันวันนี้ (การ์ดใน portal) ----------
+// แผนการสอนที่ยังไม่ส่งในภาคเรียนปัจจุบัน · แจ้งเตือนที่ยังไม่อ่าน หน้าเว็บดึงจาก /api/notifications เดิม
+async function handleToday(request, env) {
+  const user = await getCurrentUser(request, env);
+  if (!user) return jsonResponse({ error: "กรุณาเข้าสู่ระบบ" }, 401);
+  if (!user.role || user.role === "viewer") return jsonResponse({ lesson_plans: null }, 200, { "Cache-Control": "no-store" });
+  const plans = await missingLessonPlansFor(env, user).catch(() => null);
+  return jsonResponse({ lesson_plans: plans }, 200, { "Cache-Control": "no-store" });
+}
+
 // ---------- superadmin: จับคู่บัญชีธนาคาร ----------
 async function handleBankLinks(request, env, method) {
   const current = await getCurrentUser(request, env);
@@ -250,6 +261,7 @@ export async function handlePortalRoute(request, env, pathname, method, deps) {
   if (pathname === "/api/office-sso" && method === "GET") return handleOfficeSso(request, env, url);
   if (pathname === "/api/bank-sso" && method === "GET") return handleBankSso(request, env);
   if (pathname === "/api/portal/apps" && method === "GET") return handleApps(request, env);
+  if (pathname === "/api/portal/today" && method === "GET") return handleToday(request, env);
   if (pathname === "/api/portal/bank-links") return handleBankLinks(request, env, method);
   return null;
 }
