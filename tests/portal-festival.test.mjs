@@ -30,3 +30,9 @@ test('/api/portal/apps ส่ง festival ของวันนี้ · หน�
  for(const key of Object.keys(FESTIVALS)){assert.ok(portal.includes(`body.fest-${key}`),`สีธีม ${key}`);assert.ok(portal.includes(`${key}:{n:`),`ของตกแต่ง ${key}`);}
  assert.ok(portal.includes('prefers-reduced-motion: reduce')&&portal.includes('id="festFx"')&&portal.includes('startFestival('));
 });
+
+test('สัญลักษณ์เทศกาล: มีภาพทุกเทศกาล (วันพระใหญ่ใช้ภาพร่วม) · แตะแล้วขึ้นคำอวยพร',()=>{
+ const portal=readFileSync(new URL('../public/portal.html',import.meta.url),'utf8');
+ for(const k of ['newyear','children','teacher','cny','buddhist','songkran','mother','loykrathong','father','christmas'])assert.match(portal,new RegExp(`\\n    ${k}:\\{wish:'[^']+',svg:'<`),k);
+ assert.ok(portal.includes("/^(makha|visakha|asalha)$/.test(key)?'buddhist':key")&&portal.includes('id="mascot"')&&portal.includes('id="wish"'));
+});
