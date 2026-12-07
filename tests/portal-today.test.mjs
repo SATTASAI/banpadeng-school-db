@@ -26,11 +26,16 @@ test('portal today: ยังไม่มีตารางแผนฯ = ทุ
  assert.deepEqual(p.missing,['คณิตศาสตร์ (ค14101) ป.4','ภาษาไทย (ท15101) ป.5']);
 });
 
-test('portal today: ส่งแผนแล้วหายจากรายการ · แผนของภาคอื่น/ครูคนอื่นไม่นับ · ไม่มีวิชาสอน/ยังไม่มีสิทธิ์ = null',async()=>{
+test('portal today: ส่งแผนแค่ 1 วิชา = ไม่มีงานค้าง · แผนของภาคอื่น/ครูคนอื่นไม่นับ · ไม่มีวิชาสอน/ยังไม่มีสิทธิ์ = null',async()=>{
  const env=await setup();
  env.raw.exec(`CREATE TABLE tm_lesson_plans(id INTEGER PRIMARY KEY,owner_id INTEGER,academic_term_id INTEGER,subject_name TEXT,subject_code TEXT,grade_level TEXT,unit_no INTEGER,file_name TEXT);
- INSERT INTO tm_lesson_plans VALUES(1,2,71,'คณิตศาสตร์','ค14101','ป.4',1,'a.pdf'),(2,2,70,'ภาษาไทย','ท15101','ป.5',1,'b.pdf'),(3,3,71,'ภาษาไทย','ท15101','ป.5',1,'c.pdf');`);
- assert.deepEqual((await today(env,2)).missing,['ภาษาไทย (ท15101) ป.5']);
+ INSERT INTO tm_lesson_plans VALUES(2,2,70,'ภาษาไทย','ท15101','ป.5',1,'b.pdf'),(3,3,71,'ภาษาไทย','ท15101','ป.5',1,'c.pdf');`);
+ let p=await today(env,2);
+ assert.equal(p.submitted,false,'แผนของภาคก่อนไม่นับ');assert.equal(p.required,1);
+ assert.deepEqual(p.missing,['คณิตศาสตร์ (ค14101) ป.4','ภาษาไทย (ท15101) ป.5'],'ยังไม่ส่ง = ทุกวิชาที่สอนเป็นตัวเลือก');
+ env.raw.exec(`INSERT INTO tm_lesson_plans VALUES(1,2,71,'คณิตศาสตร์','ค14101','ป.4',1,'a.pdf');`);
+ p=await today(env,2);
+ assert.equal(p.submitted,true);assert.deepEqual(p.missing,[],'ส่ง 1 วิชาแล้ว ไม่ต้องส่งภาษาไทย');
  assert.deepEqual((await today(env,3)).missing,[],'ครู ข ส่งแล้ว');
  assert.equal(await today(env,1),null,'ไม่มีวิชาที่สอน');
  assert.equal(await today(env,5),null,'ยังไม่ได้รับสิทธิ์');
