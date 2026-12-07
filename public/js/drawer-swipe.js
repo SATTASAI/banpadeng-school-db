@@ -1,5 +1,5 @@
-// ปัดจากขอบซ้ายเพื่อเปิดเมนู / ปัดซ้ายเพื่อปิด (มือถือ) — เมนูเลื่อนตามนิ้วแบบเรียลไทม์
-// หน้าหลัก (มี setMobileMenu) เป็นตัวควบคุม · หน้าใน iframe ส่งต่อการสัมผัสที่ขอบซ้ายให้หน้าหลัก
+// ปัดซ้ายเพื่อปิดเมนู (มือถือ) — เมนูเลื่อนตามนิ้วแบบเรียลไทม์
+// ยกเลิกการปัดจากขอบซ้ายเพื่อเปิดเมนูแล้ว (ชนกับการปัดขอบซ้ายเพื่อกลับ portal · คำสั่งผู้ใช้ 7 ธ.ค. 2569) — เปิดเมนูด้วยปุ่มเท่านั้น
 (() => {
   if (window.__drawerSwipe) return;
   window.__drawerSwipe = true;
@@ -19,7 +19,6 @@
     function begin(x, y, fromEdge) {
       if (!phone.matches || !sidebar || busy()) return false;
       if (isOpen()) mode = "close";
-      else if (fromEdge && x <= EDGE) mode = "open";
       else return false;
       startX = lastX = x; startY = y; lastT = performance.now(); vx = 0; dx = 0; decided = false;
       width = sidebar.getBoundingClientRect().width || Math.min(320, innerWidth * 0.88);
@@ -121,9 +120,8 @@
   }
 
   if (!("ontouchstart" in window || navigator.maxTouchPoints > 0)) return;
-  if (window.parent !== window) {
-    forwarder();
-  } else {
+  // หน้าใน iframe ไม่ส่งต่อการปัดขอบซ้ายแล้ว (เดิมใช้เปิดเมนู) — forwarder() คงไว้แต่ไม่เรียก
+  if (window.parent === window) {
     window.__drawerApi = getHost;
     if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", getHost, { once: true });
     else getHost();
