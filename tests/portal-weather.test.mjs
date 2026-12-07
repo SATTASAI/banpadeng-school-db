@@ -33,3 +33,8 @@ test('หน้า portal: ขอตำแหน่งเครื่องไ�
  assert.ok(portal.includes("navigator.geolocation.getCurrentPosition")&&portal.includes("'/api/portal/weather'"));
  assert.ok(portal.includes('id="calBtn"')&&portal.includes('id="calSheet"')&&portal.includes("'/js/work-calendar.js'")&&portal.includes('/css/work-calendar.css'));
 });
+
+test('ปฏิทินวันหยุด: ปัดลงเพื่อปิดแผ่น',()=>{
+ const portal=readFileSync(new URL('../public/portal.html',import.meta.url),'utf8');
+ assert.ok(portal.includes("$('calSheet').querySelector('.sheet')")&&portal.includes("addEventListener('touchmove'")&&portal.includes('if(dy>110||fast)'));
+});
