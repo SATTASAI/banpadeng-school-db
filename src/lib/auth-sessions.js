@@ -192,7 +192,8 @@ export const SECURITY_HEADERS = {
   'X-Content-Type-Options': 'nosniff',
   'X-Frame-Options': 'SAMEORIGIN',
   'Referrer-Policy': 'strict-origin-when-cross-origin',
-  'Permissions-Policy': 'camera=(), microphone=(), geolocation=(), payment=(), usb=()',
+  // geolocation=(self): การ์ดสภาพอากาศใน portal ใช้ตำแหน่งเครื่อง (ขออนุญาตก่อนเสมอ) · ห้ามหน้าในกรอบจากโดเมนอื่นใช้
+  'Permissions-Policy': 'camera=(), microphone=(), geolocation=(self), payment=(), usb=()',
 };
 // เพิ่ม header ความปลอดภัยโดยไม่ทับค่าที่หน้า/route ตั้งไว้เอง (เช่น Referrer-Policy: no-referrer)
 export function applySecurityHeaders(response) {

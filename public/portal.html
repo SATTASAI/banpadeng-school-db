@@ -39,6 +39,24 @@ body{margin:0;min-height:100vh;font-family:Sarabun,-apple-system,system-ui,sans-
 .wd small{font-size:12px;color:var(--muted)}
 .greet b{display:block;font-size:18px;line-height:1.25}
 .greet .tm{font-size:30px;line-height:1}
+button.wd{width:100%;border:0;font:inherit;color:inherit;text-align:left;cursor:pointer}button.wd:active{transform:scale(.97)}
+.wtop{display:flex;align-items:center;gap:8px;min-height:32px}.wtop .tmp{font-size:28px;font-weight:700;letter-spacing:-.5px}
+.wtop .tm svg{width:30px;height:30px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;display:block}
+.wdesc{display:block;font-size:12px;color:var(--muted);margin-top:2px}
+/* ปฏิทินวันหยุด (แผ่นเลื่อนขึ้น) */
+.calsheet{position:fixed;inset:0;z-index:60;visibility:hidden}
+.calsheet.on{visibility:visible}
+.calsheet .bg{position:absolute;inset:0;background:rgba(14,18,40,.35);opacity:0;transition:opacity .3s var(--ease)}
+.calsheet.on .bg{opacity:1}
+.calsheet .sheet{position:absolute;left:0;right:0;bottom:0;max-height:88vh;overflow:auto;-webkit-overflow-scrolling:touch;background:#f6f8fd;border-radius:24px 24px 0 0;
+  padding:10px 14px calc(18px + env(safe-area-inset-bottom));transform:translateY(100%);transition:transform .35s var(--ease);box-shadow:0 -10px 40px -10px rgba(14,18,40,.35)}
+.calsheet.on .sheet{transform:none}
+.calsheet .grab{width:40px;height:5px;border-radius:3px;background:rgba(27,33,96,.18);margin:0 auto 8px}
+.calsheet .sh{display:flex;align-items:center;justify-content:space-between;padding:0 2px 10px}.calsheet .sh b{font-size:17px}
+.calsheet .x{border:0;background:rgba(27,33,96,.08);color:var(--ink);width:32px;height:32px;border-radius:50%;font-size:18px;line-height:1;cursor:pointer}
+.calsheet .btn{display:inline-flex;align-items:center;justify-content:center;padding:6px 12px;border-radius:10px;border:1px solid rgba(27,33,96,.15);background:#fff;font:inherit;font-size:13px;cursor:pointer;width:auto}
+.calsheet .muted-line{color:var(--muted);font-size:14px}.calsheet .error-box{color:#b3261e;font-size:14px}
+@media (prefers-reduced-motion:reduce){.calsheet .sheet,.calsheet .bg{transition:none}}
 /* ไอคอน */
 .grid{display:grid;grid-template-columns:repeat(4,1fr);gap:20px 0;margin-top:24px}
 .app{display:flex;flex-direction:column;align-items:center;gap:6px;text-decoration:none;color:var(--ink);font-size:11.5px;text-align:center;line-height:1.2;outline:none;
@@ -119,6 +137,7 @@ body{margin:0;min-height:100vh;font-family:Sarabun,-apple-system,system-ui,sans-
 #todayList>:first-child{border-top:0}
 .reqn{margin-left:auto;min-width:20px;height:20px;padding:0 6px;border-radius:10px;background:#e5484d;color:#fff;font-size:12px;font-weight:700;display:inline-grid;place-items:center}.reqn[hidden]{display:none}
 </style>
+<link rel="stylesheet" href="/css/work-calendar.css">
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
@@ -133,8 +152,8 @@ body{margin:0;min-height:100vh;font-family:Sarabun,-apple-system,system-ui,sans-
     <button class="avatar" id="avatarBtn" type="button" aria-haspopup="menu" aria-expanded="false" aria-label="บัญชีของฉัน"></button>
   </div>
   <div class="widgets">
-    <div><div class="wd glass"><span class="day" id="wDay"></span><span class="num" id="wNum"></span><small id="wMonth"></small></div><div class="wl">ปฏิทิน</div></div>
-    <div><div class="wd glass greet"><span class="tm" id="wIcon" aria-hidden="true"></span><div><b id="wGreet">สวัสดี</b><small id="wName"></small></div></div><div class="wl">บ้านป่าเด็ง</div></div>
+    <div><button class="wd glass" id="calBtn" type="button" aria-label="ดูปฏิทินวันหยุด"><span class="day" id="wDay"></span><span class="num" id="wNum"></span><small id="wMonth"></small></button><div class="wl">ปฏิทิน</div></div>
+    <div><div class="wd glass greet"><div class="wtop"><span class="tm" id="wIcon" aria-hidden="true"></span><span class="tmp" id="wTemp"></span></div><div><b id="wGreet">สวัสดี</b><small id="wName"></small><small class="wdesc" id="wDesc"></small></div></div><div class="wl" id="wPlace">บ้านป่าเด็ง</div></div>
   </div>
   <section class="today glass" id="today" hidden aria-labelledby="todayTitle" aria-live="polite">
     <button class="today-h" id="todayToggle" type="button" aria-expanded="false" aria-controls="todayList"><b id="todayTitle">งานของฉันวันนี้</b><span class="tn" id="todayN" hidden></span><small id="todayTerm"></small><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
@@ -142,6 +161,14 @@ body{margin:0;min-height:100vh;font-family:Sarabun,-apple-system,system-ui,sans-
   </section>
   <div class="grid" id="apps" aria-live="polite"></div>
 </main>
+<div class="calsheet" id="calSheet" aria-hidden="true">
+  <div class="bg" data-close></div>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="calTitle">
+    <div class="grab"></div>
+    <div class="sh"><b id="calTitle">ปฏิทินวันหยุด</b><button class="x" type="button" data-close aria-label="ปิด">×</button></div>
+    <div id="calView"></div>
+  </div>
+</div>
 <button class="search glass" id="searchBtn" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>ค้นหา</button>
 <nav class="dock glass" id="dock" aria-label="ระบบที่ใช้บ่อย"></nav>
 
@@ -229,6 +256,44 @@ pa:'M24 6h16a3 3 0 0 1 3 3v3h7a4 4 0 0 1 4 4v38a4 4 0 0 1-4 4H14a4 4 0 0 1-4-4V1
   var h=hour();
   $('wGreet').textContent=h>=5&&h<11?'อรุณสวัสดิ์':h>=11&&h<16?'สวัสดีตอนบ่าย':h>=16&&h<19?'สวัสดีตอนเย็น':'สวัสดีตอนค่ำ';
   $('wIcon').textContent=h>=6&&h<18?'☀︎':'☾';
+
+  // ---------- สภาพอากาศจริง: ตำแหน่งเครื่อง (ขออนุญาต) · ไม่อนุญาต/ไม่รองรับ = ที่ตั้งโรงเรียน ----------
+  var WX={sun:'<circle cx="12" cy="12" r="4.5"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
+    moon:'<path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5Z"/>',
+    partly:'<path d="M8 3v1.5M3.5 8.5H2M4.6 4.6l1 1M12.5 5.6l-1 1"/><path d="M5.3 11.2A4 4 0 1 1 11.6 7"/><path d="M8 20h9.5a3.5 3.5 0 0 0 .4-7A5 5 0 0 0 8.3 12 4 4 0 0 0 8 20Z"/>',
+    cloud:'<path d="M7 19h10.5a4 4 0 0 0 .5-8 6 6 0 0 0-11.6 1.2A3.5 3.5 0 0 0 7 19Z"/>',
+    fog:'<path d="M4 9h16M3 13h18M5 17h14"/>',
+    drizzle:'<path d="M7 15h10.5a4 4 0 0 0 .5-8 6 6 0 0 0-11.6 1.2A3.5 3.5 0 0 0 7 15Z"/><path d="M9 18v1M13 18v1M17 18v1"/>',
+    rain:'<path d="M7 14h10.5a4 4 0 0 0 .5-8 6 6 0 0 0-11.6 1.2A3.5 3.5 0 0 0 7 14Z"/><path d="m9 17-1 3M13 17l-1 3M17 17l-1 3"/>',
+    storm:'<path d="M7 14h10.5a4 4 0 0 0 .5-8 6 6 0 0 0-11.6 1.2A3.5 3.5 0 0 0 7 14Z"/><path d="m12.5 15-2 3.5h3l-2 3.5"/>',
+    snow:'<path d="M12 3v18M4.2 7.5l15.6 9M4.2 16.5l15.6-9"/>'};
+  function showWeather(w,place){
+    if(!w||w.temperature==null)return;
+    var k=w.kind==='sun'&&!w.is_day?'moon':(WX[w.kind]?w.kind:'cloud');
+    $('wIcon').innerHTML='<svg viewBox="0 0 24 24">'+WX[k]+'</svg>';$('wTemp').textContent=w.temperature+'°';
+    $('wDesc').textContent=w.text||'';$('wPlace').textContent=place;
+  }
+  function loadWeather(pos){
+    var q=pos?'?lat='+pos.coords.latitude.toFixed(2)+'&lon='+pos.coords.longitude.toFixed(2):'';
+    fetch('/api/portal/weather'+q,{credentials:'same-origin'}).then(function(r){return r.ok?r.json():null})
+      .then(function(w){if(w)showWeather(w,w.source==='device'?'สภาพอากาศตอนนี้':'อากาศที่บ้านป่าเด็ง')}).catch(function(){});
+  }
+  function startWeather(){
+    if(!navigator.geolocation){loadWeather(null);return;}
+    navigator.geolocation.getCurrentPosition(loadWeather,function(){loadWeather(null)},{timeout:10000,maximumAge:1800000,enableHighAccuracy:false});
+  }
+
+  // ---------- ปฏิทินวันหยุด: แตะการ์ดปฏิทินแล้วแผ่นเลื่อนขึ้น (ข้อมูลเดียวกับปฏิทินปฏิบัติงานใน office) ----------
+  window.apiRequest=window.apiRequest||function(u){return fetch(u,{credentials:'same-origin',cache:'no-store'}).then(function(r){return r.json().catch(function(){return{}}).then(function(d){if(!r.ok)throw new Error(d.error||'โหลดไม่สำเร็จ');return d})})};
+  var calLoaded=false;
+  function openCal(on){
+    $('calSheet').classList.toggle('on',on);$('calSheet').setAttribute('aria-hidden',String(!on));
+    if(on&&!calLoaded){calLoaded=true;var go=function(){window.WorkCalendar.render($('calView'))};
+      if(window.WorkCalendar)go();else{var sc=document.createElement('script');sc.src='/js/work-calendar.js';sc.onload=go;sc.onerror=function(){calLoaded=false;$('calView').textContent='โหลดปฏิทินไม่สำเร็จ'};document.head.appendChild(sc)}}
+  }
+  $('calBtn').onclick=function(){openCal(true)};
+  $('calSheet').addEventListener('click',function(e){if(e.target.closest('[data-close]'))openCal(false)});
+  document.addEventListener('keydown',function(e){if(e.key==='Escape')openCal(false)});
 
   // ---------- โปรไฟล์ ----------
   function nameParts(full){return String(full||'').replace(/^(นาย|นางสาว|นาง|ว่าที่\s*ร\.?\s*ต\.?\s*(หญิง)?|ดร\.|Mr\.|Mrs\.|Ms\.)\s*/,'').trim().split(/\s+/)}
@@ -369,7 +434,8 @@ pa:'M24 6h16a3 3 0 0 1 3 3v3h7a4 4 0 0 1 4 4v38a4 4 0 0 1-4 4H14a4 4 0 0 1-4-4V1
     if(u.superadmin){$('bankLinks').hidden=false;if(d.bank_requests>0){$('bankReqN').textContent=d.bank_requests;$('bankReqN').hidden=false;$('avatarBtn').classList.add('alert');$('avatarBtn').setAttribute('aria-label','บัญชีของฉัน · มีคำขอใช้ระบบธนาคารรออนุมัติ')}}
     var apps=d.apps||{};
     allowed=APPS.filter(function(a){return a.key!=='evaluate'&&apps[a.key]});render();
-    if(u.role&&u.role!=='viewer')loadToday();
+    if(u.role&&u.role!=='viewer')loadToday();else $('calBtn').disabled=true;
+    startWeather();
     // ประเมิน PA: แสดงเฉพาะผู้มีสิทธิ์ (สิทธิ์เดียวกับเมนูเดิม)
     if(u.role!=='viewer')fetch('/api/evaluation/permissions',{credentials:'same-origin'}).then(function(r){return r.ok?r.json():null}).then(function(p){
       if(p&&p.access){allowed=APPS.filter(function(a){return a.key==='evaluate'||apps[a.key]});render();}

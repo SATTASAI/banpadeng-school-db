@@ -205,6 +205,41 @@ async function handleToday(request, env) {
   return jsonResponse({ lesson_plans: plans }, 200, { "Cache-Control": "no-store" });
 }
 
+// ---------- สภาพอากาศ (การ์ดสวัสดีใน portal) ----------
+// พิกัดจากเครื่องผู้ใช้ (ปัดเป็นทศนิยม 1 ตำแหน่ง ≈ 11 กม. ไม่เก็บ/ไม่ log) · ไม่อนุญาตตำแหน่ง = ที่ตั้งโรงเรียน (ต.ป่าเด็ง อ.แก่งกระจาน โดยประมาณ)
+// ข้อมูลจาก Open-Meteo (ไม่ต้องใช้คีย์) แคชที่ Cloudflare 15 นาทีต่อพิกัด
+export const SCHOOL_LOCATION = { lat: 12.9, lon: 99.5 };
+const WEATHER = [
+  [[0], "ท้องฟ้าแจ่มใส", "sun"], [[1, 2], "มีเมฆบางส่วน", "partly"], [[3], "เมฆมาก", "cloud"], [[45, 48], "มีหมอก", "fog"],
+  [[51, 53, 55, 56, 57], "ฝนปรอย", "drizzle"], [[61, 63, 66, 80, 81], "ฝนตก", "rain"], [[65, 67, 82], "ฝนตกหนัก", "rain"],
+  [[71, 73, 75, 77, 85, 86], "หิมะ", "snow"], [[95, 96, 99], "พายุฝนฟ้าคะนอง", "storm"],
+];
+export function describeWeather(code) {
+  const hit = WEATHER.find(([codes]) => codes.includes(Number(code)));
+  return hit ? { text: hit[1], kind: hit[2] } : { text: "", kind: "cloud" };
+}
+
+async function handleWeather(request, env, url) {
+  const user = await getCurrentUser(request, env);
+  if (!user) return jsonResponse({ error: "กรุณาเข้าสู่ระบบ" }, 401);
+  let lat = Number(url.searchParams.get("lat")), lon = Number(url.searchParams.get("lon"));
+  const device = url.searchParams.has("lat") && url.searchParams.has("lon") && Number.isFinite(lat) && Number.isFinite(lon) && Math.abs(lat) <= 90 && Math.abs(lon) <= 180;
+  if (!device) ({ lat, lon } = SCHOOL_LOCATION);
+  lat = Math.round(lat * 10) / 10; lon = Math.round(lon * 10) / 10;
+  const api = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,weather_code,is_day&timezone=Asia%2FBangkok`;
+  try {
+    const res = await fetch(api, { cf: { cacheTtl: 900, cacheEverything: true } });
+    if (!res.ok) throw new Error(String(res.status));
+    const cur = (await res.json())?.current;
+    if (!cur || !Number.isFinite(Number(cur.temperature_2m))) throw new Error("no data");
+    const { text, kind } = describeWeather(cur.weather_code);
+    return jsonResponse({ temperature: Math.round(Number(cur.temperature_2m)), code: Number(cur.weather_code), is_day: !!cur.is_day, text, kind, source: device ? "device" : "school" },
+      200, { "Cache-Control": "private, max-age=600" });
+  } catch {
+    return jsonResponse({ error: "โหลดสภาพอากาศไม่สำเร็จ" }, 502, { "Cache-Control": "no-store" });
+  }
+}
+
 // ---------- superadmin: จับคู่บัญชีธนาคาร ----------
 async function handleBankLinks(request, env, method) {
   const current = await getCurrentUser(request, env);
@@ -263,6 +298,7 @@ export async function handlePortalRoute(request, env, pathname, method, deps) {
   if (pathname === "/api/bank-sso" && method === "GET") return handleBankSso(request, env);
   if (pathname === "/api/portal/apps" && method === "GET") return handleApps(request, env);
   if (pathname === "/api/portal/today" && method === "GET") return handleToday(request, env);
+  if (pathname === "/api/portal/weather" && method === "GET") return handleWeather(request, env, url);
   if (pathname === "/api/portal/bank-links") return handleBankLinks(request, env, method);
   return null;
 }
