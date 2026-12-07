@@ -67,8 +67,9 @@ async function progress(env, url, opts) {
   return jsonResponse({ term, terms, teachers: list });
 }
 
-// portal → งานของฉันวันนี้: วิชาที่ครูคนนี้สอนในภาคเรียนปัจจุบัน (ตามที่ฝ่ายวัดผลกำหนด) แต่ยังไม่มีไฟล์แผนฯ ใน teachingmedia สักไฟล์
-// จับคู่วิชาแบบเดียวกับหน้าความคืบหน้า (รหัสวิชาหรือชื่อ + ชั้น) · ไม่มีวิชาที่สอน = null
+// portal → งานของฉันวันนี้: ครูส่งแผนฯ แค่ 1 วิชาจากที่สอนในภาคเรียนปัจจุบัน (คำสั่งผู้ใช้ 7 ธ.ค. 2569)
+// มีไฟล์แผนฯ ใน teachingmedia ของภาคนี้อย่างน้อย 1 ไฟล์ = ไม่มีงานค้าง (missing ว่าง) · ยังไม่มี = missing คือวิชาที่สอนให้เลือกส่ง 1 วิชา
+// วิชาที่สอนมาจากข้อมูลกลางของฝ่ายวัดผล (รหัสวิชาหรือชื่อ + ชั้น) · ไม่มีวิชาที่สอน = null
 export async function missingLessonPlansFor(env, user) {
   const term = await env.DB.prepare(`SELECT t.id, t.term_number, y.year_be FROM academic_terms t JOIN academic_years y ON y.id = t.academic_year_id
     ORDER BY (t.status = 'active') DESC, y.year_be DESC, t.term_number DESC LIMIT 1`).first();
@@ -83,13 +84,11 @@ export async function missingLessonPlansFor(env, user) {
   }
   if (!expected.size) return null;
   const total = expected.size;
-  if (await tableExists(env, 'tm_lesson_plans')) {
-    const { results } = await env.DB.prepare(`SELECT DISTINCT subject_code, subject_name, grade_level FROM tm_lesson_plans
-      WHERE academic_term_id = ? AND owner_id = ?`).bind(term.id, user.id).all();
-    for (const r of results) expected.delete(key(r.subject_code, r.subject_name, r.grade_level));
-  }
-  return { term: { id: term.id, year_be: term.year_be, term_number: term.term_number }, subjects: total,
-    missing: [...expected.values()].sort((a, b) => a.localeCompare(b, 'th')) };
+  const sent = (await tableExists(env, 'tm_lesson_plans'))
+    ? await env.DB.prepare("SELECT 1 AS x FROM tm_lesson_plans WHERE academic_term_id = ? AND owner_id = ? LIMIT 1").bind(term.id, user.id).first()
+    : null;
+  return { term: { id: term.id, year_be: term.year_be, term_number: term.term_number }, subjects: total, required: 1, submitted: !!sent,
+    missing: sent ? [] : [...expected.values()].sort((a, b) => a.localeCompare(b, 'th')) };
 }
 
 // โหลดไฟล์จากโฟลเดอร์ Drive "แผนการสอน" ของปีนั้น — ยังไม่เคยดึงสำเร็จ = เริ่มดึงเบื้องหลัง แล้วตอบจากรายการที่มีทันที (ผิดพลาดบันทึกสาเหตุไว้)

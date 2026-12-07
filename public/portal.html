@@ -363,14 +363,15 @@ pa:'M24 6h16a3 3 0 0 1 3 3v3h7a4 4 0 0 1 4 4v38a4 4 0 0 1-4 4H14a4 4 0 0 1-4-4V1
   function renderToday(plans){
     var rows='',p=plans&&plans.missing||[];
     if(plans&&plans.term)$('todayTerm').textContent='ภาค '+plans.term.term_number+'/'+plans.term.year_be;
-    if(p.length)rows+='<button class="trow" type="button" data-plans><span class="ticon">'+ICON.plan+'</span><span class="tbody"><b>แผนการสอนที่ยังไม่ส่ง</b><small>'+esc(p.slice(0,3).join(' · ')+(p.length>3?' และอีก '+(p.length-3)+' วิชา':''))+'</small></span><span class="tn">'+p.length+'</span></button>';
+    // ส่งแผนฯ แค่ 1 วิชาจากที่สอน = งานค้าง 1 รายการ · รายการวิชาคือตัวเลือก
+    if(p.length)rows+='<button class="trow" type="button" data-plans><span class="ticon">'+ICON.plan+'</span><span class="tbody"><b>ยังไม่ได้ส่งแผนการสอน</b><small>'+esc('ส่ง 1 วิชา: '+p.slice(0,3).join(' · ')+(p.length>3?' หรืออีก '+(p.length-3)+' วิชา':''))+'</small></span><span class="tn">1</span></button>';
     if(notes.length){
       rows+='<button class="trow" type="button" data-bell><span class="ticon">'+ICON.bell+'</span><span class="tbody"><b>แจ้งเตือนที่ยังไม่อ่าน</b><small>แตะเพื่อดูทั้งหมด</small></span><span class="tn">'+(notes.total>99?'99+':notes.total)+'</span></button>';
       rows+=notes.slice(0,2).map(function(n,i){return '<button class="tnote" type="button" data-note="'+i+'"><b>'+esc(n.title||'แจ้งเตือน')+'</b><small>'+esc(n.message||'')+'</small></button>'}).join('');
     }
     if(!rows)rows='<div class="tdone"><span class="ticon">'+ICON.ok+'</span>วันนี้ไม่มีงานค้าง</div>';
     $('todayList').innerHTML=rows;$('today').hidden=false;
-    var n=p.length+(notes.length?notes.total:0);$('todayN').textContent=n>99?'99+':n;$('todayN').hidden=!n;
+    var n=(p.length?1:0)+(notes.length?notes.total:0);$('todayN').textContent=n>99?'99+':n;$('todayN').hidden=!n;
   }
   // หัวการ์ดเป็น drop down: แตะแล้วรายการงานค้างเลื่อนลงมา (เริ่มต้นพับไว้)
   $('todayToggle').onclick=function(){var open=!$('today').classList.contains('open');$('today').classList.toggle('open',open);this.setAttribute('aria-expanded',String(open))};
