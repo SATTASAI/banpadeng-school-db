@@ -31,8 +31,12 @@ test('/api/portal/apps ส่ง festival ของวันนี้ · หน�
  assert.ok(portal.includes('prefers-reduced-motion: reduce')&&portal.includes('id="festFx"')&&portal.includes('startFestival('));
 });
 
-test('สัญลักษณ์เทศกาล: มีภาพทุกเทศกาล (วันพระใหญ่ใช้ภาพร่วม) · แตะแล้วขึ้นคำอวยพร',()=>{
+test('สัญลักษณ์เทศกาล: มีภาพ (WebP โปร่งใส 256px) + คำอวยพรทุกเทศกาล · วันพระใหญ่ใช้ภาพร่วม',()=>{
  const portal=readFileSync(new URL('../public/portal.html',import.meta.url),'utf8');
- for(const k of ['newyear','children','teacher','cny','buddhist','songkran','mother','loykrathong','father','christmas'])assert.match(portal,new RegExp(`\\n    ${k}:\\{wish:'[^']+',svg:'<`),k);
- assert.ok(portal.includes("/^(makha|visakha|asalha)$/.test(key)?'buddhist':key")&&portal.includes('id="mascot"')&&portal.includes('id="wish"'));
+ for(const k of ['newyear','children','teacher','cny','buddhist','songkran','mother','loykrathong','father','christmas']){
+  assert.match(portal,new RegExp(`\\n    ${k}:\\{wish:'[^']+'\\}`),k);
+  const b=readFileSync(new URL(`../public/img/festival/${k}.webp`,import.meta.url));
+  assert.equal(b.toString('ascii',0,4),'RIFF');assert.equal(b.toString('ascii',8,12),'WEBP');assert.ok(b.length<40000,`${k} ไฟล์เล็ก`);
+ }
+ assert.ok(portal.includes("'<img src=\"/img/festival/'+art+'.webp\"")&&portal.includes("/^(makha|visakha|asalha)$/.test(key)?'buddhist':key"));
 });
