@@ -8,6 +8,7 @@ import { getCurrentUser, jsonResponse, isAdmin } from "../lib/auth.js";
 import { ssoLoginRedirect } from "./grades-sso.js";
 import { missingLessonPlansFor } from "./lesson-plans.js";
 import { avatarUrl } from "./avatars.js";
+import { festivalOn, bangkokToday } from "../lib/portal-festival.js";
 import { ensureSsoParentTable, parentStatements, portalSid } from "../lib/sso-parent.js";
 
 export const BANK_ORIGIN = "https://bank.banpadengschool.ac.th";
@@ -220,6 +221,7 @@ async function handleApps(request, env) {
     user: { id: user.id, full_name: user.full_name, role: user.role, superadmin, avatar: await avatarUrl(env, user.id), own: !user.impersonator },
     bank_requests: bankRequests,
     apps: { office: true, grades: true, publicservice: !viewer, activity: !viewer, bank: !viewer, notify: isAdmin(real) },
+    festival: festivalOn(bangkokToday()), // ธีมเทศกาลของวันนี้ (เวลาไทย) หรือ null
   });
 }
 

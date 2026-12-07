@@ -11,11 +11,26 @@
 <style>
 @font-face{font-family:Sarabun;src:url('/fonts/Sarabun-Regular.ttf') format('truetype');font-display:swap}
 @font-face{font-family:Sarabun;src:url('/fonts/Sarabun-Bold.ttf') format('truetype');font-weight:700;font-display:swap}
-:root{--ink:#121629;--ink-2:#41476a;--muted:#6a7093;--red:#c2364b;--ease:cubic-bezier(.2,.8,.2,1)}
+:root{--ink:#121629;--ink-2:#41476a;--muted:#6a7093;--red:#c2364b;--ease:cubic-bezier(.2,.8,.2,1);--bg1:#cdd5ff;--bg2:#ddd5f8;--bg3:#cfe4f6;--bg0:#eceef6}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html{background:#eceef6}
 body{margin:0;min-height:100vh;font-family:Sarabun,-apple-system,system-ui,sans-serif;color:var(--ink);-webkit-font-smoothing:antialiased;
-  background:radial-gradient(60vmax 60vmax at 15% 5%,#cdd5ff,transparent 70%),radial-gradient(60vmax 60vmax at 95% 55%,#ddd5f8,transparent 70%),radial-gradient(60vmax 55vmax at 15% 100%,#cfe4f6,transparent 70%),#eceef6;background-attachment:fixed}
+  background:radial-gradient(60vmax 60vmax at 15% 5%,var(--bg1),transparent 70%),radial-gradient(60vmax 60vmax at 95% 55%,var(--bg2),transparent 70%),radial-gradient(60vmax 55vmax at 15% 100%,var(--bg3),transparent 70%),var(--bg0);background-attachment:fixed;transition:background-color .6s ease}
+/* ธีมเทศกาล (อัตโนมัติตามวันที่ · /api/portal/apps → festival) — สีพื้นหลัง 3 จุด + สีเน้น */
+body.fest-newyear{--bg1:#ffe3a3;--bg2:#ffd0e1;--bg3:#d9d2ff;--bg0:#f6f0ea;--red:#c7861a}
+body.fest-children{--bg1:#ffd9a8;--bg2:#bfe9ff;--bg3:#c9f2c8;--bg0:#f3f6ee;--red:#e2661b}
+body.fest-teacher{--bg1:#e6d2ff;--bg2:#ffe7a6;--bg3:#d6e4ff;--bg0:#f2eff8;--red:#7a3fc2}
+body.fest-cny{--bg1:#ffc2b8;--bg2:#ffe09a;--bg3:#ffd3c4;--bg0:#f8eee8;--red:#c0201f}
+body.fest-makha,body.fest-visakha,body.fest-asalha{--bg1:#ffe0a6;--bg2:#ffd8c2;--bg3:#f3e7c9;--bg0:#f6f1e8;--red:#b7741c}
+body.fest-songkran{--bg1:#b6ecff;--bg2:#c8f3e6;--bg3:#bfd7ff;--bg0:#eaf4f8;--red:#0b7fb3}
+body.fest-mother{--bg1:#c9e3ff;--bg2:#e4ecfa;--bg3:#d8eef8;--bg0:#eef3f9;--red:#2a64b4}
+body.fest-loykrathong{--bg1:#c4c9f7;--bg2:#ffd9a8;--bg3:#b8d9ef;--bg0:#e9ebf4;--red:#b8650f}
+body.fest-father{--bg1:#ffe79b;--bg2:#ffeec4;--bg3:#f5e3b3;--bg0:#f7f2e6;--red:#b88700}
+body.fest-christmas{--bg1:#c9ecd6;--bg2:#ffd2d2;--bg3:#d8ecf5;--bg0:#eef3f2;--red:#b3262c}
+#festFx{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:0}
+.screen{z-index:1}
+.fest-tag{display:block;margin-top:2px;font-size:11px;font-weight:700;color:var(--red)}
+.fest-tag:empty{display:none}
 .glass{background:linear-gradient(155deg,rgba(255,255,255,.78),rgba(255,255,255,.38));-webkit-backdrop-filter:blur(18px) saturate(1.4);backdrop-filter:blur(18px) saturate(1.4);
   border:1px solid rgba(255,255,255,.88);box-shadow:inset 0 1px 1px rgba(255,255,255,.95),0 10px 24px -12px rgba(30,40,90,.35)}
 .screen{max-width:480px;margin:0 auto;min-height:100vh;position:relative;padding:calc(env(safe-area-inset-top) + 14px) 20px calc(env(safe-area-inset-bottom) + 130px)}
@@ -146,6 +161,7 @@ button.wd{width:100%;border:0;font:inherit;color:inherit;text-align:left;cursor:
 <linearGradient id="hl" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".45"/><stop offset=".5" stop-color="#fff" stop-opacity="0"/></linearGradient>
 <mask id="mb" maskUnits="userSpaceOnUse" x="0" y="0" width="64" height="64"><rect width="64" height="64" fill="#fff"/><text x="32" y="38.5" text-anchor="middle" font-family="Sarabun,sans-serif" font-weight="700" font-size="27" fill="#000">฿</text></mask>
 </defs></svg>
+<canvas id="festFx" aria-hidden="true"></canvas>
 <main class="screen">
   <div class="top">
     <img class="crest" src="/img/crest.png" alt="ตราโรงเรียนบ้านป่าเด็ง">
@@ -153,7 +169,7 @@ button.wd{width:100%;border:0;font:inherit;color:inherit;text-align:left;cursor:
     <button class="avatar" id="avatarBtn" type="button" aria-haspopup="menu" aria-expanded="false" aria-label="บัญชีของฉัน"></button>
   </div>
   <div class="widgets">
-    <div><button class="wd glass" id="calBtn" type="button" aria-label="ดูปฏิทินวันหยุด"><span class="day" id="wDay"></span><span class="num" id="wNum"></span><small id="wMonth"></small></button><div class="wl">ปฏิทิน</div></div>
+    <div><button class="wd glass" id="calBtn" type="button" aria-label="ดูปฏิทินวันหยุด"><span class="day" id="wDay"></span><span class="num" id="wNum"></span><small id="wMonth"></small></button><div class="wl">ปฏิทิน<span class="fest-tag" id="festName"></span></div></div>
     <div><div class="wd glass greet"><div class="wtop"><span class="tm" id="wIcon" aria-hidden="true"></span><span class="tmp" id="wTemp"></span></div><div><b id="wGreet">สวัสดี</b><small id="wName"></small><small class="wdesc" id="wDesc"></small></div></div><div class="wl" id="wPlace">บ้านป่าเด็ง</div></div>
   </div>
   <section class="today glass" id="today" hidden aria-labelledby="todayTitle" aria-live="polite">
@@ -437,6 +453,50 @@ pa:'M24 6h16a3 3 0 0 1 3 3v3h7a4 4 0 0 1 4 4v38a4 4 0 0 1-4 4H14a4 4 0 0 1-4-4V1
     squareJpeg(f).then(function(b){return avatarSend('PUT',b)},function(){alert('เปิดรูปนี้ไม่ได้ ลองเลือกรูปอื่น')})};
   $('avatarDel').onclick=function(){if(confirm('ลบรูปโปรไฟล์แล้วกลับไปใช้ตัวอักษรย่อ?')){openMenu(false);avatarSend('DELETE')}};
 
+  // ---------- ธีมเทศกาล: สีพื้นหลัง/สีเน้น + ของตกแต่งเคลื่อนไหวเบาๆ (canvas ใต้เนื้อหา ไม่บังไอคอน) ----------
+  // ลองดูธีมล่วงหน้า: /portal.html?festival=songkran
+  var FX={
+    newyear:{n:34,dir:1,shape:'confetti',c:['#f2b632','#ff6f91','#7b6cff','#2fc4b2','#ffd166']},
+    children:{n:14,dir:-1,shape:'balloon',c:['#ff7a59','#ffc93c','#4fc3f7','#7ed957','#b388ff']},
+    teacher:{n:22,dir:1,shape:'petal',c:['#b57edc','#f6c445','#e7c3ff']},
+    cny:{n:22,dir:1,shape:'spark',c:['#e53935','#ffc107','#ff7043']},
+    makha:{n:18,dir:-1,shape:'glow',c:['#ffcc66','#ffb347','#ffe2a8']},
+    visakha:{n:18,dir:-1,shape:'glow',c:['#ffcc66','#ffb347','#ffe2a8']},
+    asalha:{n:18,dir:-1,shape:'glow',c:['#ffcc66','#ffb347','#ffe2a8']},
+    songkran:{n:30,dir:1,shape:'drop',c:['#4fc3f7','#29b6f6','#81d4fa']},
+    mother:{n:18,dir:1,shape:'petal',c:['#ffffff','#e8f1ff','#cfe3ff']},
+    loykrathong:{n:16,dir:-1,shape:'glow',c:['#ffb347','#ffd27f','#ff9a3c']},
+    father:{n:18,dir:1,shape:'petal',c:['#ffd23f','#ffc107','#ffe082']},
+    christmas:{n:30,dir:1,shape:'snow',c:['#ffffff','#f3fbff']}
+  };
+  function startFestival(f){
+    if(!f||!FX[f.key])return;
+    document.body.classList.add('fest-'+f.key);$('festName').textContent=f.name||'';
+    try{if(window.matchMedia('(prefers-reduced-motion: reduce)').matches)return}catch(e){}
+    var cv=$('festFx'),cx=cv.getContext('2d'),cfg=FX[f.key],W=0,H=0,dpr=Math.min(window.devicePixelRatio||1,2),ps=[],raf=0,last=0;
+    function size(){W=innerWidth;H=innerHeight;cv.width=W*dpr;cv.height=H*dpr;cx.setTransform(dpr,0,0,dpr,0,0)}
+    function mk(init){var r=cfg.shape==='balloon'?9+Math.random()*7:cfg.shape==='glow'?4+Math.random()*5:3+Math.random()*4;
+      return{x:Math.random()*W,y:init?Math.random()*H:(cfg.dir>0?-20:H+20),r:r,v:(cfg.dir>0?1:-1)*(cfg.shape==='snow'?18+Math.random()*22:cfg.shape==='drop'?90+Math.random()*60:cfg.shape==='balloon'?28+Math.random()*18:24+Math.random()*26),
+        sw:Math.random()*Math.PI*2,sp:.6+Math.random()*1.2,rot:Math.random()*6.3,vr:(Math.random()-.5)*2,c:cfg.c[Math.floor(Math.random()*cfg.c.length)],a:.55+Math.random()*.35}}
+    function draw(p){cx.globalAlpha=p.a;cx.fillStyle=p.c;cx.strokeStyle=p.c;var x=p.x+Math.sin(p.sw)*10;
+      if(cfg.shape==='confetti'){cx.save();cx.translate(x,p.y);cx.rotate(p.rot);cx.fillRect(-p.r,-p.r/2.5,p.r*2,p.r/1.25);cx.restore()}
+      else if(cfg.shape==='petal'){cx.save();cx.translate(x,p.y);cx.rotate(p.rot);cx.beginPath();cx.ellipse(0,0,p.r*1.5,p.r*.8,0,0,6.3);cx.fill();cx.restore()}
+      else if(cfg.shape==='drop'){cx.beginPath();cx.moveTo(x,p.y-p.r*2);cx.quadraticCurveTo(x+p.r,p.y,x,p.y+p.r);cx.quadraticCurveTo(x-p.r,p.y,x,p.y-p.r*2);cx.fill()}
+      else if(cfg.shape==='balloon'){cx.beginPath();cx.ellipse(x,p.y,p.r*.85,p.r,0,0,6.3);cx.fill();cx.globalAlpha=p.a*.6;cx.lineWidth=1;cx.beginPath();cx.moveTo(x,p.y+p.r);cx.quadraticCurveTo(x+4,p.y+p.r*2,x,p.y+p.r*3);cx.stroke()}
+      else if(cfg.shape==='glow'){var g=cx.createRadialGradient(x,p.y,0,x,p.y,p.r*3);g.addColorStop(0,p.c);g.addColorStop(1,'rgba(255,200,120,0)');cx.fillStyle=g;cx.beginPath();cx.arc(x,p.y,p.r*3,0,6.3);cx.fill()}
+      else if(cfg.shape==='spark'){cx.save();cx.translate(x,p.y);cx.rotate(p.rot);cx.fillRect(-p.r,-1,p.r*2,2);cx.fillRect(-1,-p.r,2,p.r*2);cx.restore()}
+      else{cx.beginPath();cx.arc(x,p.y,p.r*.8,0,6.3);cx.fill()}}
+    function tick(t){if($('appFrame').classList.contains('on')){last=0;raf=requestAnimationFrame(tick);return}
+      var dt=Math.min(.05,(t-(last||t))/1000);last=t;cx.clearRect(0,0,W,H);
+      for(var i=0;i<ps.length;i++){var p=ps[i];p.y+=p.v*dt;p.sw+=p.sp*dt;p.rot+=p.vr*dt;if(p.y>H+30||p.y<-30)ps[i]=mk(false);draw(ps[i])}
+      cx.globalAlpha=1;raf=requestAnimationFrame(tick)}
+    size();for(var i=0;i<cfg.n;i++)ps.push(mk(true));raf=requestAnimationFrame(tick);
+    addEventListener('resize',size);
+    // หยุดวาดตอนสลับแอป/เปิดระบบเต็มจอ ประหยัดแบตเตอรี่
+    document.addEventListener('visibilitychange',function(){cancelAnimationFrame(raf);last=0;if(document.visibilityState==='visible')raf=requestAnimationFrame(tick)});
+  }
+  var festPreview=(location.search.match(/[?&]festival=([a-z]+)/)||[])[1];
+
   fetch('/api/portal/apps',{credentials:'same-origin',cache:'no-store'}).then(function(r){
     if(r.status===401){location.replace('/login.html?next=%2Fportal.html');throw 0;}
     return r.json();
@@ -448,6 +508,7 @@ pa:'M24 6h16a3 3 0 0 1 3 3v3h7a4 4 0 0 1 4 4v38a4 4 0 0 1-4 4H14a4 4 0 0 1-4-4V1
     showAvatar(u.avatar);
     $('menuName').textContent=u.full_name||'';$('menuRole').textContent=ROLE[u.role]||u.role||'';
     if(u.superadmin){$('bankLinks').hidden=false;if(d.bank_requests>0){$('bankReqN').textContent=d.bank_requests;$('bankReqN').hidden=false;$('avatarBtn').classList.add('alert');$('avatarBtn').setAttribute('aria-label','บัญชีของฉัน · มีคำขอใช้ระบบธนาคารรออนุมัติ')}}
+    startFestival(festPreview&&FX[festPreview]?{key:festPreview,name:'ตัวอย่างธีม'}:d.festival);
     var apps=d.apps||{};
     allowed=APPS.filter(function(a){return a.key!=='evaluate'&&apps[a.key]});render();
     if(u.role&&u.role!=='viewer')loadToday();else $('calBtn').disabled=true;
