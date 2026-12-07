@@ -3,6 +3,7 @@
 - **portal**: `https://system.banpadengschool.ac.th` — ครูล็อกอินที่นี่ครั้งเดียว หลังล็อกอินมาที่ `/portal.html`
   แสดงไอคอนเฉพาะระบบที่บัญชีใช้ได้ (ไม่มีสื่อการสอน/ประกาศข่าว · School Notify เฉพาะแอดมิน) (`GET /api/portal/apps`; ประเมิน PA ใช้ `/api/evaluation/permissions`) กดแล้วไอคอนขยายกลางจอแล้วเปิดระบบ
 - **งานของฉันวันนี้** (การ์ดใต้วิดเจ็ต, `GET /api/portal/today` + `/api/notifications` เดิม): แผนการสอนที่ยังไม่ส่ง = วิชาที่ครูสอนในภาคเรียนปัจจุบัน (ข้อมูลกลางจากฝ่ายวัดผล) ที่ยังไม่มีไฟล์ใน `tm_lesson_plans` → แตะไป teachingmedia `to=plans` · แจ้งเตือนที่ยังไม่อ่านของกระดิ่ง (2 รายการล่าสุด, แตะ = อ่านแล้วเปิดหน้าใน office) · ผู้ชมภายนอกไม่เห็นการ์ด
+- **รูปโปรไฟล์** (`src/routes/avatars.js`): เมนูบัญชี → ใส่/เปลี่ยน/ลบรูปโปรไฟล์ (เจ้าของบัญชีเท่านั้น ไม่ได้ระหว่าง view-as) · หน้าเว็บย่อเป็น JPEG จัตุรัส 256px · `PUT /api/me/avatar` (JPG/PNG/WebP ≤ 300KB ตรวจไบต์ต้นไฟล์) · `DELETE /api/me/avatar` · `GET /api/avatar/:id?v=` (ต้องล็อกอิน) · เก็บ R2 `avatars/<id>-<เวลา>.jpg` + ตาราง `user_avatars` · ลิงก์ส่งใน `/api/portal/apps` (`user.avatar`) และ `/api/auth/me` (`avatar_url`) → portal + แถบบน/ปุ่มบัญชีมือถือของระบบบริหาร
 - **ระบบบริหารโรงเรียนเดิม**: ลิงก์ใหม่ตาม var `OFFICE_ORIGIN` (เช่น `https://office.banpadengschool.ac.th`) — Worker เดียวกัน
   - ไม่ตั้ง `OFFICE_ORIGIN` = ใช้โดเมนเดิม (ไอคอนพาไป `/dashboard.html`)
   - ตั้งแล้ว: ไอคอน → `/api/office-sso` → `office/sso?code=` (รหัสใช้ครั้งเดียว 60 วินาที `office_sso_codes`) → ตั้ง session ของโดเมน office

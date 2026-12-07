@@ -26,6 +26,7 @@ import {handleTeachingMediaSsoRoute} from './routes/teachingmedia-sso.js';
 import {handlePublicServiceSsoRoute} from './routes/publicservice-sso.js';
 import {handleGradesSsoRoute} from './routes/grades-sso.js';
 import {handlePortalRoute} from './routes/portal.js';
+import {handleAvatarRoute, avatarUrl} from './routes/avatars.js';
 import {handleBpdSupervisorSsoRoute} from './routes/bpdsupervisor-sso.js';
 import {createSession,revokeSession,revokeAllSessions,listSessions,alertLockout,lockedNow,verifyTurnstile,TURNSTILE_ERROR,securityAlert,superadminIds,applySecurityHeaders,ensureSessionSchema} from './lib/auth-sessions.js';
 import {googleOAuthTokenError} from './lib/google-oauth-errors.js';
@@ -733,7 +734,7 @@ async function handleSessions(request, env, pathname, method) {
 async function handleMe(request, env) {
   const user = await getCurrentUser(request, env);
   if (!user) return jsonResponse({ user: null }, 200);
-  return jsonResponse({ user: { ...user, is_admin: isAdmin(user), view_as: viewAsState(user) } }, 200);
+  return jsonResponse({ user: { ...user, is_admin: isAdmin(user), view_as: viewAsState(user), avatar_url: await avatarUrl(env, user.id) } }, 200);
 }
 
 // ---------- /api/admin/users (GET) ----------
@@ -4212,6 +4213,9 @@ const app = {
       // portal: หน้าแรก/ล็อกอินครั้งเดียว/ระบบบริหารโรงเรียนที่ลิงก์ใหม่/ธนาคาร (src/routes/portal.js)
       const portalResponse = await handlePortalRoute(request, env, pathname, method, { createSession, signJWT, buildSessionCookie });
       if (portalResponse) return portalResponse;
+      // รูปโปรไฟล์ (src/routes/avatars.js) — เปลี่ยน/ลบได้เฉพาะเจ้าของบัญชี (กันโหมดมุมมองบุคคลอื่นในไฟล์นั้น)
+      const avatarResponse = await handleAvatarRoute(request, env, pathname, method);
+      if (avatarResponse) return avatarResponse;
       // ตรวจสอบการเข้าใช้งาน: สัญญาณเวลาใช้งาน (ก่อนตัวกันโหมดมุมมองบุคคลอื่น) และรายงานของผู้ดูแลระบบ
       if (pathname === "/api/activity/ping" || pathname === "/api/admin/usage") {
         const usageResponse = await handleUsageRoute(request, env, pathname, method);

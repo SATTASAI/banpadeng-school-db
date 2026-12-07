@@ -1559,6 +1559,8 @@ html[data-theme="dark"] .sec-head.sec-dot::after{box-shadow:0 0 0 2px #162230}
     document.getElementById("topUserName").textContent = user.full_name;
     document.getElementById("topUserRole").textContent = ROLE_LABELS[user.role] || user.role;
     document.getElementById("topAvatar").textContent = user.full_name.trim().charAt(0) || "ผ";
+    // รูปโปรไฟล์ที่ใส่ไว้ที่ portal แทนตัวอักษรย่อ (mobile-shell.js คัดลอกไปปุ่มบัญชีบนมือถือจาก data-photo)
+    if (user.avatar_url) { const av = document.getElementById("topAvatar"); av.dataset.photo = user.avatar_url; av.style.background = `center/cover no-repeat url("${String(user.avatar_url).replace(/["\\]/g, "")}")`; av.style.color = "transparent"; }
     document.getElementById("greeting").textContent = `สวัสดีครับ/ค่ะ คุณ${user.full_name}`;
 
     if (user.is_admin) {
