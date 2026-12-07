@@ -73,3 +73,11 @@ test("งานของฉันวันนี้: การ์ดใน porta
   assert.ok(portal.includes("'/api/teachingmedia-sso?to=plans'"), "แตะแผนฯ ไปหน้าส่งแผนใน teachingmedia");
   assert.match(portal, /u\.role&&u\.role!=='viewer'\)loadToday\(\)/);
 });
+
+test("portal: การ์ดงานของฉันวันนี้เป็น drop down (เริ่มพับ) · จุดแดงที่โปรไฟล์เมื่อมีคำขอธนาคารรออนุมัติ", () => {
+  const portal = readFileSync(new URL("../public/portal.html", import.meta.url), "utf8");
+  assert.match(portal, /id="todayToggle"[^>]*aria-expanded="false"/);
+  assert.ok(portal.includes('<div class="today-body"><div id="todayList"></div></div>'));
+  assert.ok(portal.includes(".today.open .today-body{grid-template-rows:1fr}"));
+  assert.ok(portal.includes("$('avatarBtn').classList.add('alert')") && portal.includes(".avatar.alert::after"));
+});
