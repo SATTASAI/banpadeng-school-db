@@ -104,8 +104,10 @@
   let pressT; scGrid.addEventListener('pointerdown', (e) => { if (!e.target.closest('.ms-item')) return; pressT = setTimeout(() => { scEditing = true; renderShortcuts(); try { navigator.vibrate?.(12); } catch {} }, 550); });
   ['pointerup', 'pointerleave', 'pointercancel'].forEach((t) => scGrid.addEventListener(t, () => clearTimeout(pressT)));
   loadShortcuts();
-  const syncAvatar = () => { bar.querySelector('.mt-avatar').textContent = $('topAvatar')?.textContent || '—'; };
-  if ($('topAvatar')) new MutationObserver(syncAvatar).observe($('topAvatar'), { childList: true, characterData: true, subtree: true });
+  // รูปโปรไฟล์ (data-photo ที่ topAvatar) แทนตัวอักษรย่อ
+  const paintPhoto = (el) => { const url = $('topAvatar')?.dataset.photo; el.style.background = url ? `center/cover no-repeat url("${url.replace(/["\\]/g, '')}")` : ''; el.style.color = url ? 'transparent' : ''; };
+  const syncAvatar = () => { const el = bar.querySelector('.mt-avatar'); el.textContent = $('topAvatar')?.textContent || '—'; paintPhoto(el); };
+  if ($('topAvatar')) new MutationObserver(syncAvatar).observe($('topAvatar'), { childList: true, characterData: true, subtree: true, attributes: true, attributeFilter: ['data-photo'] });
   syncAvatar();
 
   // ปุ่มบัญชีที่แถบล่าง → เมนูเลื่อนขึ้น (เหมือนเมนูชื่อบน PC)
@@ -126,6 +128,7 @@
   let sheetOpen = false, sheetPrevTab = 'home';
   const syncSheet = () => {
     sheet.querySelector('[data-as=avatar]').textContent = $('topAvatar')?.textContent || '—';
+    paintPhoto(sheet.querySelector('[data-as=avatar]'));
     sheet.querySelector('[data-as=name]').textContent = $('topUserName')?.textContent || '—';
     sheet.querySelector('[data-as=role]').textContent = $('topUserRole')?.textContent || '';
     sheet.querySelector('[data-as=year]').textContent = $('topAcademicYear')?.textContent || '—';

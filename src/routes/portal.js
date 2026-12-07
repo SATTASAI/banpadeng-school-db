@@ -7,6 +7,7 @@
 import { getCurrentUser, jsonResponse, isAdmin } from "../lib/auth.js";
 import { ssoLoginRedirect } from "./grades-sso.js";
 import { missingLessonPlansFor } from "./lesson-plans.js";
+import { avatarUrl } from "./avatars.js";
 
 export const BANK_ORIGIN = "https://bank.banpadengschool.ac.th";
 const SYSTEM_PORTAL = "https://system.banpadengschool.ac.th";
@@ -188,7 +189,7 @@ async function handleApps(request, env) {
       .then((r) => Number(r?.n || 0)).catch(() => 0);
   }
   return jsonResponse({
-    user: { id: user.id, full_name: user.full_name, role: user.role, superadmin },
+    user: { id: user.id, full_name: user.full_name, role: user.role, superadmin, avatar: await avatarUrl(env, user.id), own: !user.impersonator },
     bank_requests: bankRequests,
     apps: { office: true, grades: !viewer, publicservice: !viewer, activity: !viewer, bank: !viewer, notify: isAdmin(real) },
   });

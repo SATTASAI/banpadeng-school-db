@@ -28,6 +28,7 @@ body{margin:0;min-height:100vh;font-family:Sarabun,-apple-system,system-ui,sans-
 .avatar{width:42px;height:42px;border-radius:50%;border:0;padding:0;cursor:pointer;display:inline-grid;place-items:center;flex:none;font:700 15px/1 Sarabun,system-ui,sans-serif;
   color:#fff;background:linear-gradient(160deg,#4a5cdc,#1b2160);box-shadow:0 0 0 2px rgba(255,255,255,.9),0 6px 16px -6px rgba(27,33,96,.6)}
 .avatar:active{transform:scale(.94)}
+.avatar.photo{background-size:cover;background-position:center;color:transparent}
 /* วิดเจ็ต */
 .widgets{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-top:18px}
 .wd{height:150px;border-radius:24px;padding:14px 16px;display:flex;flex-direction:column;justify-content:space-between}
@@ -75,6 +76,7 @@ body{margin:0;min-height:100vh;font-family:Sarabun,-apple-system,system-ui,sans-
 .menu a:hover,.menu .item:hover{background:#f2f3f8}
 .menu svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;color:var(--ink-2)}
 .menu .danger,.menu .danger svg{color:var(--red)}
+.menu .item[hidden]{display:none}.menu .item:disabled{opacity:.5;cursor:default}
 /* เปิดระบบเต็มจอภายในแอป (PWA บน iPhone ออกนอกโดเมนแล้วเป็นหน้าต่าง Safari ซ้อน) */
 .appframe{position:fixed;inset:0;z-index:60;display:none;flex-direction:column;background:#fff;padding-top:env(safe-area-inset-top);box-shadow:-12px 0 30px rgba(10,14,40,.18);will-change:transform}
 .appframe.slide{transition:transform .28s var(--ease)}
@@ -150,6 +152,9 @@ body{margin:0;min-height:100vh;font-family:Sarabun,-apple-system,system-ui,sans-
 <div class="menu" id="menu" role="menu" aria-label="บัญชีของฉัน">
   <div class="me"><span class="avatar" id="menuAvatar" aria-hidden="true"></span><div><b id="menuName"></b><small id="menuRole"></small></div></div>
   <a href="/bank-links.html" id="bankLinks" role="menuitem" hidden><svg viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></svg>จับคู่บัญชีธนาคาร<span id="bankReqN" class="reqn" hidden></span></a>
+  <button class="item" id="avatarPick" type="button" role="menuitem" hidden><svg viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1Z"/><circle cx="12" cy="13.5" r="3.5"/></svg><span id="avatarPickText">ใส่รูปโปรไฟล์</span></button>
+  <button class="item" id="avatarDel" type="button" role="menuitem" hidden><svg viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>ลบรูปโปรไฟล์</button>
+  <input type="file" id="avatarFile" accept="image/*" hidden>
   <button class="item danger" id="logoutBtn" type="button" role="menuitem"><svg viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/></svg>ออกจากระบบ</button>
 </div>
 
@@ -316,6 +321,31 @@ pa:'M24 6h16a3 3 0 0 1 3 3v3h7a4 4 0 0 1 4 4v38a4 4 0 0 1-4 4H14a4 4 0 0 1-4-4V1
   // กลับมาที่ portal (สลับแอป/ปิดระบบ) โหลดงานใหม่ ไม่ถี่กว่า 30 วินาที
   document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible'&&todayAt&&Date.now()-todayAt>30000)loadToday()});
 
+  // ---------- รูปโปรไฟล์: แทนตัวอักษรย่อ · ย่อเป็นสี่เหลี่ยมจัตุรัส 256px (JPEG) ก่อนอัปโหลด ----------
+  var hasAvatar=false;
+  function showAvatar(url){
+    hasAvatar=!!url;
+    ['avatarBtn','menuAvatar'].forEach(function(id){var el=$(id);el.classList.toggle('photo',hasAvatar);el.style.backgroundImage=hasAvatar?'url("'+String(url).replace(/["\\]/g,'')+'")':''});
+    $('avatarPickText').textContent=hasAvatar?'เปลี่ยนรูปโปรไฟล์':'ใส่รูปโปรไฟล์';$('avatarDel').hidden=!hasAvatar||$('avatarPick').hidden;
+  }
+  function squareJpeg(file){return new Promise(function(ok,no){
+    var img=new Image(),src=URL.createObjectURL(file);
+    img.onload=function(){var s=Math.min(img.naturalWidth,img.naturalHeight),c=document.createElement('canvas');c.width=c.height=256;
+      c.getContext('2d').drawImage(img,(img.naturalWidth-s)/2,(img.naturalHeight-s)/2,s,s,0,0,256,256);URL.revokeObjectURL(src);
+      c.toBlob(function(b){b?ok(b):no()},'image/jpeg',.86)};
+    img.onerror=function(){URL.revokeObjectURL(src);no()};img.src=src})}
+  function avatarSend(method,body){
+    $('avatarPick').disabled=$('avatarDel').disabled=true;
+    return fetch('/api/me/avatar',{method:method,credentials:'same-origin',headers:body?{'Content-Type':'image/jpeg'}:{},body:body})
+      .then(function(r){return r.json().catch(function(){return{}}).then(function(d){if(!r.ok)throw new Error(d.error||'บันทึกรูปไม่สำเร็จ');showAvatar(d.avatar)})})
+      .catch(function(e){alert(e.message||'บันทึกรูปไม่สำเร็จ')})
+      .then(function(){$('avatarPick').disabled=$('avatarDel').disabled=false;$('avatarFile').value=''});
+  }
+  $('avatarPick').onclick=function(){$('avatarFile').click()};
+  $('avatarFile').onchange=function(){var f=this.files&&this.files[0];if(!f)return;openMenu(false);
+    squareJpeg(f).then(function(b){return avatarSend('PUT',b)},function(){alert('เปิดรูปนี้ไม่ได้ ลองเลือกรูปอื่น')})};
+  $('avatarDel').onclick=function(){if(confirm('ลบรูปโปรไฟล์แล้วกลับไปใช้ตัวอักษรย่อ?')){openMenu(false);avatarSend('DELETE')}};
+
   fetch('/api/portal/apps',{credentials:'same-origin',cache:'no-store'}).then(function(r){
     if(r.status===401){location.replace('/login.html?next=%2Fportal.html');throw 0;}
     return r.json();
@@ -323,6 +353,8 @@ pa:'M24 6h16a3 3 0 0 1 3 3v3h7a4 4 0 0 1 4 4v38a4 4 0 0 1-4 4H14a4 4 0 0 1-4-4V1
     var u=d.user||{},first=nameParts(u.full_name)[0]||'';
     $('wName').textContent=first?'ครู'+first:(u.full_name||'');
     var ini=initials(u.full_name);$('avatarBtn').textContent=ini;$('menuAvatar').textContent=ini;
+    if(u.own&&u.role!=='viewer')$('avatarPick').hidden=false;
+    showAvatar(u.avatar);
     $('menuName').textContent=u.full_name||'';$('menuRole').textContent=ROLE[u.role]||u.role||'';
     if(u.superadmin){$('bankLinks').hidden=false;if(d.bank_requests>0){$('bankReqN').textContent=d.bank_requests;$('bankReqN').hidden=false}}
     var apps=d.apps||{};
