@@ -180,7 +180,7 @@ button.wd{width:100%;border:0;font:inherit;color:inherit;text-align:left;cursor:
 
 <div class="appframe" id="appFrame" role="dialog" aria-label="ระบบที่เปิดอยู่">
   <div class="edge" id="frameEdge" aria-hidden="true"></div>
-  <iframe id="frameView" title="ระบบโรงเรียน" allow="clipboard-write; fullscreen; camera; web-share"></iframe>
+  <iframe id="frameView" title="ระบบโรงเรียน" allow="clipboard-write; fullscreen; camera; web-share; publickey-credentials-get *; publickey-credentials-create *"></iframe>
   <div class="pad"></div>
 </div>
 <div class="menu-bg" id="menuBg"></div>
@@ -230,7 +230,8 @@ pa:'M24 6h16a3 3 0 0 1 3 3v3h7a4 4 0 0 1 4 4v38a4 4 0 0 1-4 4H14a4 4 0 0 1-4-4V1
   var standalone=(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||window.navigator.standalone===true;
   function appUrl(app){return app.key==='office'&&standalone?'/dashboard.html':app.url}
   // ระบบที่อนุญาตให้ portal ฝังได้ (frame-ancestors) → ในแอปเปิดเต็มจอในกรอบ ไม่เด้งไป Safari
-  var FRAMED={grades:1,publicservice:1,activity:1,bank:1};
+  // School Notify ไม่ตั้ง frame-ancestors (ฝังได้) · iframe อนุญาต passkey ให้ล็อกอิน Face ID ในกรอบได้
+  var FRAMED={grades:1,publicservice:1,activity:1,bank:1,notify:1};
   function inFrame(app){return standalone&&FRAMED[app.key]}
   function openApp(app){
     if(!inFrame(app)){location.href=appUrl(app);return;}

@@ -51,7 +51,7 @@ test("หน้า login: ปลายทางปกติ = portal · รั�
 
 test("แอปบน iPhone: ระบบที่ฝังได้เปิดเต็มจอในกรอบของ portal · portal ที่ถูกโหลดในกรอบปิดกรอบกลับหน้าหลัก", () => {
   const portal = readFileSync(new URL("../public/portal.html", import.meta.url), "utf8");
-  assert.match(portal, /var FRAMED=\{grades:1,publicservice:1,activity:1,bank:1\}/);
+  assert.match(portal, /var FRAMED=\{grades:1,publicservice:1,activity:1,bank:1,notify:1\}/);
   assert.match(portal, /window\.parent\.__portalCloseApp/);
   assert.match(portal, /id="frameView"/);
   assert.match(portal, /id="frameEdge"/); // ปัดจากขอบซ้ายกลับหน้าหลัก
