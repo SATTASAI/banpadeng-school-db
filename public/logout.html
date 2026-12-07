@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>ออกจากระบบ — โรงเรียนบ้านป่าเด็ง</title>
+</head>
+<body style="font-family:system-ui,sans-serif;display:grid;place-items:center;min-height:100vh;margin:0;background:#eef3fb;color:#1c2c40;text-align:center;padding:20px">
+<p>กำลังออกจากระบบ…</p>
+<script>
+// session เดียวกับ portal: ระบบอื่น (ผลการเรียน ฝ่ายปกครอง ภาพกิจกรรม ธนาคาร Notify สื่อการสอน) กดออกจากระบบแล้วมาที่นี่
+// ยกเลิก session portal = ทุกระบบที่ผูกกับ session นี้ใช้ต่อไม่ได้ · เปิดในกรอบของแอป portal → ออกที่หน้าต่างหลัก
+(function(){
+  function done(){var w=window;try{if(window.top!==window&&window.top.location.origin===location.origin)w=window.top}catch(e){}w.location.replace('/login.html')}
+  fetch('/api/auth/logout',{method:'POST',credentials:'same-origin'}).catch(function(){}).then(done);
+})();
+</script>
+</body>
+</html>

@@ -8,6 +8,7 @@ import { getCurrentUser, jsonResponse, isAdmin } from "../lib/auth.js";
 import { ssoLoginRedirect } from "./grades-sso.js";
 import { missingLessonPlansFor } from "./lesson-plans.js";
 import { avatarUrl } from "./avatars.js";
+import { ensureSsoParentTable, parentStatements, portalSid } from "../lib/sso-parent.js";
 
 export const BANK_ORIGIN = "https://bank.banpadengschool.ac.th";
 const SYSTEM_PORTAL = "https://system.banpadengschool.ac.th";
@@ -117,6 +118,29 @@ async function decideBankRequest(env, admin, systemUserId, action) {
   return jsonResponse({ ok: true, bank_user_id: bankId });
 }
 
+// ---------- School Notify (เฉพาะแอดมิน): รหัสใช้ครั้งเดียวในฐานกลาง notify_sso_codes → notify /sso ----------
+const NOTIFY_ORIGIN_DEFAULT = "https://notify.banpadengschool.ac.th";
+async function handleNotifySso(request, env) {
+  const current = await getCurrentUser(request, env);
+  const user = current?.impersonator || current;
+  if (!user) return ssoLoginRedirect(request);
+  if (!isAdmin(user)) return page("School Notify ใช้ได้เฉพาะผู้ดูแลระบบ", 403);
+  await env.DB.prepare(`CREATE TABLE IF NOT EXISTS notify_sso_codes (
+    code_hash TEXT PRIMARY KEY, user_id INTEGER NOT NULL, session_version INTEGER NOT NULL,
+    expires_at INTEGER NOT NULL)`).run();
+  await ensureSsoParentTable(env);
+  const code = newCode();
+  const codeHash = await sha256Hex(code);
+  const now = Math.floor(Date.now() / 1000);
+  await env.DB.batch([
+    env.DB.prepare("DELETE FROM notify_sso_codes WHERE expires_at < ?").bind(now),
+    env.DB.prepare("INSERT INTO notify_sso_codes (code_hash, user_id, session_version, expires_at) VALUES (?, ?, ?, ?)")
+      .bind(codeHash, user.id, Number(user.session_version ?? 1), now + 60),
+    ...parentStatements(env, codeHash, portalSid(current), now),
+  ]);
+  return redirect(`${NOTIFY_ORIGIN_DEFAULT}/sso?code=${code}`, { "Referrer-Policy": "no-referrer" });
+}
+
 async function handleBankSso(request, env) {
   const current = await getCurrentUser(request, env);
   const user = current?.impersonator || current;
@@ -126,10 +150,14 @@ async function handleBankSso(request, env) {
   const bankUser = await resolveBankUser(env, user, { link: true });
   if (!bankUser) return bankAccessPending(env, user);
   const code = newCode();
+  const codeHash = await sha256Hex(code);
   const now = Date.now();
+  // ผูกรหัสกับ session portal ในฐานกลาง ก่อนเขียนรหัสลงฐานธนาคาร (ธนาคารตรวจ session portal ผ่าน REGISTRY_DB)
+  await ensureSsoParentTable(env);
+  await env.DB.batch(parentStatements(env, codeHash, portalSid(current), Math.floor(now / 1000)));
   await env.BANK_DB.batch([
     env.BANK_DB.prepare("DELETE FROM portal_bank_sso_codes WHERE expires_at < ?").bind(now),
-    env.BANK_DB.prepare("INSERT INTO portal_bank_sso_codes (code_hash, bank_user_id, expires_at) VALUES (?, ?, ?)").bind(await sha256Hex(code), bankUser.id, now + 60_000),
+    env.BANK_DB.prepare("INSERT INTO portal_bank_sso_codes (code_hash, bank_user_id, expires_at) VALUES (?, ?, ?)").bind(codeHash, bankUser.id, now + 60_000),
   ]);
   return redirect(`${BANK_ORIGIN}/sso?code=${code}`);
 }
@@ -191,7 +219,7 @@ async function handleApps(request, env) {
   return jsonResponse({
     user: { id: user.id, full_name: user.full_name, role: user.role, superadmin, avatar: await avatarUrl(env, user.id), own: !user.impersonator },
     bank_requests: bankRequests,
-    apps: { office: true, grades: !viewer, publicservice: !viewer, activity: !viewer, bank: !viewer, notify: isAdmin(real) },
+    apps: { office: true, grades: true, publicservice: !viewer, activity: !viewer, bank: !viewer, notify: isAdmin(real) },
   });
 }
 
@@ -296,6 +324,7 @@ export async function handlePortalRoute(request, env, pathname, method, deps) {
   if (pathname === "/sso" && method === "GET") return handleOfficeExchange(request, env, url, deps);
   if (pathname === "/api/office-sso" && method === "GET") return handleOfficeSso(request, env, url);
   if (pathname === "/api/bank-sso" && method === "GET") return handleBankSso(request, env);
+  if (pathname === "/api/notify-sso" && method === "GET") return handleNotifySso(request, env);
   if (pathname === "/api/portal/apps" && method === "GET") return handleApps(request, env);
   if (pathname === "/api/portal/today" && method === "GET") return handleToday(request, env);
   if (pathname === "/api/portal/weather" && method === "GET") return handleWeather(request, env, url);

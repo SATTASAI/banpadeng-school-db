@@ -40,10 +40,11 @@ test("หน้า login: ปลายทางปกติ = portal · รั�
   const login = readFileSync(new URL("../public/login.html", import.meta.url), "utf8");
   assert.match(login, /user\.role \? "\/portal\.html"/);
   assert.ok(login.includes("'/api/bank-sso'"));
+  assert.ok(login.includes("'/api/notify-sso'"));
   assert.ok(login.includes("next.pathname==='/api/office-sso'"));
   assert.match(login, /indexOf\('office\.'\)/);
   const portal = readFileSync(new URL("../public/portal.html", import.meta.url), "utf8");
-  for (const u of ["/api/office-sso", "/api/grades-sso", "/api/publicservice-sso", "/api/activity-sso", "/api/bank-sso", "https://notify.banpadengschool.ac.th/admin"]) assert.ok(portal.includes(`'${u}'`), u);
+  for (const u of ["/api/office-sso", "/api/grades-sso", "/api/publicservice-sso", "/api/activity-sso", "/api/bank-sso", "/api/notify-sso"]) assert.ok(portal.includes(`'${u}'`), u);
   assert.match(portal, /app\.key==='office'&&standalone\?'\/dashboard\.html'/);
   const apps = portal.slice(portal.indexOf("var APPS=["), portal.indexOf("var DOCK="));
   assert.ok(!apps.includes("teachingmedia") && !portal.includes("school-announcement"), "ไม่มีไอคอนสื่อการสอน/ประกาศข่าวใน portal");

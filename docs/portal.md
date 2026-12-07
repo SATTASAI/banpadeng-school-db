@@ -11,6 +11,12 @@
   - แอปที่ติดตั้งบน iPhone (PWA) เปิด `/dashboard.html` ในโดเมน portal แทน (iOS เปิดลิงก์ต่างโดเมนเป็นหน้าต่าง Safari ซ้อน) — grades/publicservice/activity/ธนาคาร เปิดเต็มจอในกรอบของ portal แทน (ระบบเหล่านั้นอนุญาตให้ portal ฝังด้วย `frame-ancestors`) ปัดจากขอบซ้ายไปขวาเพื่อกลับหน้าหลัก (ไม่มีปุ่ม) · Notify/ประเมิน PA ยังเปิดเป็นหน้าต่างซ้อน
   - หน้า `login.html` บนโดเมน office ส่งไปล็อกอินที่ portal แล้วกลับหน้าเดิม
 - **ระบบอื่น**: grades / publicservice / activity / teachingmedia ใช้ `/api/<ระบบ>-sso` เดิม
+- **session เดียวกับ portal (7 ธ.ค. 2569)**: grades / publicservice / activity / teachingmedia / ธนาคาร / notify ไม่มีหน้าล็อกอินของตัวเอง (API ล็อกอิน/passkey ของระบบนั้นตอบ 410 หรือ 403)
+  - ออกรหัส SSO ทุกครั้งบันทึก `sso_code_parents(code_hash, parent_sid, expires_at)` = id ของ `auth_sessions` portal (`src/lib/sso-parent.js`)
+  - ปลายทางลบแถวตอนแลกรหัส (`takeParentSid`) ผูก session ของตัวเองกับ parent_sid (JWT `psid` / ธนาคาร `portal_session_links` / notify `notify_portal_sessions`) แล้วตรวจ `auth_sessions.revoked_at` ทุกคำขอ (แคช 15 วินาที)
+  - ไม่มี parent_sid หรือ session portal ถูกยกเลิก = ใช้ไม่ได้ → ระบบเด้งไปขอ session ใหม่จาก portal (ครั้งเดียวต่อแท็บ)
+  - ออกจากระบบในระบบอื่น → `/logout.html` (POST `/api/auth/logout` แล้วไป `/login.html` ที่หน้าต่างหลัก) = ออกทุกระบบ
+- **School Notify** (`/api/notify-sso`, เฉพาะ `isAdmin`): รหัสใน `notify_sso_codes` ของฐานกลาง → `notify/sso?code=` (notify มี binding `REGISTRY_DB`)
 - **ธนาคาร** (`/api/bank-sso`): จับคู่บัญชี system ↔ ผู้ใช้ธนาคารใน BANK_DB `portal_bank_links`
   - อีเมล system ตรงกับชื่อผู้ใช้ธนาคารหรืออีเมลกู้รหัส (ต้องเจอคนเดียว) = จับคู่อัตโนมัติเมื่อกดเข้าครั้งแรก
   - ที่เหลือ superadmin จับคู่ที่ `/bank-links.html` · สิทธิ์ในธนาคารยังเป็นของเดิม

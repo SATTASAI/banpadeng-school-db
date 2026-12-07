@@ -1,6 +1,7 @@
 // เปิดระบบคะแนนพฤติกรรม (publicservice.banpadengschool.ac.th) — เมนู ฝ่ายทั่วไป › รายงานพฤติกรรม — จากเมนู system โดยไม่ต้องล็อกอินซ้ำ
 // system ออกรหัสใช้ครั้งเดียว (อายุ 60 วินาที) เก็บใน D1 ที่ใช้ร่วมกัน → publicservice /sso แลกเป็น session ของตัวเอง
 import { getCurrentUser } from "../lib/auth.js";
+import { ensureSsoParentTable, parentStatements, portalSid } from "../lib/sso-parent.js";
 import { ssoLoginRedirect } from "./grades-sso.js";
 
 const PS_ORIGIN = "https://publicservice.banpadengschool.ac.th";
@@ -21,10 +22,13 @@ export async function handlePublicServiceSsoRoute(request, env, pathname, method
     expires_at INTEGER NOT NULL)`).run();
   const code = [...crypto.getRandomValues(new Uint8Array(32))].map((b) => b.toString(16).padStart(2, "0")).join("");
   const now = Math.floor(Date.now() / 1000);
+  const codeHash = await sha256Hex(code);
+  await ensureSsoParentTable(env);
   await env.DB.batch([
     env.DB.prepare("DELETE FROM publicservice_sso_codes WHERE expires_at < ?").bind(now),
     env.DB.prepare("INSERT INTO publicservice_sso_codes (code_hash, user_id, session_version, expires_at) VALUES (?, ?, ?, ?)")
-      .bind(await sha256Hex(code), user.id, Number(user.session_version ?? 1), now + 60),
+      .bind(codeHash, user.id, Number(user.session_version ?? 1), now + 60),
+    ...parentStatements(env, codeHash, portalSid(current), now),
   ]);
   return new Response(null, { status: 302, headers: { Location: `${PS_ORIGIN}/sso?code=${code}`, "Cache-Control": "no-store", "Referrer-Policy": "no-referrer" } });
 }
