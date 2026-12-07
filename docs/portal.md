@@ -2,6 +2,7 @@
 
 - **portal**: `https://system.banpadengschool.ac.th` — ครูล็อกอินที่นี่ครั้งเดียว หลังล็อกอินมาที่ `/portal.html`
   แสดงไอคอนเฉพาะระบบที่บัญชีใช้ได้ (ไม่มีสื่อการสอน/ประกาศข่าว · School Notify เฉพาะแอดมิน) (`GET /api/portal/apps`; ประเมิน PA ใช้ `/api/evaluation/permissions`) กดแล้วไอคอนขยายกลางจอแล้วเปิดระบบ
+- **งานของฉันวันนี้** (การ์ดใต้วิดเจ็ต, `GET /api/portal/today` + `/api/notifications` เดิม): แผนการสอนที่ยังไม่ส่ง = วิชาที่ครูสอนในภาคเรียนปัจจุบัน (ข้อมูลกลางจากฝ่ายวัดผล) ที่ยังไม่มีไฟล์ใน `tm_lesson_plans` → แตะไป teachingmedia `to=plans` · แจ้งเตือนที่ยังไม่อ่านของกระดิ่ง (2 รายการล่าสุด, แตะ = อ่านแล้วเปิดหน้าใน office) · ผู้ชมภายนอกไม่เห็นการ์ด
 - **ระบบบริหารโรงเรียนเดิม**: ลิงก์ใหม่ตาม var `OFFICE_ORIGIN` (เช่น `https://office.banpadengschool.ac.th`) — Worker เดียวกัน
   - ไม่ตั้ง `OFFICE_ORIGIN` = ใช้โดเมนเดิม (ไอคอนพาไป `/dashboard.html`)
   - ตั้งแล้ว: ไอคอน → `/api/office-sso` → `office/sso?code=` (รหัสใช้ครั้งเดียว 60 วินาที `office_sso_codes`) → ตั้ง session ของโดเมน office

@@ -92,6 +92,22 @@ body{margin:0;min-height:100vh;font-family:Sarabun,-apple-system,system-ui,sans-
 .launch-label small{display:block;font-weight:400;font-size:13px;color:var(--muted);margin-top:4px}
 @media (max-width:360px){.screen{padding-left:12px;padding-right:12px}.tile{width:56px;height:56px;border-radius:14px}.tile svg{width:34px;height:34px}.widgets{gap:12px}}
 @media (prefers-reduced-motion:reduce){.app{animation:none;opacity:1;transform:none}.launch-icon,.launch-bg,.launch-label,.menu,.menu-bg{transition:none}}
+/* งานของฉันวันนี้ */
+.today{margin-top:18px;border-radius:24px;padding:12px 16px 6px}
+.today[hidden]{display:none}
+.today-h{display:flex;align-items:baseline;justify-content:space-between;gap:8px;padding:2px 0 6px}
+.today-h b{font-size:15px}.today-h small{font-size:12px;color:var(--muted)}
+.trow{display:flex;gap:12px;align-items:center;width:100%;padding:10px 0;border:0;border-top:1px solid rgba(27,33,96,.08);background:none;font:inherit;color:inherit;text-align:left;cursor:pointer}
+.trow:active,.tnote:active{opacity:.6}
+.ticon{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;flex:none;color:#fff;background:linear-gradient(160deg,#4a5cdc,#1b2160);box-shadow:0 4px 10px -4px rgba(27,33,96,.5)}
+.ticon svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.tbody{flex:1;min-width:0}.tbody b{display:block;font-size:14px;line-height:1.3}
+.tbody small,.tnote small{display:block;font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tn{min-width:24px;height:24px;padding:0 7px;border-radius:12px;background:#e5484d;color:#fff;font-size:12.5px;font-weight:700;display:inline-grid;place-items:center;flex:none}
+.tnote{display:block;width:calc(100% - 46px);margin:0 0 6px 46px;padding:6px 10px;border:0;border-radius:12px;background:rgba(255,255,255,.55);font:inherit;color:inherit;text-align:left;cursor:pointer}
+.tnote b{display:block;font-size:13px;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tdone{display:flex;gap:10px;align-items:center;padding:10px 0;border-top:1px solid rgba(27,33,96,.08);font-size:13.5px;color:var(--ink-2)}
+#todayList>:first-child{border-top:0}
 .reqn{margin-left:auto;min-width:20px;height:20px;padding:0 6px;border-radius:10px;background:#e5484d;color:#fff;font-size:12px;font-weight:700;display:inline-grid;place-items:center}.reqn[hidden]{display:none}
 </style>
 </head>
@@ -111,6 +127,10 @@ body{margin:0;min-height:100vh;font-family:Sarabun,-apple-system,system-ui,sans-
     <div><div class="wd glass"><span class="day" id="wDay"></span><span class="num" id="wNum"></span><small id="wMonth"></small></div><div class="wl">ปฏิทิน</div></div>
     <div><div class="wd glass greet"><span class="tm" id="wIcon" aria-hidden="true"></span><div><b id="wGreet">สวัสดี</b><small id="wName"></small></div></div><div class="wl">บ้านป่าเด็ง</div></div>
   </div>
+  <section class="today glass" id="today" hidden aria-labelledby="todayTitle" aria-live="polite">
+    <div class="today-h"><b id="todayTitle">งานของฉันวันนี้</b><small id="todayTerm"></small></div>
+    <div id="todayList"></div>
+  </section>
   <div class="grid" id="apps" aria-live="polite"></div>
 </main>
 <button class="search glass" id="searchBtn" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>ค้นหา</button>
@@ -181,6 +201,7 @@ pa:'M24 6h16a3 3 0 0 1 3 3v3h7a4 4 0 0 1 4 4v38a4 4 0 0 1-4 4H14a4 4 0 0 1-4-4V1
   function closeApp(){
     if(!$('appFrame').classList.contains('on'))return;
     $('appFrame').classList.remove('on','slide');$('appFrame').style.transform='';$('frameView').src='about:blank';clearLaunch();
+    if(todayAt&&Date.now()-todayAt>30000)loadToday();
     if(history.state&&history.state.portalApp){try{history.back()}catch(e){}}
   }
   window.__portalCloseApp=closeApp;
@@ -254,6 +275,47 @@ pa:'M24 6h16a3 3 0 0 1 3 3v3h7a4 4 0 0 1 4 4v38a4 4 0 0 1-4 4H14a4 4 0 0 1-4-4V1
   $('findInput').oninput=find;
   document.addEventListener('keydown',function(e){if(e.key==='Escape'){openMenu(false);$('find').classList.remove('on')}});
 
+  // ---------- งานของฉันวันนี้: แผนการสอนที่ยังไม่ส่ง + แจ้งเตือนที่ยังไม่อ่าน ----------
+  var ICON={plan:'<svg viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8l-5-5Z"/><path d="M14 3v5h5M9 13h6M9 17h4"/></svg>',
+    bell:'<svg viewBox="0 0 24 24"><path d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"/></svg>',
+    ok:'<svg viewBox="0 0 24 24"><path d="m5 12 5 5 9-10"/></svg>'};
+  var notes=[],todayAt=0;
+  // เปิดหน้าในระบบบริหารโรงเรียน (แอปบน iPhone เปิดในโดเมน portal เหมือนไอคอน) · ลิงก์เต็มของระบบอื่นเปิดตรง
+  function openPath(u){u=String(u||'/dashboard.html');if(/^https:\/\//i.test(u)){location.href=u;return;}
+    if(u.charAt(0)!=='/'||u.charAt(1)==='/')u='/dashboard.html';location.href=standalone?u:'/api/office-sso?to='+encodeURIComponent(u)}
+  function renderToday(plans){
+    var rows='',p=plans&&plans.missing||[];
+    if(plans&&plans.term)$('todayTerm').textContent='ภาค '+plans.term.term_number+'/'+plans.term.year_be;
+    if(p.length)rows+='<button class="trow" type="button" data-plans><span class="ticon">'+ICON.plan+'</span><span class="tbody"><b>แผนการสอนที่ยังไม่ส่ง</b><small>'+esc(p.slice(0,3).join(' · ')+(p.length>3?' และอีก '+(p.length-3)+' วิชา':''))+'</small></span><span class="tn">'+p.length+'</span></button>';
+    if(notes.length){
+      rows+='<button class="trow" type="button" data-bell><span class="ticon">'+ICON.bell+'</span><span class="tbody"><b>แจ้งเตือนที่ยังไม่อ่าน</b><small>แตะเพื่อดูทั้งหมด</small></span><span class="tn">'+(notes.total>99?'99+':notes.total)+'</span></button>';
+      rows+=notes.slice(0,2).map(function(n,i){return '<button class="tnote" type="button" data-note="'+i+'"><b>'+esc(n.title||'แจ้งเตือน')+'</b><small>'+esc(n.message||'')+'</small></button>'}).join('');
+    }
+    if(!rows)rows='<div class="tdone"><span class="ticon">'+ICON.ok+'</span>วันนี้ไม่มีงานค้าง</div>';
+    $('todayList').innerHTML=rows;$('today').hidden=false;
+  }
+  $('todayList').addEventListener('click',function(e){
+    var b=e.target.closest('button');if(!b)return;
+    if(b.hasAttribute('data-plans')){location.href='/api/teachingmedia-sso?to=plans';return;}
+    if(b.hasAttribute('data-bell')){openPath('/dashboard.html');return;}
+    var n=notes[Number(b.dataset.note)];if(!n)return;b.disabled=true;
+    fetch('/api/notifications/read',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({message_key:n.message_key})})
+      .catch(function(){}).then(function(){openPath(n.url)});
+  });
+  function loadToday(){
+    todayAt=Date.now();
+    var j=function(r){return r.ok?r.json():null};
+    Promise.all([
+      fetch('/api/portal/today',{credentials:'same-origin',cache:'no-store'}).then(j).catch(function(){return null}),
+      fetch('/api/notifications',{credentials:'same-origin',cache:'no-store'}).then(j).catch(function(){return null})
+    ]).then(function(r){
+      notes=(r[1]&&r[1].notifications)||[];notes.total=Number(r[1]&&r[1].unread_count)||notes.length;
+      renderToday(r[0]&&r[0].lesson_plans);
+    });
+  }
+  // กลับมาที่ portal (สลับแอป/ปิดระบบ) โหลดงานใหม่ ไม่ถี่กว่า 30 วินาที
+  document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible'&&todayAt&&Date.now()-todayAt>30000)loadToday()});
+
   fetch('/api/portal/apps',{credentials:'same-origin',cache:'no-store'}).then(function(r){
     if(r.status===401){location.replace('/login.html?next=%2Fportal.html');throw 0;}
     return r.json();
@@ -265,6 +327,7 @@ pa:'M24 6h16a3 3 0 0 1 3 3v3h7a4 4 0 0 1 4 4v38a4 4 0 0 1-4 4H14a4 4 0 0 1-4-4V1
     if(u.superadmin){$('bankLinks').hidden=false;if(d.bank_requests>0){$('bankReqN').textContent=d.bank_requests;$('bankReqN').hidden=false}}
     var apps=d.apps||{};
     allowed=APPS.filter(function(a){return a.key!=='evaluate'&&apps[a.key]});render();
+    if(u.role&&u.role!=='viewer')loadToday();
     // ประเมิน PA: แสดงเฉพาะผู้มีสิทธิ์ (สิทธิ์เดียวกับเมนูเดิม)
     if(u.role!=='viewer')fetch('/api/evaluation/permissions',{credentials:'same-origin'}).then(function(r){return r.ok?r.json():null}).then(function(p){
       if(p&&p.access){allowed=APPS.filter(function(a){return a.key==='evaluate'||apps[a.key]});render();}
