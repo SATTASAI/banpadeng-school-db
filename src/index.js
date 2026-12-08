@@ -4653,6 +4653,17 @@ const app = {
 // หลังมีการบันทึกข้อมูลสำเร็จ ส่งแจ้งเตือนมือถือ (Web Push) ที่เกิดใหม่ทันทีโดยไม่ทำให้คำขอช้าลง
 // (Cron ทุก 2 นาทีเก็บตกที่เหลือ)
 const PUSH_FEED_SKIP = /^\/api\/(auth\/|evaluation\/|evaluation-link\/|notifications\/read)/;
+// ประตูมิติกลับ portal (เฉพาะ PC): ใส่ /js/portal-warp.js ท้าย <body> ของทุกหน้า HTML (office + ทะเบียนย้าย /dmcreport/)
+// ตัวสคริปต์ตัดสินเองว่าแสดงไหม (จอกว้าง+เมาส์, ไม่อยู่ในกรอบ, ไม่ใช่หน้า portal/ล็อกอิน/ฟอร์มสาธารณะ) · คำสั่งผู้ใช้ 8 ธ.ค. 2569
+const WARP_SKIP = /^\/(?:|portal\.html|login\.html|logout\.html|transfer-notice\.html|privacy\.html|sso)$/;
+export function withPortalWarp(request, response) {
+  if (typeof HTMLRewriter === "undefined" || request.method !== "GET") return response;
+  const { pathname } = new URL(request.url);
+  if (pathname.startsWith("/api/") || WARP_SKIP.test(pathname)) return response;
+  if (!(response.headers.get("Content-Type") || "").includes("text/html")) return response;
+  return new HTMLRewriter().on("body", { element(el) { el.append('<script src="/js/portal-warp.js" defer></script>', { html: true }); } }).transform(response);
+}
+
 export default {
   async fetch(request, env, context) {
     const { pathname } = new URL(request.url);
@@ -4660,7 +4671,7 @@ export default {
     let guard = null;
     try { guard = await checkSubmitGuard(request, env, pathname); } catch (error) { console.error("submit guard", error); }
     if (guard?.response) return applySecurityHeaders(guard.response);
-    const response = applySecurityHeaders(await app.fetch(request, env, context));
+    const response = withPortalWarp(request, applySecurityHeaders(await app.fetch(request, env, context)));
     if (guard?.release && response.status >= 400) await guard.release().catch(() => {});
     const changed = !["GET", "HEAD", "OPTIONS"].includes(request.method) && pathname.startsWith("/api/") && !PUSH_FEED_SKIP.test(pathname)
       && response.status < 400 && context?.waitUntil;
