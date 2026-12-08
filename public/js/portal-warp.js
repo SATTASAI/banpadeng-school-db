@@ -1,5 +1,6 @@
 /* ประตูมิติกลับสู่ portal (เฉพาะ PC) — สำเนาเดียวกันทุกระบบของโรงเรียนบ้านป่าเด็ง
    หลุมดำ (เริ่มที่มุมซ้ายล่าง) ลากไปวางตรงไหนก็ได้ · กดแล้วหน้าจอถูกดูดเข้าหลุมดำ (วาร์ป) แล้วไปหน้า portal
+   กดค้าง ~0.7 วินาทีโดยไม่ขยับ = เปิดมินิเกม "หลุมดำกินดาว" (ไม่เก็บคะแนน)
    ตำแหน่งที่ลากไว้จำในคุกกี้ของโดเมน banpadengschool.ac.th → ใช้ตำแหน่งเดียวกันทุกระบบ
    แสดงเฉพาะจอกว้าง ≥1024px + เมาส์ · ไม่แสดงในกรอบ (iframe) · ไม่แสดงในแอปที่ติดตั้ง/ตอนพิมพ์ · ไม่แสดงบนหน้า portal/ล็อกอิน
    ใช้ Shadow DOM + constructable stylesheet ไม่ชนสไตล์ของระบบนั้น และไม่ต้องอนุญาต inline style ใน CSP
@@ -56,7 +57,20 @@
     "transform:scale(0) rotate(0deg);animation:engulf .75s cubic-bezier(.55,0,.75,.2) forwards}",
     "@keyframes engulf{to{transform:scale(1) rotate(540deg)}}",
     "@media (prefers-reduced-motion:reduce){.space,.arms,.core::before,.gl,.stars{animation:none}}",
-    "@media print{.hole,.warp{display:none}}"
+    /* มินิเกมหลุมดำกินดาว */
+    ".game{position:fixed;inset:0;z-index:2147483002;background:radial-gradient(circle at 50% 45%,#0b1430,#03050c 70%);font:600 15px/1.3 Sarabun,'Noto Sans Thai',system-ui,sans-serif;color:#e8f0ff;animation:fadein .25s ease}",
+    ".game canvas{position:absolute;inset:0;width:100%;height:100%;cursor:none}",
+    ".hud{position:absolute;left:18px;top:14px;display:flex;gap:18px;pointer-events:none;text-shadow:0 1px 4px #000}",
+    ".hud b{color:#ffc46b}",
+    ".x{position:absolute;right:14px;top:10px;width:38px;height:38px;border:0;border-radius:50%;background:rgba(255,255,255,.1);color:#fff;font:400 22px/38px system-ui;cursor:pointer}",
+    ".x:hover{background:rgba(255,255,255,.22)}",
+    ".panel{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);min-width:300px;padding:26px 30px;border-radius:18px;background:rgba(10,16,36,.92);box-shadow:0 0 0 1px rgba(140,180,255,.25),0 20px 60px rgba(0,0,0,.6);text-align:center}",
+    ".panel h2{margin:0 0 6px;font-size:24px;color:#ffc46b}",
+    ".panel p{margin:0 0 16px;opacity:.85;font-weight:400}",
+    ".panel button{margin:0 5px;padding:9px 18px;border:0;border-radius:10px;font:600 15px Sarabun,'Noto Sans Thai',system-ui,sans-serif;cursor:pointer;background:#ff9a2e;color:#1a0d00}",
+    ".panel button.ghost{background:rgba(255,255,255,.12);color:#fff}",
+    "@keyframes fadein{from{opacity:0}}",
+    "@media print{.hole,.warp,.game{display:none}}"
   ].join("");
 
   // ---------- ตำแหน่ง: เก็บเป็นสัดส่วนของพื้นที่จอ (0–1) ในคุกกี้ร่วมทุกระบบ ----------
@@ -97,7 +111,7 @@
     btn.className = "hole";
     btn.type = "button";
     btn.setAttribute("aria-label", "กลับสู่ portal (ลากเพื่อย้ายตำแหน่ง)");
-    btn.innerHTML = '<span class="bh"><span class="space"></span><span class="stars"></span><span class="tilt"><span class="arms"></span><span class="core"></span><span class="gl g1"></span><span class="gl g2"></span></span></span><span class="tip">กลับสู่ portal<small>ลากเพื่อย้ายได้</small></span>';
+    btn.innerHTML = '<span class="bh"><span class="space"></span><span class="stars"></span><span class="tilt"><span class="arms"></span><span class="core"></span><span class="gl g1"></span><span class="gl g2"></span></span></span><span class="tip">กลับสู่ portal<small>ลากเพื่อย้าย · กดค้างเพื่อเล่นเกม</small></span>';
     root.appendChild(btn);
     // ต่อไว้ที่ <html> นอก <body> เพื่อไม่ให้ถูกย่อ/หมุนไปพร้อมหน้าเว็บตอนวาร์ป
     document.documentElement.appendChild(host);
@@ -108,17 +122,19 @@
 
   // ---------- ลากวาง: ขยับเกิน 5px = ลาก (ไม่วาร์ป) · ไม่ถึง = กด ----------
   function bindDrag() {
-    var sx, sy, ox, oy, moved = false, pid = null;
+    var sx, sy, ox, oy, moved = false, pid = null, hold = null, held = false;
     btn.addEventListener("pointerdown", function (e) {
       if (e.button !== 0) return;
       pid = e.pointerId; moved = false; sx = e.clientX; sy = e.clientY; ox = cx - SIZE / 2; oy = cy - SIZE / 2;
       try { btn.setPointerCapture(pid); } catch (err) {}
+      held = false; clearTimeout(hold);
+      hold = setTimeout(function () { held = true; openGame(); }, 700);
     });
     btn.addEventListener("pointermove", function (e) {
       if (pid !== e.pointerId) return;
       var dx = e.clientX - sx, dy = e.clientY - sy;
       if (!moved && Math.abs(dx) + Math.abs(dy) < 5) return;
-      if (!moved) { moved = true; btn.classList.add("drag"); }
+      if (!moved) { moved = true; clearTimeout(hold); btn.classList.add("drag"); }
       var r = room();
       place(Math.min(MARGIN + r.w, Math.max(MARGIN, ox + dx)), Math.min(MARGIN + r.h, Math.max(MARGIN, oy + dy)));
     });
@@ -126,6 +142,8 @@
       if (pid !== e.pointerId) return;
       pid = null;
       try { btn.releasePointerCapture(e.pointerId); } catch (err) {}
+      clearTimeout(hold);
+      if (held) { held = false; return; }
       if (moved) {
         btn.classList.remove("drag");
         var r = room();
@@ -136,6 +154,142 @@
     btn.addEventListener("pointerup", end);
     btn.addEventListener("pointercancel", end);
     btn.addEventListener("keydown", function (e) { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); warp(); } });
+  }
+
+  // ---------- มินิเกม "หลุมดำกินดาว": บังคับหลุมดำด้วยเมาส์ กินของที่เล็กกว่าเพื่อโต หลบของที่ใหญ่กว่า · รอบละ 60 วินาที ----------
+  var gameOn = false;
+  function openGame() {
+    if (gameOn || going) return;
+    gameOn = true;
+    var g = document.createElement("div");
+    g.className = "game";
+    g.innerHTML = '<canvas></canvas><div class="hud"><span>เวลา <b class="t">60</b></span><span>กินแล้ว <b class="n">0</b></span><span>ระดับ <b class="lv">1</b></span></div><button class="x" type="button" aria-label="ปิดเกม">×</button>';
+    root.appendChild(g);
+    var cv = g.querySelector("canvas"), ctx = cv.getContext("2d"), dpr = Math.min(2, devicePixelRatio || 1);
+    var W, H, img = new Image(), raf = 0, last = 0, timeLeft, eaten, level, player, objs, spawnT, mx, my, over, spin = 0;
+    img.src = "data:image/webp;base64," + DISK;
+    var oldOverflow = document.documentElement.style.overflow;
+    document.documentElement.style.overflow = "hidden";
+    function size() { W = innerWidth; H = innerHeight; cv.width = W * dpr; cv.height = H * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0); }
+    size();
+    var HUES = [[255, 214, 120], [180, 210, 255], [255, 150, 90], [140, 230, 200], [230, 160, 255], [255, 120, 140]];
+    function reset() {
+      timeLeft = 60; eaten = 0; level = 1; over = false; spawnT = 0;
+      mx = W / 2; my = H / 2;
+      player = { x: W / 2, y: H / 2, r: 16 };
+      objs = [];
+      for (var i = 0; i < 14; i++) spawn(true);
+      hud();
+      var p = g.querySelector(".panel"); if (p) p.remove();
+      last = performance.now();
+      cancelAnimationFrame(raf); raf = requestAnimationFrame(loop);
+    }
+    function spawn(inside) {
+      var r = player.r * (Math.random() < 0.8 ? 0.25 + Math.random() * 0.6 : 1.1 + Math.random() * 1.1);
+      var x, y, side = Math.floor(Math.random() * 4);
+      if (inside) {
+        do { x = Math.random() * W; y = Math.random() * H; } while (Math.hypot(x - player.x, y - player.y) < 160);
+      } else {
+        x = side === 0 ? -r : side === 1 ? W + r : Math.random() * W;
+        y = side === 2 ? -r : side === 3 ? H + r : Math.random() * H;
+      }
+      var tx = W * (0.2 + Math.random() * 0.6), ty = H * (0.2 + Math.random() * 0.6), a = Math.atan2(ty - y, tx - x), sp = 25 + Math.random() * 70;
+      var c = HUES[Math.floor(Math.random() * HUES.length)];
+      objs.push({ x: x, y: y, r: r, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, c: c, star: Math.random() < 0.45, ring: Math.random() < 0.25, ph: Math.random() * 6 });
+    }
+    function hud() {
+      g.querySelector(".t").textContent = Math.ceil(timeLeft);
+      g.querySelector(".n").textContent = eaten;
+      g.querySelector(".lv").textContent = level;
+    }
+    function end(win) {
+      over = true;
+      var p = document.createElement("div");
+      p.className = "panel";
+      p.innerHTML = "<h2>" + (win ? "หมดเวลา!" : "ถูกกินซะแล้ว!") + "</h2><p>กินไป " + eaten + " ดวง · ถึงระดับ " + level + "</p><button type='button' class='again'>เล่นอีกครั้ง</button><button type='button' class='ghost close'>ปิด</button>";
+      g.appendChild(p);
+      p.querySelector(".again").onclick = reset;
+      p.querySelector(".close").onclick = close;
+      cv.style.cursor = "default";
+    }
+    function close() {
+      cancelAnimationFrame(raf);
+      removeEventListener("resize", size);
+      removeEventListener("keydown", key, true);
+      document.documentElement.style.overflow = oldOverflow;
+      g.remove();
+      gameOn = false;
+    }
+    function key(e) { if (e.key === "Escape") { e.stopPropagation(); close(); } }
+    addEventListener("resize", size);
+    addEventListener("keydown", key, true);
+    g.querySelector(".x").onclick = close;
+    cv.addEventListener("pointermove", function (e) { mx = e.clientX; my = e.clientY; });
+    function loop(now) {
+      var dt = Math.min(0.05, (now - last) / 1000); last = now;
+      if (!over) step(dt);
+      draw(dt);
+      raf = requestAnimationFrame(loop);
+    }
+    function step(dt) {
+      timeLeft -= dt;
+      if (timeLeft <= 0) { timeLeft = 0; hud(); end(true); return; }
+      var k = 1 - Math.pow(0.0009, dt);
+      player.x += (mx - player.x) * k; player.y += (my - player.y) * k;
+      spawnT -= dt;
+      if (spawnT <= 0 && objs.length < 42) { spawn(false); spawnT = 0.3; }
+      for (var i = objs.length - 1; i >= 0; i--) {
+        var o = objs[i], dx = player.x - o.x, dy = player.y - o.y, d = Math.hypot(dx, dy) || 1;
+        // ของที่เล็กกว่าถูกแรงโน้มถ่วงดึงเข้าหา
+        if (o.r < player.r * 0.92 && d < player.r * 5) { var f = 260 * player.r / (d + 20); o.vx += dx / d * f * dt; o.vy += dy / d * f * dt; }
+        o.x += o.vx * dt; o.y += o.vy * dt;
+        if (o.r < player.r * 0.92 && d < player.r - o.r * 0.3) {
+          player.r = Math.sqrt(player.r * player.r + o.r * o.r * 0.45);
+          eaten++; objs.splice(i, 1); continue;
+        }
+        if (o.r > player.r * 1.05 && d < o.r + player.r * 0.55) { hud(); end(false); return; }
+        if (o.x < -o.r * 3 - 60 || o.x > W + o.r * 3 + 60 || o.y < -o.r * 3 - 60 || o.y > H + o.r * 3 + 60) objs.splice(i, 1);
+      }
+      // โตจนคับจอ = ซูมออก ขึ้นระดับใหม่
+      if (player.r > Math.min(W, H) * 0.09) {
+        var s = 0.55;
+        objs.forEach(function (o) { o.r *= s; o.x = player.x + (o.x - player.x) * s; o.y = player.y + (o.y - player.y) * s; });
+        player.r *= s; level++;
+      }
+      hud();
+    }
+    function draw(dt) {
+      ctx.clearRect(0, 0, W, H);
+      spin += dt * 0.9;
+      objs.forEach(function (o) {
+        var big = o.r > player.r * 1.05, c = o.c;
+        o.ph += dt * 3;
+        if (o.star) {
+          var gr = ctx.createRadialGradient(o.x, o.y, 0, o.x, o.y, o.r * 1.6);
+          gr.addColorStop(0, "#fff"); gr.addColorStop(0.4, "rgba(" + c + ",.95)"); gr.addColorStop(0.62, "rgba(" + c + ",.35)"); gr.addColorStop(1, "rgba(" + c + ",0)");
+          ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(o.x, o.y, o.r * 1.6, 0, 7); ctx.fill();
+        } else {
+          var pg = ctx.createRadialGradient(o.x - o.r * 0.4, o.y - o.r * 0.4, o.r * 0.1, o.x, o.y, o.r);
+          pg.addColorStop(0, "rgb(" + c + ")"); pg.addColorStop(1, "rgb(" + c.map(function (v) { return v * 0.3 | 0; }) + ")");
+          ctx.fillStyle = pg; ctx.beginPath(); ctx.arc(o.x, o.y, o.r, 0, 7); ctx.fill();
+          if (o.ring) { ctx.strokeStyle = "rgba(" + c + ",.7)"; ctx.lineWidth = Math.max(1, o.r * 0.12); ctx.beginPath(); ctx.ellipse(o.x, o.y, o.r * 1.7, o.r * 0.45, -0.4, 0, 7); ctx.stroke(); }
+        }
+        if (big) { ctx.strokeStyle = "rgba(255,80,80," + (0.45 + 0.3 * Math.sin(o.ph)) + ")"; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(o.x, o.y, o.r + 4, 0, 7); ctx.stroke(); }
+      });
+      // หลุมดำของผู้เล่น: ภาพจานก๊าซหมุน + แกนดำ + ขอบส้ม
+      var R = player.r * 4;
+      ctx.save(); ctx.translate(player.x, player.y); ctx.rotate(spin);
+      if (img.complete) ctx.drawImage(img, -R / 2, -R / 2, R, R);
+      ctx.restore();
+      ctx.fillStyle = "#000"; ctx.beginPath(); ctx.arc(player.x, player.y, player.r * 0.8, 0, 7); ctx.fill();
+      ctx.strokeStyle = "rgba(255,170,70,.9)"; ctx.lineWidth = Math.max(1.2, player.r * 0.07); ctx.stroke();
+    }
+    var intro = document.createElement("div");
+    intro.className = "panel";
+    intro.innerHTML = "<h2>หลุมดำกินดาว</h2><p>เลื่อนเมาส์บังคับหลุมดำ · กินของที่เล็กกว่าเพื่อโต<br>หลบของที่ใหญ่กว่า (ขอบแดง) · รอบละ 60 วินาที</p><button type='button' class='again'>เริ่มเล่น</button><button type='button' class='ghost close'>ปิด</button>";
+    g.appendChild(intro);
+    intro.querySelector(".again").onclick = reset;
+    intro.querySelector(".close").onclick = close;
   }
 
   function sync() {
