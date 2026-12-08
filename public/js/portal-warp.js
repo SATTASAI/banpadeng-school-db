@@ -368,11 +368,66 @@
     else if (built) host.style.display = "none";
   }
   var going = false;
+  // แยกองค์ประกอบบนจอทีละชิ้น ยืดเป็นเส้น (spaghettification) แล้วหมุนวนเข้าหลุมดำ · ชิ้นที่ใกล้ถูกดูดก่อน
+  var SEL = "img,svg,video,canvas,button,input,select,textarea,h1,h2,h3,h4,h5,h6,p,li,td,th,label,a,[class*=card],[class*=btn],[class*=chip],[class*=badge],[class*=icon]";
+  function shatter(T) {
+    var vw = innerWidth, vh = innerHeight, all = document.body.querySelectorAll(SEL), picked = [], anims = [];
+    for (var i = 0; i < all.length && i < 2000 && picked.length < 90; i++) {
+      var el = all[i], r = el.getBoundingClientRect();
+      if (r.width < 8 || r.height < 8 || r.bottom < 0 || r.right < 0 || r.top > vh || r.left > vw) continue;
+      if (r.width * r.height > vw * vh * 0.25) continue;
+      var disp = getComputedStyle(el).display;
+      if (disp === "inline" || disp === "contents" || disp === "none") continue;
+      if (picked.some(function (p) { return p.el.contains(el); })) continue;
+      picked.push({ el: el, r: r });
+    }
+    var far = Math.hypot(Math.max(cx, vw - cx), Math.max(cy, vh - cy)) || 1, dir = cx < vw / 2 ? -1 : 1;
+    picked.forEach(function (p) {
+      var ex = p.r.left + p.r.width / 2, ey = p.r.top + p.r.height / 2, vx = ex - cx, vy = ey - cy, d = Math.hypot(vx, vy), kf = [];
+      for (var k = 0; k <= 8; k++) {
+        var f = k / 8, rad = 1 - Math.pow(f, 1.6), th = dir * f * f * 2.6, c = Math.cos(th), s = Math.sin(th);
+        var px = cx + (vx * c - vy * s) * rad, py = cy + (vx * s + vy * c) * rad, phi = Math.atan2(py - cy, px - cx) * 180 / Math.PI;
+        var sc = Math.max(0.02, 1 - Math.pow(f, 1.3)), st = 1 + 2.4 * f * f;
+        kf.push({
+          transform: "translate(" + (px - ex).toFixed(1) + "px," + (py - ey).toFixed(1) + "px) rotate(" + phi.toFixed(1) + "deg) scale(" + (sc * st).toFixed(3) + "," + (sc / st).toFixed(3) + ") rotate(" + (-phi + dir * f * 120).toFixed(1) + "deg)",
+          opacity: f < 0.75 ? 1 : (1 - f) * 4,
+          filter: "brightness(" + (1 + f * 0.8).toFixed(2) + ") blur(" + (f * 1.5).toFixed(2) + "px)"
+        });
+      }
+      var delay = Math.min(1, d / far) * T * 0.4;
+      try { anims.push(p.el.animate(kf, { duration: T - delay, delay: delay, easing: "cubic-bezier(.45,0,.85,.35)", fill: "forwards" })); } catch (e) {}
+    });
+    return anims;
+  }
+  // เลนส์ความโน้มถ่วง: บิดภาพรอบหลุมดำ (ดึงเข้า + หมุนวน) ด้วย SVG displacement map ที่วาดจาก canvas
+  function lens() {
+    try {
+      var N = 128, cv = document.createElement("canvas"); cv.width = cv.height = N;
+      var g = cv.getContext("2d"), im = g.createImageData(N, N), D = im.data;
+      for (var y = 0; y < N; y++) for (var x = 0; x < N; x++) {
+        var u = (x - N / 2 + 0.5) / (N / 2), v = (y - N / 2 + 0.5) / (N / 2), r = Math.hypot(u, v), o = (y * N + x) * 4, dx = 0, dy = 0;
+        if (r < 1 && r > 0) { var m = Math.pow(1 - r, 1.6) * 0.9; dx = (u / r) * m - (v / r) * m * 0.9; dy = (v / r) * m + (u / r) * m * 0.9; }
+        D[o] = 128 + Math.max(-127, Math.min(127, dx * 127)); D[o + 1] = 128 + Math.max(-127, Math.min(127, dy * 127)); D[o + 2] = 128; D[o + 3] = 255;
+      }
+      g.putImageData(im, 0, 0);
+      var br = document.body.getBoundingClientRect(), size = Math.max(320, Math.min(innerWidth, innerHeight) * 0.9);
+      var NS = "http://www.w3.org/2000/svg", svg = document.createElementNS(NS, "svg");
+      svg.setAttribute("width", "0"); svg.setAttribute("height", "0"); svg.setAttribute("aria-hidden", "true");
+      svg.style.position = "absolute";
+      svg.innerHTML = '<filter id="bpdWarpLens" filterUnits="userSpaceOnUse" x="-100000" y="-100000" width="200000" height="200000" color-interpolation-filters="sRGB">' +
+        '<feFlood flood-color="rgb(128,128,128)" result="n"/>' +
+        '<feImage href="' + cv.toDataURL() + '" x="' + (cx - br.left - size / 2) + '" y="' + (cy - br.top - size / 2) + '" width="' + size + '" height="' + size + '" preserveAspectRatio="none" result="m"/>' +
+        '<feComposite in="m" in2="n" operator="over" result="map"/>' +
+        '<feDisplacementMap in="SourceGraphic" in2="map" scale="0" xChannelSelector="R" yChannelSelector="G"/></filter>';
+      document.documentElement.appendChild(svg);
+      return svg.querySelector("feDisplacementMap");
+    } catch (e) { return null; }
+  }
   function warp() {
     if (going) return;
     going = true;
     if (reduce.matches) { location.href = PORTAL; return; }
-    // หน้าเดิมถูกดูดหมุนเข้าหลุมดำ (ตามตำแหน่งปัจจุบัน) พร้อมม่านมืดขยายเต็มจอ
+    var T = 700;
     document.documentElement.style.overflow = "hidden";
     var w = document.createElement("div");
     w.className = "warp";
@@ -380,19 +435,29 @@
     w.firstChild.style.left = cx + "px";
     w.firstChild.style.top = cy + "px";
     root.appendChild(w);
-    requestAnimationFrame(function () {
-      document.body.style.transformOrigin = cx + "px " + (window.scrollY + cy) + "px";
-      document.body.style.transition = "transform .75s cubic-bezier(.55,0,.75,.2), filter .75s ease";
-      document.body.style.transform = "scale(.08) rotate(-28deg)";
-      document.body.style.filter = "blur(6px) brightness(.6)";
-    });
-    setTimeout(function () { location.href = PORTAL; }, 700);
+    shatter(T);
+    var dm = lens(), t0 = performance.now();
+    document.body.style.transformOrigin = cx + "px " + (window.scrollY + cy) + "px";
+    (function frame(now) {
+      if (!going) return;
+      var f = Math.min(1, (now - t0) / T), e = f * f;
+      // พื้นหลังของหน้า: ถูกบิดรอบหลุมดำ แล้วหดหมุนตามไปช่วงท้าย
+      if (dm) dm.setAttribute("scale", (e * Math.min(innerWidth, innerHeight) * 0.55).toFixed(1));
+      document.body.style.filter = (dm ? "url(#bpdWarpLens) " : "") + "brightness(" + (1 - 0.45 * f).toFixed(2) + ")";
+      document.body.style.transform = "scale(" + (1 - 0.9 * e * e).toFixed(3) + ") rotate(" + (-30 * e).toFixed(1) + "deg)";
+      if (f < 1) requestAnimationFrame(frame);
+    })(t0);
+    setTimeout(function () { location.href = PORTAL; }, T);
   }
   // กลับมาด้วยปุ่ม Back (bfcache) = คืนหน้าเดิม
   addEventListener("pageshow", function (e) {
     if (!e.persisted || !going) return;
     going = false;
     document.body.style.transform = document.body.style.filter = document.body.style.transition = "";
+    document.body.style.transformOrigin = "";
+    try { document.getAnimations().forEach(function (a) { if (a.effect && a.effect.target && a.effect.target.nodeType === 1 && a.effect.getKeyframes().length === 9) a.cancel(); }); } catch (err) {}
+    var lf = document.getElementById("bpdWarpLens");
+    if (lf && lf.ownerSVGElement) lf.ownerSVGElement.remove();
     document.documentElement.style.overflow = "";
     var w = root && root.querySelector(".warp");
     if (w) w.remove();
