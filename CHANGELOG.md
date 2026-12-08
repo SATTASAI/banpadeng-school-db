@@ -6,11 +6,17 @@
 
 ## การอัปเดตรายครั้ง — เริ่ม 8 พฤศจิกายน 2569
 
-**แพทช์ล่าสุด: 1.7.10**
+**แพทช์ล่าสุด: 1.7.11**
 
 ตั้งแต่เริ่มใช้กติกานี้ ทุกชุดการแก้ไขที่เสร็จและ merge หรือ push เข้าสาขาหลักต้องเพิ่มเลขแพทช์ทันที
 งานเล็กและกลางเพิ่มเลขส่วนที่สาม ส่วนงานใหญ่เพิ่มเลขส่วนที่สองและเริ่มเลขย่อยใหม่
 ยังสรุปรวมทุกแพทช์รายสัปดาห์จันทร์–อาทิตย์ตามเวลาไทย โดยเก็บประวัติฐาน 1.0 ด้านล่างไว้ตามเดิม
+
+### Patch 1.7.11 — 8 ธันวาคม 2569
+
+- **ขนาด:** เล็ก (ทุกระบบ — `portal-warp.js`)
+- มินิเกมหลุมดำกินดาว: ลบการ์ดแนะนำ/ปุ่มเริ่ม กดปุ่มหลุมดำค้างแล้วเข้าเกมทันที (การ์ดจบเกม "เล่นอีกครั้ง/ปิด" ยังอยู่)
+- PR: [students-report#70](https://github.com/SATTASAI/students-report/pull/70) · [publicservice#46](https://github.com/SATTASAI/publicservice/pull/46) · [bpdactivity#21](https://github.com/SATTASAI/bpdactivity/pull/21) · [school-notify#30](https://github.com/SATTASAI/school-notify/pull/30) · [teaching-media#16](https://github.com/SATTASAI/teaching-media/pull/16) · [evaluatesystem#14](https://github.com/SATTASAI/evaluatesystem/pull/14) · [school-bank-appsscript#35](https://github.com/SATTASAI/school-bank-appsscript/pull/35) · ธนาคาร merge main เข้า `migration/cloudflare-ui-parity` แล้ว
 
 ### Patch 1.7.10 — 8 ธันวาคม 2569
 
