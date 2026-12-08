@@ -79,6 +79,15 @@ test("portal: การ์ดงานของฉันวันนี้เป
   const portal = readFileSync(new URL("../public/portal.html", import.meta.url), "utf8");
   assert.match(portal, /id="todayToggle"[^>]*aria-expanded="false"/);
   assert.ok(portal.includes('<div class="today-body"><div id="todayList"></div></div>'));
-  assert.ok(portal.includes(".today.open .today-body{grid-template-rows:1fr}"));
+  assert.ok(portal.includes("#today.open .today-body{grid-template-rows:1fr}"));
   assert.ok(portal.includes("$('avatarBtn').classList.add('alert')") && portal.includes(".avatar.alert::after"));
+});
+
+test("portal บน PC: แบบเดสก์ท็อป (จอ ≥1024px + เมาส์) แถบบน · วิดเจ็ตขวาบน · Dock · ⌘K ค้นหา · สไตล์การ์ดงานใช้ id ไม่ชนช่องวันนี้ของปฏิทิน", () => {
+  const portal = readFileSync(new URL("../public/portal.html", import.meta.url), "utf8");
+  const css = portal.slice(portal.indexOf("<style>"), portal.indexOf("</style>"));
+  assert.ok(css.includes("@media (min-width:1024px) and (hover:hover) and (pointer:fine)"));
+  assert.ok(!/\.today(?![-\w])/.test(css), "ไม่มี .today ลอยๆ ที่ไปโดน .cal-day.today ของปฏิทิน");
+  assert.ok(css.lastIndexOf("@media (min-width:1024px)") > css.indexOf("#today{margin-top:18px"), "กฎจอ PC อยู่หลังกฎพื้นฐาน");
+  assert.ok(portal.includes("(e.metaKey||e.ctrlKey)&&(e.key==='k'||e.key==='K')"));
 });
