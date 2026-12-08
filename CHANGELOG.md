@@ -6,11 +6,17 @@
 
 ## การอัปเดตรายครั้ง — เริ่ม 8 พฤศจิกายน 2569
 
-**แพทช์ล่าสุด: 1.7.8**
+**แพทช์ล่าสุด: 1.7.9**
 
 ตั้งแต่เริ่มใช้กติกานี้ ทุกชุดการแก้ไขที่เสร็จและ merge หรือ push เข้าสาขาหลักต้องเพิ่มเลขแพทช์ทันที
 งานเล็กและกลางเพิ่มเลขส่วนที่สาม ส่วนงานใหญ่เพิ่มเลขส่วนที่สองและเริ่มเลขย่อยใหม่
 ยังสรุปรวมทุกแพทช์รายสัปดาห์จันทร์–อาทิตย์ตามเวลาไทย โดยเก็บประวัติฐาน 1.0 ด้านล่างไว้ตามเดิม
+
+### Patch 1.7.9 — 8 ธันวาคม 2569
+
+- **ขนาด:** กลาง (ทุกระบบ — system, grades, publicservice, activity, notify, teachingmedia, evaluate, ธนาคาร)
+- มินิเกม "หลุมดำกินดาว" (เฉพาะ PC): กดปุ่มหลุมดำค้าง ~0.7 วินาทีโดยไม่ขยับ → เปิดเกมเต็มจอ · เมาส์บังคับหลุมดำ กินดาว/ดาวเคราะห์ที่เล็กกว่าเพื่อโต (ของเล็กถูกแรงโน้มถ่วงดูดเข้าหา) หลบของที่ใหญ่กว่า (ขอบแดง) · รอบละ 60 วินาที โตจนคับจอแล้วซูมออกขึ้นระดับ · Esc/× ปิด · ไม่เก็บคะแนน · คลิกปกติยังวาร์ป ลากยังย้ายได้
+- PR: [students-report#68](https://github.com/SATTASAI/students-report/pull/68) · [publicservice#44](https://github.com/SATTASAI/publicservice/pull/44) · [bpdactivity#19](https://github.com/SATTASAI/bpdactivity/pull/19) · [school-notify#28](https://github.com/SATTASAI/school-notify/pull/28) · [teaching-media#14](https://github.com/SATTASAI/teaching-media/pull/14) · [evaluatesystem#12](https://github.com/SATTASAI/evaluatesystem/pull/12) · [school-bank-appsscript#33](https://github.com/SATTASAI/school-bank-appsscript/pull/33) · ธนาคาร merge main เข้า `migration/cloudflare-ui-parity` แล้ว
 
 ### Patch 1.7.8 — 8 ธันวาคม 2569
 

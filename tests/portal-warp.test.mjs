@@ -30,6 +30,9 @@ test("portal-warp.js: เฉพาะ PC · ไม่แสดงในกรอ
   // ลากวางได้ · จำตำแหน่งในคุกกี้ของโดเมนโรงเรียน (ใช้ร่วมทุกระบบ) · ลาก ≥5px ไม่นับเป็นการกด
   assert.ok(js.includes('COOKIE = "bpd_warp_pos"') && js.includes("domain=banpadengschool.ac.th") && js.includes("setPointerCapture"));
   assert.ok(js.includes("Math.abs(dx) + Math.abs(dy) < 5") && js.includes('else if (e.type === "pointerup") warp();'));
+  // กดค้าง 0.7 วินาที (ไม่ขยับ) = เปิดมินิเกมหลุมดำกินดาว · ปล่อยหลังกดค้างไม่วาร์ป
+  assert.ok(js.includes("hold = setTimeout(function () { held = true; openGame(); }, 700);") && js.includes("if (held) { held = false; return; }"));
+  assert.ok(js.includes("function openGame()") && js.includes("หลุมดำกินดาว") && js.includes('e.key === "Escape"'));
   // หลุมดำ: ท้องฟ้ามืด + ดาว + จานก๊าซสีน้ำเงินหมุนวน (เอียง) + ขอบฟ้าเหตุการณ์ + วงแหวน/จุดแสงสีส้ม
   for (const c of ['class="space"', 'class="stars"', 'class="tilt"', 'class="arms"', 'data:image/webp;base64,', 'class="core"', 'class="gl g1"']) assert.ok(js.includes(c), c);
 });
