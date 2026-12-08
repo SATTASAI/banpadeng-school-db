@@ -224,7 +224,77 @@ async function handleApps(request, env) {
     // ทะเบียนย้ายเข้า–ออก (/dmcreport/): superadmin + ผู้ได้รับมอบสิทธิ์ (student_transfer_access) — กติกาเดียวกับ API ทะเบียนย้าย
     apps: { office: true, grades: true, publicservice: !viewer, activity: !viewer, bank: !viewer, notify: isAdmin(real), transfers: await mayUseTransfers(env, user).catch(() => false) },
     festival: festivalOn(bangkokToday()), // ธีมเทศกาลของวันนี้ (เวลาไทย) หรือ null
+    review_prompt: await reviewPrompt(env, user).catch(() => false), // ขึ้น popup รีวิวระบบไหม
+    review_admin: isAdmin(user), // เมนู "ผลรีวิวระบบ"
   });
+}
+
+// ---------- รีวิวการใช้งานระบบ (popup ใน portal) ----------
+// ขึ้นครั้งแรกที่เข้า portal จนกว่าจะส่งรีวิว (คนละ 1 รีวิว) · "ไว้ทีหลัง" = ซ่อนถึงวันถัดไป (เวลาไทย)
+// ผู้ชมภายนอก/โหมดดูในสิทธิ์ผู้อื่นไม่ขึ้น · แอดมินดูสรุปที่ /portal-reviews.html
+export const REVIEW_COMMENT_MAX = 1000;
+const reviewReady = new WeakSet();
+async function ensureReviewTable(env) {
+  if (reviewReady.has(env.DB)) return;
+  await env.DB.prepare(`CREATE TABLE IF NOT EXISTS portal_reviews (
+    user_id INTEGER PRIMARY KEY,
+    rating INTEGER,
+    comment TEXT,
+    snoozed_until TEXT,
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    updated_at TEXT NOT NULL DEFAULT (datetime('now')))`).run();
+  reviewReady.add(env.DB);
+}
+
+async function reviewPrompt(env, user) {
+  if (user.impersonator || !user.role || user.role === "viewer") return false;
+  await ensureReviewTable(env);
+  const row = await env.DB.prepare("SELECT rating, snoozed_until FROM portal_reviews WHERE user_id = ?").bind(user.id).first();
+  if (!row) return true;
+  if (row.rating) return false;
+  return !row.snoozed_until || row.snoozed_until < bangkokToday();
+}
+
+async function handleReview(request, env) {
+  const user = await getCurrentUser(request, env);
+  if (!user) return jsonResponse({ error: "กรุณาเข้าสู่ระบบ" }, 401);
+  if (user.impersonator) return jsonResponse({ error: "โหมดดูในสิทธิ์ผู้อื่นรีวิวไม่ได้" }, 403);
+  if (!user.role || user.role === "viewer") return jsonResponse({ error: "บัญชีนี้รีวิวไม่ได้" }, 403);
+  let body = {};
+  try { body = await request.json(); } catch { /* */ }
+  await ensureReviewTable(env);
+  if (body.later) {
+    await env.DB.prepare(`INSERT INTO portal_reviews (user_id, snoozed_until) VALUES (?, ?)
+      ON CONFLICT(user_id) DO UPDATE SET snoozed_until = excluded.snoozed_until, updated_at = datetime('now')
+      WHERE portal_reviews.rating IS NULL`).bind(user.id, bangkokToday()).run();
+    return jsonResponse({ ok: true });
+  }
+  const rating = Number(body.rating);
+  if (!Number.isInteger(rating) || rating < 1 || rating > 5) return jsonResponse({ error: "กรุณาให้ดาว 1–5 ดวง" }, 400);
+  const comment = String(body.comment ?? "").replace(/\r\n?/g, "\n").replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, "").trim();
+  if (comment.length > REVIEW_COMMENT_MAX) return jsonResponse({ error: `ข้อความไม่เกิน ${REVIEW_COMMENT_MAX} ตัวอักษร` }, 400);
+  await env.DB.prepare(`INSERT INTO portal_reviews (user_id, rating, comment, snoozed_until) VALUES (?, ?, ?, NULL)
+    ON CONFLICT(user_id) DO UPDATE SET rating = excluded.rating, comment = excluded.comment, snoozed_until = NULL, updated_at = datetime('now')`)
+    .bind(user.id, rating, comment || null).run();
+  return jsonResponse({ ok: true }, 201);
+}
+
+async function handleReviewList(request, env) {
+  const user = await getCurrentUser(request, env);
+  if (!user) return jsonResponse({ error: "กรุณาเข้าสู่ระบบ" }, 401);
+  if (!isAdmin(user)) return jsonResponse({ error: "เฉพาะผู้ดูแลระบบ" }, 403);
+  await ensureReviewTable(env);
+  const s = await env.DB.prepare(`SELECT COUNT(*) AS n, AVG(rating) AS avg,
+    SUM(rating = 1) AS s1, SUM(rating = 2) AS s2, SUM(rating = 3) AS s3, SUM(rating = 4) AS s4, SUM(rating = 5) AS s5
+    FROM portal_reviews WHERE rating IS NOT NULL`).first();
+  const { results: items = [] } = await env.DB.prepare(`SELECT r.rating, r.comment, r.updated_at, u.full_name
+    FROM portal_reviews r LEFT JOIN users u ON u.id = r.user_id WHERE r.rating IS NOT NULL ORDER BY r.updated_at DESC LIMIT 1000`).all();
+  const count = Number(s?.n || 0);
+  return jsonResponse({
+    count, average: count ? Math.round(Number(s.avg) * 100) / 100 : 0,
+    stars: [1, 2, 3, 4, 5].map((k) => Number(s?.["s" + k] || 0)),
+    items,
+  }, 200, { "Cache-Control": "no-store" });
 }
 
 // ---------- งานของฉันวันนี้ (การ์ดใน portal) ----------
@@ -333,5 +403,7 @@ export async function handlePortalRoute(request, env, pathname, method, deps) {
   if (pathname === "/api/portal/today" && method === "GET") return handleToday(request, env);
   if (pathname === "/api/portal/weather" && method === "GET") return handleWeather(request, env, url);
   if (pathname === "/api/portal/bank-links") return handleBankLinks(request, env, method);
+  if (pathname === "/api/portal/review" && method === "POST") return handleReview(request, env);
+  if (pathname === "/api/portal/reviews" && method === "GET") return handleReviewList(request, env);
   return null;
 }

@@ -205,6 +205,29 @@ button.wd{width:100%;border:0;font:inherit;color:inherit;text-align:left;cursor:
   .calsheet.on .sheet{transform:translate(-50%,-50%);opacity:1}
   .calsheet .grab{display:none}
 }
+/* popup รีวิวระบบ */
+.rv{position:fixed;inset:0;z-index:70;display:grid;place-items:center;padding:20px;visibility:hidden}
+.rv.on{visibility:visible}
+.rv .bg{position:absolute;inset:0;background:rgba(14,18,40,.35);opacity:0;transition:opacity .3s var(--ease)}
+.rv.on .bg{opacity:1}
+.rv .card{position:relative;width:min(380px,100%);border-radius:26px;padding:22px 20px 18px;text-align:center;background:linear-gradient(160deg,rgba(255,255,255,.96),rgba(246,248,253,.9));
+  box-shadow:0 24px 60px rgba(27,33,96,.25);transform:translateY(16px) scale(.96);opacity:0;transition:transform .35s var(--ease),opacity .3s var(--ease)}
+.rv.on .card{transform:none;opacity:1}
+.rv h2{margin:0 0 4px;font-size:19px}.rv p{margin:0 0 14px;color:var(--muted);font-size:14px;line-height:1.5}
+.rv .stars{display:flex;justify-content:center;gap:6px;margin:4px 0 6px}
+.rv .stars button{border:0;background:none;padding:2px;cursor:pointer;line-height:0;border-radius:10px}
+.rv .stars svg{width:38px;height:38px;fill:#dfe2ee;transition:fill .15s,transform .15s var(--ease)}
+.rv .stars button.on svg{fill:#f5b301}.rv .stars button:active svg{transform:scale(.85)}
+.rv .stars button:focus-visible{box-shadow:0 0 0 3px #4a5cdc}
+.rv .lbl{min-height:20px;font-size:13px;color:var(--ink-2);margin-bottom:10px}
+.rv textarea{width:100%;min-height:84px;resize:vertical;padding:10px 12px;border-radius:14px;border:1px solid #dde1ee;background:#fff;font:inherit;font-size:16px;color:var(--ink);outline:none}
+.rv textarea:focus{border-color:#8f9be6;box-shadow:0 0 0 3px rgba(74,92,220,.12)}
+.rv .err{color:var(--red);font-size:13px;min-height:18px;margin-top:6px}
+.rv .acts{display:flex;gap:10px;margin-top:8px}
+.rv .acts button{flex:1;font:inherit;font-size:15px;font-weight:700;padding:11px;border-radius:14px;border:0;cursor:pointer}
+.rv .later{background:rgba(27,33,96,.07);color:var(--ink-2)}
+.rv .send{background:linear-gradient(180deg,#4a5cdc,#2c3aa6);color:#fff}.rv .send:disabled{opacity:.45;cursor:default}
+@media (prefers-reduced-motion:reduce){.rv .card,.rv .bg{transition:none}}
 </style>
 <link rel="stylesheet" href="/css/work-calendar.css">
 </head>
@@ -254,10 +277,23 @@ button.wd{width:100%;border:0;font:inherit;color:inherit;text-align:left;cursor:
   <iframe id="frameView" title="ระบบโรงเรียน" allow="clipboard-write; fullscreen; camera; web-share; publickey-credentials-get *; publickey-credentials-create *"></iframe>
   <div class="pad"></div>
 </div>
+<div class="rv" id="review" aria-hidden="true">
+  <div class="bg"></div>
+  <form class="card" id="reviewForm" role="dialog" aria-modal="true" aria-labelledby="reviewTitle">
+    <h2 id="reviewTitle">รีวิวการใช้งานระบบ</h2>
+    <p id="reviewLead">ระบบโรงเรียนใช้งานเป็นอย่างไรบ้าง ให้ดาวและบอกเราหน่อย</p>
+    <div class="stars" id="reviewStars" role="radiogroup" aria-label="ให้ดาว"></div>
+    <div class="lbl" id="reviewLbl"></div>
+    <textarea id="reviewText" maxlength="1000" placeholder="ความคิดเห็นเพิ่มเติม (ไม่บังคับ)" aria-label="ความคิดเห็นเพิ่มเติม"></textarea>
+    <div class="err" id="reviewErr" role="alert"></div>
+    <div class="acts"><button class="later" type="button" id="reviewLater">ไว้ทีหลัง</button><button class="send" type="submit" id="reviewSend" disabled>ส่งรีวิว</button></div>
+  </form>
+</div>
 <div class="menu-bg" id="menuBg"></div>
 <div class="menu" id="menu" role="menu" aria-label="บัญชีของฉัน">
   <div class="me"><span class="avatar" id="menuAvatar" aria-hidden="true"></span><div><b id="menuName"></b><small id="menuRole"></small></div></div>
   <a href="/bank-links.html" id="bankLinks" role="menuitem" hidden><svg viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></svg>จับคู่บัญชีธนาคาร<span id="bankReqN" class="reqn" hidden></span></a>
+  <a href="/portal-reviews.html" id="reviewLink" role="menuitem" hidden><svg viewBox="0 0 24 24"><path d="m12 3 2.7 5.6 6.1.8-4.5 4.2 1.1 6-5.4-2.9-5.4 2.9 1.1-6-4.5-4.2 6.1-.8Z"/></svg>ผลรีวิวระบบ</a>
   <button class="item" id="avatarPick" type="button" role="menuitem" hidden><svg viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1Z"/><circle cx="12" cy="13.5" r="3.5"/></svg><span id="avatarPickText">ใส่รูปโปรไฟล์</span></button>
   <button class="item" id="avatarDel" type="button" role="menuitem" hidden><svg viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>ลบรูปโปรไฟล์</button>
   <input type="file" id="avatarFile" accept="image/*" hidden>
@@ -574,6 +610,30 @@ pa:'M24 6h16a3 3 0 0 1 3 3v3h7a4 4 0 0 1 4 4v38a4 4 0 0 1-4 4H14a4 4 0 0 1-4-4V1
   }
   var festPreview=(location.search.match(/[?&]festival=([a-z]+)/)||[])[1];
 
+  // popup รีวิวระบบ: ขึ้นจนกว่าจะส่ง · "ไว้ทีหลัง" = ซ่อนถึงวันถัดไป (เซิร์ฟเวอร์จำ, /api/portal/review)
+  function openReview(){
+    var box=$('review'),stars=$('reviewStars'),rating=0,busy=false,LBL=['','ควรปรับปรุงมาก','ควรปรับปรุง','พอใช้','ดี','ดีมาก'];
+    var STAR='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2.5 2.9 5.9 6.5.9-4.7 4.6 1.1 6.5L12 17.3l-5.8 3.1 1.1-6.5-4.7-4.6 6.5-.9Z"/></svg>';
+    stars.innerHTML=[1,2,3,4,5].map(function(n){return '<button type="button" role="radio" aria-checked="false" aria-label="'+n+' ดาว" data-n="'+n+'">'+STAR+'</button>'}).join('');
+    function paint(n){stars.querySelectorAll('button').forEach(function(b){var on=Number(b.dataset.n)<=n;b.classList.toggle('on',on);b.setAttribute('aria-checked',Number(b.dataset.n)===rating?'true':'false')});$('reviewLbl').textContent=LBL[n]||''}
+    stars.querySelectorAll('button').forEach(function(b){
+      b.onclick=function(){rating=Number(b.dataset.n);paint(rating);$('reviewSend').disabled=false;$('reviewErr').textContent=''};
+      b.onmouseenter=function(){paint(Number(b.dataset.n))};
+    });
+    stars.onmouseleave=function(){paint(rating)};
+    function close(){box.classList.remove('on');box.setAttribute('aria-hidden','true')}
+    function send(body){busy=true;$('reviewSend').disabled=true;$('reviewLater').disabled=true;
+      return fetch('/api/portal/review',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})
+        .then(function(r){return r.json().catch(function(){return {}}).then(function(d){if(!r.ok)throw new Error(d.error||'ส่งไม่สำเร็จ');return d})})
+        .finally(function(){busy=false;$('reviewLater').disabled=false;$('reviewSend').disabled=!rating})}
+    $('reviewLater').onclick=function(){if(busy)return;close();send({later:true}).catch(function(){})};
+    $('reviewForm').onsubmit=function(e){e.preventDefault();if(busy||!rating)return;
+      send({rating:rating,comment:$('reviewText').value}).then(function(){
+        $('reviewForm').innerHTML='<h2>ขอบคุณสำหรับรีวิว</h2><p style="margin:0">ความคิดเห็นของคุณช่วยให้ระบบดีขึ้น</p>';setTimeout(close,1600);
+      }).catch(function(err){$('reviewErr').textContent=err.message})};
+    box.classList.add('on');box.setAttribute('aria-hidden','false');
+  }
+
   fetch('/api/portal/apps',{credentials:'same-origin',cache:'no-store'}).then(function(r){
     if(r.status===401){location.replace('/login.html?next=%2Fportal.html');throw 0;}
     return r.json();
@@ -585,6 +645,8 @@ pa:'M24 6h16a3 3 0 0 1 3 3v3h7a4 4 0 0 1 4 4v38a4 4 0 0 1-4 4H14a4 4 0 0 1-4-4V1
     showAvatar(u.avatar);
     $('menuName').textContent=u.full_name||'';$('menuRole').textContent=ROLE[u.role]||u.role||'';
     if(u.superadmin){$('bankLinks').hidden=false;if(d.bank_requests>0){$('bankReqN').textContent=d.bank_requests;$('bankReqN').hidden=false;$('avatarBtn').classList.add('alert');$('avatarBtn').setAttribute('aria-label','บัญชีของฉัน · มีคำขอใช้ระบบธนาคารรออนุมัติ')}}
+    if(d.review_admin)$('reviewLink').hidden=false;
+    if(d.review_prompt)setTimeout(openReview,1200);
     startFestival(festPreview&&FX[festPreview]?{key:festPreview,name:'ตัวอย่างธีม'}:d.festival);
     var apps=d.apps||{};
     allowed=APPS.filter(function(a){return a.key!=='evaluate'&&apps[a.key]});render();
