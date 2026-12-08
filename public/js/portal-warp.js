@@ -202,7 +202,7 @@
       var tx = W * (0.2 + Math.random() * 0.6), ty = H * (0.2 + Math.random() * 0.6), a = Math.atan2(ty - y, tx - x), sp = 25 + Math.random() * 70;
       var c = HUES[Math.floor(Math.random() * HUES.length)];
       var kind = KINDS[Math.floor(Math.random() * KINDS.length)];
-      objs.push({ x: x, y: y, r: r, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, c: c, kind: kind, star: kind === "star", ring: kind === "saturn", ph: Math.random() * 6, rot: Math.random() * 6, vr: (Math.random() - 0.5) * (kind === "rock" ? 2 : 0.3) });
+      objs.push({ x: x, y: y, r: r, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, c: c, kind: kind, star: kind === "star", ring: kind === "saturn", ph: Math.random() * 6, rot: Math.random() * 6, vr: 0 });
     }
     function hud() {
       g.querySelector(".t").textContent = Math.ceil(timeLeft);
@@ -266,25 +266,51 @@
       hud();
     }
     // วาดดาว/ดาวเคราะห์หนึ่งดวงที่รัศมี r (ภาพจริงถ้าโหลดแล้ว)
+    // แสงเรืองแบบบวกค่า (additive) รอบจุด x,y
+    function glow(x, y, r0, r1, rgb, a) {
+      var gr = ctx.createRadialGradient(x, y, r0, x, y, r1);
+      gr.addColorStop(0, "rgba(" + rgb + "," + a + ")"); gr.addColorStop(1, "rgba(" + rgb + ",0)");
+      ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(x, y, r1, 0, 7); ctx.fill();
+    }
+    // วาดดาว/ดาวเคราะห์หนึ่งดวงที่รัศมี r (ภาพจริงถ้าโหลดแล้ว) · แสงหลักมาจากซ้ายบนตามภาพ ไม่หมุนดาวเคราะห์ให้แสงไม่เพี้ยน
     function body(o, r) {
-      var c = o.c, im = SPR[o.kind];
+      var c = o.c, im = SPR[o.kind], op = ctx.globalCompositeOperation;
       if (o.star) {
-        var gr = ctx.createRadialGradient(o.x, o.y, 0, o.x, o.y, r * 1.8);
-        gr.addColorStop(0, "#fff"); gr.addColorStop(0.3, "rgba(" + c + ",.95)"); gr.addColorStop(0.55, "rgba(" + c + ",.3)"); gr.addColorStop(1, "rgba(" + c + ",0)");
-        ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(o.x, o.y, r * 1.8, 0, 7); ctx.fill();
-        // แฉกแสงดาว
-        ctx.save(); ctx.translate(o.x, o.y); ctx.rotate(o.rot * 0.2); ctx.fillStyle = "rgba(255,255,255,.4)";
-        for (var s = 0; s < 2; s++) { ctx.rotate(Math.PI / 2); ctx.fillRect(-r * 3.2, -0.5, r * 6.4, 1); }
+        ctx.globalCompositeOperation = "lighter";
+        glow(o.x, o.y, 0, r * 3.2, c, 0.18);
+        glow(o.x, o.y, r * 0.2, r * 1.5, c, 0.75);
+        glow(o.x, o.y, 0, r * 0.55, "255,255,255", 1);
+        // แฉกแสง (diffraction spikes) จางที่ปลาย
+        ctx.save(); ctx.translate(o.x, o.y);
+        for (var s = 0; s < 4; s++) {
+          ctx.rotate(Math.PI / 2);
+          var lg = ctx.createLinearGradient(0, 0, r * 3.4, 0);
+          lg.addColorStop(0, "rgba(255,255,255,.55)"); lg.addColorStop(1, "rgba(" + c + ",0)");
+          ctx.fillStyle = lg; ctx.fillRect(0, -0.6, r * 3.4, 1.2);
+        }
         ctx.restore();
-      } else if (ready(im)) {
+        ctx.globalCompositeOperation = op;
+        return;
+      }
+      if (ready(im)) {
         var k = o.kind === "saturn" ? 3.3 : o.kind === "rock" ? 1.15 : 1;
-        ctx.save(); ctx.translate(o.x, o.y); ctx.rotate(o.rot);
-        ctx.drawImage(im, -r * k, -r * k, r * k * 2, r * k * 2);
-        ctx.restore();
+        if (o.kind === "lava") { ctx.globalCompositeOperation = "lighter"; glow(o.x, o.y, r * 0.8, r * 1.5, "255,90,20", 0.35); ctx.globalCompositeOperation = op; }
+        ctx.drawImage(im, o.x - r * k, o.y - r * k, r * k * 2, r * k * 2);
+        // ชั้นบรรยากาศเรืองบาง ๆ ฝั่งรับแสง
+        if (o.kind === "earth" || o.kind === "ice") { ctx.globalCompositeOperation = "lighter"; glow(o.x - r * 0.15, o.y - r * 0.15, r * 0.92, r * 1.12, "110,170,255", 0.35); ctx.globalCompositeOperation = op; }
       } else {
         var pg = ctx.createRadialGradient(o.x - r * 0.4, o.y - r * 0.4, r * 0.1, o.x, o.y, r);
         pg.addColorStop(0, "rgb(" + c + ")"); pg.addColorStop(1, "rgb(" + c.map(function (v) { return v * 0.3 | 0; }) + ")");
         ctx.fillStyle = pg; ctx.beginPath(); ctx.arc(o.x, o.y, r, 0, 7); ctx.fill();
+      }
+      // แสงสะท้อนจากจานก๊าซของหลุมดำ: ด้านที่หันเข้าหาหลุมดำสว่างอมฟ้าเมื่ออยู่ใกล้
+      if (player) {
+        var dx = player.x - o.x, dy = player.y - o.y, d = Math.hypot(dx, dy) || 1, near = Math.max(0, 1 - d / (player.r * 9));
+        if (near > 0.02) {
+          ctx.save(); ctx.beginPath(); ctx.arc(o.x, o.y, r, 0, 7); ctx.clip(); ctx.globalCompositeOperation = "lighter";
+          glow(o.x + dx / d * r, o.y + dy / d * r, 0, r * 1.3, "120,170,255", 0.55 * near);
+          ctx.restore();
+        }
       }
     }
     function draw(dt) {
@@ -308,16 +334,30 @@
       }
       objs.forEach(function (o) {
         o.ph += dt * 3; o.rot += o.vr * dt;
+        // กินไม่ได้ (ใหญ่กว่า) = เรืองแสงสีแดงกระพริบรอบดวง
+        if (o.r > player.r * 1.05) {
+          var pulse = 0.5 + 0.5 * Math.sin(o.ph * 1.7), op = ctx.globalCompositeOperation;
+          ctx.globalCompositeOperation = "lighter";
+          glow(o.x, o.y, o.r * (o.star ? 0.4 : 0.85), o.r * (o.star ? 2.6 : 1.9), "255,40,30", 0.25 + 0.45 * pulse);
+          ctx.globalCompositeOperation = op;
+        }
         body(o, o.r);
-        if (o.r > player.r * 1.05) { ctx.strokeStyle = "rgba(255,60,60," + (0.55 + 0.3 * Math.sin(o.ph)) + ")"; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(o.x, o.y, o.r * (o.star ? 1.3 : 1) + 5, 0, 7); ctx.stroke(); }
       });
-      // หลุมดำของผู้เล่น: ภาพจานก๊าซหมุน + แกนดำ + ขอบส้ม
-      var R = player.r * 4;
+      // หลุมดำของผู้เล่น: แสงเรืองของจานก๊าซ + ภาพจานหมุน + ขอบฟ้าเหตุการณ์ดำสนิท (ไม่มีเส้นขอบ)
+      var R = player.r * 4, op2 = ctx.globalCompositeOperation;
+      ctx.globalCompositeOperation = "lighter";
+      glow(player.x, player.y, player.r, R * 0.75, "70,120,255", 0.22);
+      ctx.globalCompositeOperation = op2;
       ctx.save(); ctx.translate(player.x, player.y); ctx.rotate(spin);
       if (img.complete) ctx.drawImage(img, -R / 2, -R / 2, R, R);
       ctx.restore();
-      ctx.fillStyle = "#000"; ctx.beginPath(); ctx.arc(player.x, player.y, player.r * 0.8, 0, 7); ctx.fill();
-      ctx.strokeStyle = "rgba(255,170,70,.9)"; ctx.lineWidth = Math.max(1.2, player.r * 0.07); ctx.stroke();
+      var hz = ctx.createRadialGradient(player.x, player.y, player.r * 0.6, player.x, player.y, player.r * 0.95);
+      hz.addColorStop(0, "#000"); hz.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = hz; ctx.beginPath(); ctx.arc(player.x, player.y, player.r * 0.95, 0, 7); ctx.fill();
+      // ขอบจอมืดลงเล็กน้อย (vignette)
+      var vg = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.45, W / 2, H / 2, Math.max(W, H) * 0.75);
+      vg.addColorStop(0, "rgba(0,0,0,0)"); vg.addColorStop(1, "rgba(0,0,0,.55)");
+      ctx.fillStyle = vg; ctx.fillRect(0, 0, W, H);
     }
     // กดค้างแล้วเข้าเกมทันที (ไม่มีการ์ดแนะนำ)
     reset();

@@ -6,11 +6,18 @@
 
 ## การอัปเดตรายครั้ง — เริ่ม 8 พฤศจิกายน 2569
 
-**แพทช์ล่าสุด: 1.7.11**
+**แพทช์ล่าสุด: 1.7.12**
 
 ตั้งแต่เริ่มใช้กติกานี้ ทุกชุดการแก้ไขที่เสร็จและ merge หรือ push เข้าสาขาหลักต้องเพิ่มเลขแพทช์ทันที
 งานเล็กและกลางเพิ่มเลขส่วนที่สาม ส่วนงานใหญ่เพิ่มเลขส่วนที่สองและเริ่มเลขย่อยใหม่
 ยังสรุปรวมทุกแพทช์รายสัปดาห์จันทร์–อาทิตย์ตามเวลาไทย โดยเก็บประวัติฐาน 1.0 ด้านล่างไว้ตามเดิม
+
+### Patch 1.7.12 — 8 ธันวาคม 2569
+
+- **ขนาด:** เล็ก (ทุกระบบ — `portal-warp.js`)
+- มินิเกมหลุมดำกินดาว แสงสมจริงขึ้น: ดาวฤกษ์ใช้แสงแบบบวกค่า (โคโรนา + แกนขาว + แฉกแสงจางปลาย) · ดาวลาวาเรืองส้ม · ชั้นบรรยากาศเรืองบนโลก/ดาวน้ำแข็ง · ด้านที่หันเข้าหาหลุมดำได้แสงสะท้อนสีฟ้าจากจานก๊าซเมื่ออยู่ใกล้ · หลุมดำมีแสงเรืองรอบ ขอบฟ้าเหตุการณ์ดำนุ่ม · ขอบจอมืดลงเล็กน้อย · ไม่หมุนดาวเคราะห์เพื่อให้ทิศแสงคงที่
+- ลบเส้นขอบแดง/ส้มทั้งหมด (ขอบแดงของที่ใหญ่กว่า, ขอบส้มของหลุมดำ) → ของที่กินไม่ได้เรืองแสงสีแดงกระพริบแทน
+- PR: [students-report#71](https://github.com/SATTASAI/students-report/pull/71) · [publicservice#47](https://github.com/SATTASAI/publicservice/pull/47) · [bpdactivity#22](https://github.com/SATTASAI/bpdactivity/pull/22) · [school-notify#31](https://github.com/SATTASAI/school-notify/pull/31) · [teaching-media#17](https://github.com/SATTASAI/teaching-media/pull/17) · [evaluatesystem#15](https://github.com/SATTASAI/evaluatesystem/pull/15) · [school-bank-appsscript#36](https://github.com/SATTASAI/school-bank-appsscript/pull/36) · ธนาคาร merge main เข้า `migration/cloudflare-ui-parity` แล้ว
 
 ### Patch 1.7.11 — 8 ธันวาคม 2569
 
