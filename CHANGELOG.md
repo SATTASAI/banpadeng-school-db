@@ -6,11 +6,22 @@
 
 ## การอัปเดตรายครั้ง — เริ่ม 8 พฤศจิกายน 2569
 
-**แพทช์ล่าสุด: 1.7.12**
+**แพทช์ล่าสุด: 1.7.14**
 
 ตั้งแต่เริ่มใช้กติกานี้ ทุกชุดการแก้ไขที่เสร็จและ merge หรือ push เข้าสาขาหลักต้องเพิ่มเลขแพทช์ทันที
 งานเล็กและกลางเพิ่มเลขส่วนที่สาม ส่วนงานใหญ่เพิ่มเลขส่วนที่สองและเริ่มเลขย่อยใหม่
 ยังสรุปรวมทุกแพทช์รายสัปดาห์จันทร์–อาทิตย์ตามเวลาไทย โดยเก็บประวัติฐาน 1.0 ด้านล่างไว้ตามเดิม
+
+### Patch 1.7.14 — 8 ธันวาคม 2569
+
+- **ขนาด:** กลาง (ทุกระบบ — `portal-warp.js`)
+- วาร์ปละเอียดขึ้น: องค์ประกอบบนจอ (การ์ด ปุ่ม รูป หัวข้อ ข้อความ ฯลฯ สูงสุด 90 ชิ้น ไม่รวม inline) แยกออกทีละชิ้น ชิ้นที่ใกล้หลุมดำถูกดูดก่อน แต่ละชิ้นยืดเป็นเส้นตามแนวดึง หมุนวน สว่างขึ้นแล้วหายเข้าหลุมดำ (Web Animations) · พื้นหลังของหน้าบิดเบี้ยวรอบหลุมดำ (เลนส์ความโน้มถ่วง — SVG `feDisplacementMap` จาก map ที่วาดด้วย canvas) แล้วหดหมุนตาม · ยาวเท่าเดิม ~0.7 วินาที · กลับด้วย Back แล้วคืนหน้าเดิม
+- PR: [students-report#72](https://github.com/SATTASAI/students-report/pull/72) · [publicservice#48](https://github.com/SATTASAI/publicservice/pull/48) · [bpdactivity#23](https://github.com/SATTASAI/bpdactivity/pull/23) · [school-notify#32](https://github.com/SATTASAI/school-notify/pull/32) · [teaching-media#18](https://github.com/SATTASAI/teaching-media/pull/18) · [evaluatesystem#16](https://github.com/SATTASAI/evaluatesystem/pull/16) · [school-bank-appsscript#38](https://github.com/SATTASAI/school-bank-appsscript/pull/38) · ธนาคาร merge main เข้า `migration/cloudflare-ui-parity` แล้ว
+
+### Patch 1.7.13 — 8 ธันวาคม 2569
+
+- **ขนาด:** กลาง (ธนาคาร — `cloudflare/wrangler.jsonc`)
+- แก้หลุมดำไม่ขึ้นในหน้าธนาคาร: `run_worker_first` มีแค่ `/api/*` หน้า `/` จึงถูกเสิร์ฟจากไฟล์ static ตรง ๆ ไม่ผ่าน worker → HTMLRewriter ไม่ได้ใส่ `portal-warp.js` (รวมถึง `portal-boot.css` ของแพทช์ 1.7.1 ที่ซ่อนหน้าล็อกอินเดิม) · เพิ่ม `/` และ `/index.html` ใน `run_worker_first` + เทสต์ ([school-bank-appsscript#37](https://github.com/SATTASAI/school-bank-appsscript/pull/37)) · merge เข้า `migration/cloudflare-ui-parity` แล้ว
 
 ### Patch 1.7.12 — 8 ธันวาคม 2569
 
