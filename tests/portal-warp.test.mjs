@@ -39,6 +39,8 @@ test("portal-warp.js: เฉพาะ PC · ไม่แสดงในกรอ
   // ฉาก/ดาวเคราะห์ภาพจริงของเกม โหลดจาก system เฉพาะตอนเปิดเกม และต้องมีไฟล์ครบ
   assert.ok(js.includes('ART = "https://system.banpadengschool.ac.th/img/warp-game/"'));
   for (const k of ["bg", "earth", "jupiter", "ice", "lava", "moon", "saturn", "rock"]) assert.ok(existsSync(new URL(`../public/img/warp-game/${k}.webp`, import.meta.url)), k);
+  // แสงเกม: ไม่มีเส้นขอบ · ของที่กินไม่ได้เรืองแดงกระพริบ (additive glow)
+  assert.ok(!js.includes("strokeStyle") && js.includes('"255,40,30"') && js.includes('globalCompositeOperation = "lighter"'));
   // หลุมดำ: ท้องฟ้ามืด + ดาว + จานก๊าซสีน้ำเงินหมุนวน (เอียง) + ขอบฟ้าเหตุการณ์ + วงแหวน/จุดแสงสีส้ม
   for (const c of ['class="space"', 'class="stars"', 'class="tilt"', 'class="arms"', 'data:image/webp;base64,', 'class="core"', 'class="gl g1"']) assert.ok(js.includes(c), c);
 });
