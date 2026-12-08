@@ -33,7 +33,9 @@ test("portal-warp.js: เฉพาะ PC · ไม่แสดงในกรอ
   assert.ok(js.includes("Math.abs(dx) + Math.abs(dy) < 5") && js.includes('else if (e.type === "pointerup") warp();'));
   // กดค้าง 0.7 วินาที (ไม่ขยับ) = เปิดมินิเกมหลุมดำกินดาว · ปล่อยหลังกดค้างไม่วาร์ป
   assert.ok(js.includes("hold = setTimeout(function () { held = true; openGame(); }, 700);") && js.includes("if (held) { held = false; return; }"));
-  assert.ok(js.includes("function openGame()") && js.includes("หลุมดำกินดาว") && js.includes('e.key === "Escape"'));
+  assert.ok(js.includes("function openGame()") && js.includes('e.key === "Escape"'));
+  // กดค้างแล้วเล่นทันที ไม่มีการ์ดเริ่มเล่น
+  assert.ok(js.includes("    reset();\n") && !js.includes("เริ่มเล่น"));
   // ฉาก/ดาวเคราะห์ภาพจริงของเกม โหลดจาก system เฉพาะตอนเปิดเกม และต้องมีไฟล์ครบ
   assert.ok(js.includes('ART = "https://system.banpadengschool.ac.th/img/warp-game/"'));
   for (const k of ["bg", "earth", "jupiter", "ice", "lava", "moon", "saturn", "rock"]) assert.ok(existsSync(new URL(`../public/img/warp-game/${k}.webp`, import.meta.url)), k);

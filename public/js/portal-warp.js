@@ -186,6 +186,7 @@
       for (var i = 0; i < 14; i++) spawn(true);
       hud();
       var p = g.querySelector(".panel"); if (p) p.remove();
+      cv.style.cursor = "";
       last = performance.now();
       cancelAnimationFrame(raf); raf = requestAnimationFrame(loop);
     }
@@ -318,14 +319,8 @@
       ctx.fillStyle = "#000"; ctx.beginPath(); ctx.arc(player.x, player.y, player.r * 0.8, 0, 7); ctx.fill();
       ctx.strokeStyle = "rgba(255,170,70,.9)"; ctx.lineWidth = Math.max(1.2, player.r * 0.07); ctx.stroke();
     }
-    var intro = document.createElement("div");
-    intro.className = "panel";
-    intro.innerHTML = "<h2>หลุมดำกินดาว</h2><p>เลื่อนเมาส์บังคับหลุมดำ · กินของที่เล็กกว่าเพื่อโต<br>หลบของที่ใหญ่กว่า (ขอบแดง) · รอบละ 60 วินาที</p><button type='button' class='again'>เริ่มเล่น</button><button type='button' class='ghost close'>ปิด</button>";
-    g.appendChild(intro);
-    // ฉากหลังระหว่างหน้าเริ่ม
-    (function idle() { if (!gameOn || player) return; draw(0.016); requestAnimationFrame(idle); })();
-    intro.querySelector(".again").onclick = reset;
-    intro.querySelector(".close").onclick = close;
+    // กดค้างแล้วเข้าเกมทันที (ไม่มีการ์ดแนะนำ)
+    reset();
   }
 
   function sync() {
