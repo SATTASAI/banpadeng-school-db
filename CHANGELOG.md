@@ -6,11 +6,18 @@
 
 ## การอัปเดตรายครั้ง — เริ่ม 8 พฤศจิกายน 2569
 
-**แพทช์ล่าสุด: 1.7.7**
+**แพทช์ล่าสุด: 1.7.8**
 
 ตั้งแต่เริ่มใช้กติกานี้ ทุกชุดการแก้ไขที่เสร็จและ merge หรือ push เข้าสาขาหลักต้องเพิ่มเลขแพทช์ทันที
 งานเล็กและกลางเพิ่มเลขส่วนที่สาม ส่วนงานใหญ่เพิ่มเลขส่วนที่สองและเริ่มเลขย่อยใหม่
 ยังสรุปรวมทุกแพทช์รายสัปดาห์จันทร์–อาทิตย์ตามเวลาไทย โดยเก็บประวัติฐาน 1.0 ด้านล่างไว้ตามเดิม
+
+### Patch 1.7.8 — 8 ธันวาคม 2569
+
+- **ขนาด:** กลาง (ทุกระบบ — system, grades, publicservice, activity, notify, teachingmedia, evaluate, ธนาคาร)
+- ประตูมิติลากวางได้: ลากหลุมดำไปวางตรงไหนก็ได้ (ขยับ ≥ 5px = ลาก ไม่วาร์ป) · จำตำแหน่งเป็นสัดส่วนจอในคุกกี้ `bpd_warp_pos` โดเมน `banpadengschool.ac.th` ใช้ตำแหน่งเดียวกันทุกระบบ · วาร์ปออกจากตำแหน่งที่วางไว้
+- หน้าตาหลุมดำแบบภาพตัวอย่างของผู้ใช้: ภาพจานก๊าซสีน้ำเงินหมุนวน (สร้างด้วย AI ผ่าน Magnific, ฝังเป็น WebP ~11KB ในสคริปต์) หมุนในระนาบเอียง + ขอบฟ้าเหตุการณ์ดำ วงแหวนส้มทอง จุดแสงวาบ ดาวระยิบ · ม่านวาร์ปโทนน้ำเงิน
+- PR (3 รอบ: ลากวาง → โทนน้ำเงิน → ภาพจริง): [students-report#65](https://github.com/SATTASAI/students-report/pull/65) · [publicservice#41](https://github.com/SATTASAI/publicservice/pull/41) · [bpdactivity#16](https://github.com/SATTASAI/bpdactivity/pull/16) · [school-notify#25](https://github.com/SATTASAI/school-notify/pull/25) · [teaching-media#11](https://github.com/SATTASAI/teaching-media/pull/11) · [evaluatesystem#9](https://github.com/SATTASAI/evaluatesystem/pull/9) · [school-bank-appsscript#30](https://github.com/SATTASAI/school-bank-appsscript/pull/30) · [students-report#66](https://github.com/SATTASAI/students-report/pull/66) · [publicservice#42](https://github.com/SATTASAI/publicservice/pull/42) · [bpdactivity#17](https://github.com/SATTASAI/bpdactivity/pull/17) · [school-notify#26](https://github.com/SATTASAI/school-notify/pull/26) · [teaching-media#12](https://github.com/SATTASAI/teaching-media/pull/12) · [evaluatesystem#10](https://github.com/SATTASAI/evaluatesystem/pull/10) · [school-bank-appsscript#31](https://github.com/SATTASAI/school-bank-appsscript/pull/31) · [students-report#67](https://github.com/SATTASAI/students-report/pull/67) · [publicservice#43](https://github.com/SATTASAI/publicservice/pull/43) · [bpdactivity#18](https://github.com/SATTASAI/bpdactivity/pull/18) · [school-notify#27](https://github.com/SATTASAI/school-notify/pull/27) · [teaching-media#13](https://github.com/SATTASAI/teaching-media/pull/13) · [evaluatesystem#11](https://github.com/SATTASAI/evaluatesystem/pull/11) · [school-bank-appsscript#32](https://github.com/SATTASAI/school-bank-appsscript/pull/32) · ธนาคาร merge main เข้า `migration/cloudflare-ui-parity` แล้ว
 
 ### Patch 1.7.7 — 8 ธันวาคม 2569
 
