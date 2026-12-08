@@ -1,0 +1,30 @@
+// ประตูมิติกลับ portal (เฉพาะ PC): ใส่สคริปต์ท้ายทุกหน้า HTML ของ office/ทะเบียนย้าย ยกเว้นหน้า portal/ล็อกอิน/ฟอร์มสาธารณะ
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { withPortalWarp } from "../src/index.js";
+
+test("withPortalWarp: ใส่สคริปต์เฉพาะหน้า HTML ที่ไม่ใช่ portal/ล็อกอิน/ฟอร์มสาธารณะ/API", () => {
+  const appended = [];
+  globalThis.HTMLRewriter = class { on(sel, h) { this.h = h; return this; } transform(r) { this.h.element({ append: (x) => appended.push(x) }); return r; } };
+  try {
+    const html = () => new Response("<body></body>", { headers: { "Content-Type": "text/html; charset=utf-8" } });
+    const go = (path, res = html(), method = "GET") => withPortalWarp(new Request(`https://system.banpadengschool.ac.th${path}`, { method }), res);
+    go("/dashboard.html"); go("/dmcreport/");
+    assert.equal(appended.length, 2);
+    for (const p of ["/", "/portal.html", "/login.html", "/logout.html", "/transfer-notice.html", "/privacy.html", "/api/portal/apps"]) go(p);
+    go("/js/app.js", new Response("x", { headers: { "Content-Type": "text/javascript" } }));
+    go("/dashboard.html", html(), "POST");
+    assert.equal(appended.length, 2);
+    assert.equal(appended[0], '<script src="/js/portal-warp.js" defer></script>');
+  } finally { delete globalThis.HTMLRewriter; }
+});
+
+test("portal-warp.js: เฉพาะ PC · ไม่แสดงในกรอบ/แอปที่ติดตั้ง · ไปหน้า portal · reduced-motion ไม่มีเอฟเฟกต์", () => {
+  const js = readFileSync(new URL("../public/js/portal-warp.js", import.meta.url), "utf8");
+  assert.ok(js.includes('matchMedia("(min-width:1024px) and (hover:hover) and (pointer:fine)")'));
+  assert.ok(js.includes("window.top !== window") && js.includes("display-mode: standalone"));
+  assert.ok(js.includes('var PORTAL = "https://system.banpadengschool.ac.th/portal.html"'));
+  assert.ok(js.includes("if (reduce.matches) { location.href = PORTAL; return; }"));
+  assert.ok(js.includes("attachShadow") && js.includes("document.documentElement.appendChild(host)"));
+});

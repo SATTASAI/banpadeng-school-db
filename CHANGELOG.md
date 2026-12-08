@@ -6,11 +6,18 @@
 
 ## การอัปเดตรายครั้ง — เริ่ม 8 พฤศจิกายน 2569
 
-**แพทช์ล่าสุด: 1.7.6**
+**แพทช์ล่าสุด: 1.7.7**
 
 ตั้งแต่เริ่มใช้กติกานี้ ทุกชุดการแก้ไขที่เสร็จและ merge หรือ push เข้าสาขาหลักต้องเพิ่มเลขแพทช์ทันที
 งานเล็กและกลางเพิ่มเลขส่วนที่สาม ส่วนงานใหญ่เพิ่มเลขส่วนที่สองและเริ่มเลขย่อยใหม่
 ยังสรุปรวมทุกแพทช์รายสัปดาห์จันทร์–อาทิตย์ตามเวลาไทย โดยเก็บประวัติฐาน 1.0 ด้านล่างไว้ตามเดิม
+
+### Patch 1.7.7 — 8 ธันวาคม 2569
+
+- **ขนาด:** กลาง (ทุกระบบ — system, grades, publicservice, activity, notify, teachingmedia, evaluate, ธนาคาร)
+- ประตูมิติกลับ portal (เฉพาะ PC: จอ ≥ 1024px + เมาส์): ปุ่มหลุมดำมุมซ้ายล่าง ชี้แล้วขึ้น "กลับสู่ portal" กดแล้วหน้าเว็บถูกดูดหมุนเข้าหลุมดำ (วาร์ป ~0.7 วินาที) แล้วไปหน้า portal · ไม่แสดงในกรอบ (iframe), แอปที่ติดตั้ง, ตอนพิมพ์, หน้า portal/ล็อกอิน/ฟอร์มสาธารณะ · ลดการเคลื่อนไหว = ไปทันที
+- สคริปต์ `portal-warp.js` สำเนาเดียวกันทุกรีโป (ต้นฉบับ `public/js/portal-warp.js`, Shadow DOM ไม่ชนสไตล์เดิม) · system ใส่ให้ทุกหน้า HTML ผ่าน HTMLRewriter (`withPortalWarp`) รวมทะเบียนย้าย `/dmcreport/` · ธนาคารใส่ผ่าน HTMLRewriter ของ worker ธนาคาร · ระบบอื่นใส่ `<script src="/portal-warp.js" defer>` ในหน้าหลัก
+- PR: [students-report#64](https://github.com/SATTASAI/students-report/pull/64) · [publicservice#40](https://github.com/SATTASAI/publicservice/pull/40) · [bpdactivity#15](https://github.com/SATTASAI/bpdactivity/pull/15) · [school-notify#24](https://github.com/SATTASAI/school-notify/pull/24) · [teaching-media#10](https://github.com/SATTASAI/teaching-media/pull/10) · [evaluatesystem#8](https://github.com/SATTASAI/evaluatesystem/pull/8) · [school-bank-appsscript#29](https://github.com/SATTASAI/school-bank-appsscript/pull/29)
 
 ### Patch 1.7.6 — 8 ธันวาคม 2569
 
