@@ -27,4 +27,9 @@ test("portal-warp.js: เฉพาะ PC · ไม่แสดงในกรอ
   assert.ok(js.includes('var PORTAL = "https://system.banpadengschool.ac.th/portal.html"'));
   assert.ok(js.includes("if (reduce.matches) { location.href = PORTAL; return; }"));
   assert.ok(js.includes("attachShadow") && js.includes("document.documentElement.appendChild(host)"));
+  // ลากวางได้ · จำตำแหน่งในคุกกี้ของโดเมนโรงเรียน (ใช้ร่วมทุกระบบ) · ลาก ≥5px ไม่นับเป็นการกด
+  assert.ok(js.includes('COOKIE = "bpd_warp_pos"') && js.includes("domain=banpadengschool.ac.th") && js.includes("setPointerCapture"));
+  assert.ok(js.includes("Math.abs(dx) + Math.abs(dy) < 5") && js.includes('else if (e.type === "pointerup") warp();'));
+  // หลุมดำ: ท้องฟ้ามืด + ดาว + จานก๊าซสีน้ำเงินหมุนวน (เอียง) + ขอบฟ้าเหตุการณ์ + วงแหวน/จุดแสงสีส้ม
+  for (const c of ['class="space"', 'class="stars"', 'class="tilt"', 'class="arms"', 'data:image/webp;base64,', 'class="core"', 'class="gl g1"']) assert.ok(js.includes(c), c);
 });
