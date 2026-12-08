@@ -6,11 +6,18 @@
 
 ## การอัปเดตรายครั้ง — เริ่ม 8 พฤศจิกายน 2569
 
-**แพทช์ล่าสุด: 1.7.9**
+**แพทช์ล่าสุด: 1.7.10**
 
 ตั้งแต่เริ่มใช้กติกานี้ ทุกชุดการแก้ไขที่เสร็จและ merge หรือ push เข้าสาขาหลักต้องเพิ่มเลขแพทช์ทันที
 งานเล็กและกลางเพิ่มเลขส่วนที่สาม ส่วนงานใหญ่เพิ่มเลขส่วนที่สองและเริ่มเลขย่อยใหม่
 ยังสรุปรวมทุกแพทช์รายสัปดาห์จันทร์–อาทิตย์ตามเวลาไทย โดยเก็บประวัติฐาน 1.0 ด้านล่างไว้ตามเดิม
+
+### Patch 1.7.10 — 8 ธันวาคม 2569
+
+- **ขนาด:** กลาง (ทุกระบบ — system, grades, publicservice, activity, notify, teachingmedia, evaluate, ธนาคาร)
+- มินิเกมหลุมดำกินดาว ภาพสมจริง: ฉากหลังอวกาศ (เนบิวลา/ดาราจักร ขยับตามหลุมดำเล็กน้อย) + ดาวเคราะห์ 7 แบบสร้างด้วย AI (Magnific) — โลก ดาวพฤหัส ดาวน้ำแข็ง ดาวลาวา ดวงจันทร์ ดาวมีวงแหวน อุกกาบาต (หมุน) · ดาวฤกษ์มีแฉกแสง · ของที่ถูกกินหมุนวนหดเข้าหลุมดำ · ของที่ใหญ่กว่าขอบแดงชัดขึ้น
+- ภาพเก็บที่ `public/img/warp-game/*.webp` (รวม ~80KB) ระบบอื่นโหลดจาก `https://system.banpadengschool.ac.th/img/warp-game/` เฉพาะตอนเปิดเกม · ยังโหลดไม่เสร็จ = วาดแบบเรียบง่ายแทน
+- PR: [students-report#69](https://github.com/SATTASAI/students-report/pull/69) · [publicservice#45](https://github.com/SATTASAI/publicservice/pull/45) · [bpdactivity#20](https://github.com/SATTASAI/bpdactivity/pull/20) · [school-notify#29](https://github.com/SATTASAI/school-notify/pull/29) · [teaching-media#15](https://github.com/SATTASAI/teaching-media/pull/15) · [evaluatesystem#13](https://github.com/SATTASAI/evaluatesystem/pull/13) · [school-bank-appsscript#34](https://github.com/SATTASAI/school-bank-appsscript/pull/34) · ธนาคาร merge main เข้า `migration/cloudflare-ui-parity` แล้ว
 
 ### Patch 1.7.9 — 8 ธันวาคม 2569
 

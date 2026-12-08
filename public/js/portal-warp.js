@@ -166,8 +166,13 @@
     g.innerHTML = '<canvas></canvas><div class="hud"><span>เวลา <b class="t">60</b></span><span>กินแล้ว <b class="n">0</b></span><span>ระดับ <b class="lv">1</b></span></div><button class="x" type="button" aria-label="ปิดเกม">×</button>';
     root.appendChild(g);
     var cv = g.querySelector("canvas"), ctx = cv.getContext("2d"), dpr = Math.min(2, devicePixelRatio || 1);
-    var W, H, img = new Image(), raf = 0, last = 0, timeLeft, eaten, level, player, objs, spawnT, mx, my, over, spin = 0;
+    var sucked = [], player = null, W, H, img = new Image(), raf = 0, last = 0, timeLeft, eaten, level, objs, spawnT, mx, my, over, spin = 0;
     img.src = "data:image/webp;base64," + DISK;
+    // ฉากและดาวเคราะห์ภาพสมจริง (สร้างด้วย AI) โหลดจาก system เฉพาะตอนเปิดเกม · ยังไม่โหลดเสร็จ = วาดแบบเรียบง่ายแทน
+    var ART = "https://system.banpadengschool.ac.th/img/warp-game/", SPR = {};
+    ["bg", "earth", "jupiter", "ice", "lava", "moon", "saturn", "rock"].forEach(function (k) { var im = new Image(); im.src = ART + k + ".webp"; SPR[k] = im; });
+    var KINDS = ["star", "star", "star", "earth", "jupiter", "ice", "lava", "moon", "saturn", "rock", "rock"];
+    function ready(im) { return im && im.complete && im.naturalWidth > 0; }
     var oldOverflow = document.documentElement.style.overflow;
     document.documentElement.style.overflow = "hidden";
     function size() { W = innerWidth; H = innerHeight; cv.width = W * dpr; cv.height = H * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0); }
@@ -177,7 +182,7 @@
       timeLeft = 60; eaten = 0; level = 1; over = false; spawnT = 0;
       mx = W / 2; my = H / 2;
       player = { x: W / 2, y: H / 2, r: 16 };
-      objs = [];
+      objs = []; sucked = [];
       for (var i = 0; i < 14; i++) spawn(true);
       hud();
       var p = g.querySelector(".panel"); if (p) p.remove();
@@ -195,7 +200,8 @@
       }
       var tx = W * (0.2 + Math.random() * 0.6), ty = H * (0.2 + Math.random() * 0.6), a = Math.atan2(ty - y, tx - x), sp = 25 + Math.random() * 70;
       var c = HUES[Math.floor(Math.random() * HUES.length)];
-      objs.push({ x: x, y: y, r: r, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, c: c, star: Math.random() < 0.45, ring: Math.random() < 0.25, ph: Math.random() * 6 });
+      var kind = KINDS[Math.floor(Math.random() * KINDS.length)];
+      objs.push({ x: x, y: y, r: r, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, c: c, kind: kind, star: kind === "star", ring: kind === "saturn", ph: Math.random() * 6, rot: Math.random() * 6, vr: (Math.random() - 0.5) * (kind === "rock" ? 2 : 0.3) });
     }
     function hud() {
       g.querySelector(".t").textContent = Math.ceil(timeLeft);
@@ -245,7 +251,7 @@
         o.x += o.vx * dt; o.y += o.vy * dt;
         if (o.r < player.r * 0.92 && d < player.r - o.r * 0.3) {
           player.r = Math.sqrt(player.r * player.r + o.r * o.r * 0.45);
-          eaten++; objs.splice(i, 1); continue;
+          eaten++; o.t = 0; sucked.push(objs.splice(i, 1)[0]); continue;
         }
         if (o.r > player.r * 1.05 && d < o.r + player.r * 0.55) { hud(); end(false); return; }
         if (o.x < -o.r * 3 - 60 || o.x > W + o.r * 3 + 60 || o.y < -o.r * 3 - 60 || o.y > H + o.r * 3 + 60) objs.splice(i, 1);
@@ -258,23 +264,51 @@
       }
       hud();
     }
+    // วาดดาว/ดาวเคราะห์หนึ่งดวงที่รัศมี r (ภาพจริงถ้าโหลดแล้ว)
+    function body(o, r) {
+      var c = o.c, im = SPR[o.kind];
+      if (o.star) {
+        var gr = ctx.createRadialGradient(o.x, o.y, 0, o.x, o.y, r * 1.8);
+        gr.addColorStop(0, "#fff"); gr.addColorStop(0.3, "rgba(" + c + ",.95)"); gr.addColorStop(0.55, "rgba(" + c + ",.3)"); gr.addColorStop(1, "rgba(" + c + ",0)");
+        ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(o.x, o.y, r * 1.8, 0, 7); ctx.fill();
+        // แฉกแสงดาว
+        ctx.save(); ctx.translate(o.x, o.y); ctx.rotate(o.rot * 0.2); ctx.fillStyle = "rgba(255,255,255,.4)";
+        for (var s = 0; s < 2; s++) { ctx.rotate(Math.PI / 2); ctx.fillRect(-r * 3.2, -0.5, r * 6.4, 1); }
+        ctx.restore();
+      } else if (ready(im)) {
+        var k = o.kind === "saturn" ? 3.3 : o.kind === "rock" ? 1.15 : 1;
+        ctx.save(); ctx.translate(o.x, o.y); ctx.rotate(o.rot);
+        ctx.drawImage(im, -r * k, -r * k, r * k * 2, r * k * 2);
+        ctx.restore();
+      } else {
+        var pg = ctx.createRadialGradient(o.x - r * 0.4, o.y - r * 0.4, r * 0.1, o.x, o.y, r);
+        pg.addColorStop(0, "rgb(" + c + ")"); pg.addColorStop(1, "rgb(" + c.map(function (v) { return v * 0.3 | 0; }) + ")");
+        ctx.fillStyle = pg; ctx.beginPath(); ctx.arc(o.x, o.y, r, 0, 7); ctx.fill();
+      }
+    }
     function draw(dt) {
       ctx.clearRect(0, 0, W, H);
       spin += dt * 0.9;
+      // ฉากหลังอวกาศ (ขยับตามหลุมดำเล็กน้อยให้มีมิติ)
+      if (ready(SPR.bg)) {
+        var bw = SPR.bg.naturalWidth, bh = SPR.bg.naturalHeight, sc = Math.max(W / bw, H / bh) * 1.08;
+        ctx.globalAlpha = 0.9;
+        ctx.drawImage(SPR.bg, (W - bw * sc) / 2 - (player ? (player.x - W / 2) * 0.04 : 0), (H - bh * sc) / 2 - (player ? (player.y - H / 2) * 0.04 : 0), bw * sc, bh * sc);
+        ctx.globalAlpha = 1;
+      }
+      if (!player) return;
+      // ของที่ถูกกิน: หมุนวนหดเข้าใจกลางหลุมดำ
+      for (var j = sucked.length - 1; j >= 0; j--) {
+        var q = sucked[j]; q.t += dt / 0.4;
+        if (q.t >= 1) { sucked.splice(j, 1); continue; }
+        var ang = Math.atan2(q.y - player.y, q.x - player.x) + dt * 9, dd = Math.hypot(q.x - player.x, q.y - player.y) * (1 - dt * 6);
+        q.x = player.x + Math.cos(ang) * dd; q.y = player.y + Math.sin(ang) * dd; q.rot += dt * 10;
+        ctx.globalAlpha = 1 - q.t; body(q, q.r * (1 - q.t * 0.8)); ctx.globalAlpha = 1;
+      }
       objs.forEach(function (o) {
-        var big = o.r > player.r * 1.05, c = o.c;
-        o.ph += dt * 3;
-        if (o.star) {
-          var gr = ctx.createRadialGradient(o.x, o.y, 0, o.x, o.y, o.r * 1.6);
-          gr.addColorStop(0, "#fff"); gr.addColorStop(0.4, "rgba(" + c + ",.95)"); gr.addColorStop(0.62, "rgba(" + c + ",.35)"); gr.addColorStop(1, "rgba(" + c + ",0)");
-          ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(o.x, o.y, o.r * 1.6, 0, 7); ctx.fill();
-        } else {
-          var pg = ctx.createRadialGradient(o.x - o.r * 0.4, o.y - o.r * 0.4, o.r * 0.1, o.x, o.y, o.r);
-          pg.addColorStop(0, "rgb(" + c + ")"); pg.addColorStop(1, "rgb(" + c.map(function (v) { return v * 0.3 | 0; }) + ")");
-          ctx.fillStyle = pg; ctx.beginPath(); ctx.arc(o.x, o.y, o.r, 0, 7); ctx.fill();
-          if (o.ring) { ctx.strokeStyle = "rgba(" + c + ",.7)"; ctx.lineWidth = Math.max(1, o.r * 0.12); ctx.beginPath(); ctx.ellipse(o.x, o.y, o.r * 1.7, o.r * 0.45, -0.4, 0, 7); ctx.stroke(); }
-        }
-        if (big) { ctx.strokeStyle = "rgba(255,80,80," + (0.45 + 0.3 * Math.sin(o.ph)) + ")"; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(o.x, o.y, o.r + 4, 0, 7); ctx.stroke(); }
+        o.ph += dt * 3; o.rot += o.vr * dt;
+        body(o, o.r);
+        if (o.r > player.r * 1.05) { ctx.strokeStyle = "rgba(255,60,60," + (0.55 + 0.3 * Math.sin(o.ph)) + ")"; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(o.x, o.y, o.r * (o.star ? 1.3 : 1) + 5, 0, 7); ctx.stroke(); }
       });
       // หลุมดำของผู้เล่น: ภาพจานก๊าซหมุน + แกนดำ + ขอบส้ม
       var R = player.r * 4;
@@ -288,6 +322,8 @@
     intro.className = "panel";
     intro.innerHTML = "<h2>หลุมดำกินดาว</h2><p>เลื่อนเมาส์บังคับหลุมดำ · กินของที่เล็กกว่าเพื่อโต<br>หลบของที่ใหญ่กว่า (ขอบแดง) · รอบละ 60 วินาที</p><button type='button' class='again'>เริ่มเล่น</button><button type='button' class='ghost close'>ปิด</button>";
     g.appendChild(intro);
+    // ฉากหลังระหว่างหน้าเริ่ม
+    (function idle() { if (!gameOn || player) return; draw(0.016); requestAnimationFrame(idle); })();
     intro.querySelector(".again").onclick = reset;
     intro.querySelector(".close").onclick = close;
   }

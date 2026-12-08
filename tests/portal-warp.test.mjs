@@ -1,3 +1,4 @@
+import { existsSync } from "node:fs";
 // ประตูมิติกลับ portal (เฉพาะ PC): ใส่สคริปต์ท้ายทุกหน้า HTML ของ office/ทะเบียนย้าย ยกเว้นหน้า portal/ล็อกอิน/ฟอร์มสาธารณะ
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -33,6 +34,9 @@ test("portal-warp.js: เฉพาะ PC · ไม่แสดงในกรอ
   // กดค้าง 0.7 วินาที (ไม่ขยับ) = เปิดมินิเกมหลุมดำกินดาว · ปล่อยหลังกดค้างไม่วาร์ป
   assert.ok(js.includes("hold = setTimeout(function () { held = true; openGame(); }, 700);") && js.includes("if (held) { held = false; return; }"));
   assert.ok(js.includes("function openGame()") && js.includes("หลุมดำกินดาว") && js.includes('e.key === "Escape"'));
+  // ฉาก/ดาวเคราะห์ภาพจริงของเกม โหลดจาก system เฉพาะตอนเปิดเกม และต้องมีไฟล์ครบ
+  assert.ok(js.includes('ART = "https://system.banpadengschool.ac.th/img/warp-game/"'));
+  for (const k of ["bg", "earth", "jupiter", "ice", "lava", "moon", "saturn", "rock"]) assert.ok(existsSync(new URL(`../public/img/warp-game/${k}.webp`, import.meta.url)), k);
   // หลุมดำ: ท้องฟ้ามืด + ดาว + จานก๊าซสีน้ำเงินหมุนวน (เอียง) + ขอบฟ้าเหตุการณ์ + วงแหวน/จุดแสงสีส้ม
   for (const c of ['class="space"', 'class="stars"', 'class="tilt"', 'class="arms"', 'data:image/webp;base64,', 'class="core"', 'class="gl g1"']) assert.ok(js.includes(c), c);
 });
