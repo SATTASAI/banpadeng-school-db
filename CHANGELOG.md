@@ -6,11 +6,19 @@
 
 ## การอัปเดตรายครั้ง — เริ่ม 8 พฤศจิกายน 2569
 
-**แพทช์ล่าสุด: 1.7.15**
+**แพทช์ล่าสุด: 1.7.16**
 
 ตั้งแต่เริ่มใช้กติกานี้ ทุกชุดการแก้ไขที่เสร็จและ merge หรือ push เข้าสาขาหลักต้องเพิ่มเลขแพทช์ทันที
 งานเล็กและกลางเพิ่มเลขส่วนที่สาม ส่วนงานใหญ่เพิ่มเลขส่วนที่สองและเริ่มเลขย่อยใหม่
 ยังสรุปรวมทุกแพทช์รายสัปดาห์จันทร์–อาทิตย์ตามเวลาไทย โดยเก็บประวัติฐาน 1.0 ด้านล่างไว้ตามเดิม
+
+### Patch 1.7.16 — 9 ธันวาคม 2569
+
+- **ขนาด:** กลาง (ทุกระบบ — `portal-warp.js`)
+- ตั้งค่า **โหมด effect** ผูกบัญชี (ทุกเครื่อง): เปิด = ใช้ effect ในระบบ · ปิด = ใช้งานทั่วไปไม่มี effect · **ค่าเริ่มต้นปิด** · ตอนนี้คุมประตูมิติหลุมดำ (PC) ในทุกระบบ
+- สวิตช์อยู่ที่เมนูบัญชีใน portal และการ์ด "โหมด effect" ในบัญชีของฉัน (office) · ระหว่างดูในมุมมองบุคคลอื่นแก้ไม่ได้
+- เก็บใน `user_effect_prefs` (สร้างอัตโนมัติ) · API `GET/PUT /api/me/effects` · เซิร์ฟเวอร์ตั้งคุกกี้ `bpd_fx` (domain=banpadengschool.ac.th) ทุกครั้งที่โหลด portal / `/api/auth/me` ให้ตรงกับค่าในบัญชี → `portal-warp.js` ทุกระบบอ่านคุกกี้นี้ ไม่มีคุกกี้ = ไม่แสดง
+- PR: [students-report#73](https://github.com/SATTASAI/students-report/pull/73) · [publicservice#49](https://github.com/SATTASAI/publicservice/pull/49) · [bpdactivity#24](https://github.com/SATTASAI/bpdactivity/pull/24) · [school-notify#33](https://github.com/SATTASAI/school-notify/pull/33) · [teaching-media#19](https://github.com/SATTASAI/teaching-media/pull/19) · [evaluatesystem#17](https://github.com/SATTASAI/evaluatesystem/pull/17) · [school-bank-appsscript#39](https://github.com/SATTASAI/school-bank-appsscript/pull/39) · ธนาคาร merge main เข้า `migration/cloudflare-ui-parity` แล้ว
 
 ### Patch 1.7.15 — 9 ธันวาคม 2569
 

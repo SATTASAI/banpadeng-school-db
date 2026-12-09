@@ -93,6 +93,11 @@
           <p class="muted" style="margin:8px 0 0;font-size:12px">ปิดหมวดใดแล้ว รายการหมวดนั้นยังแสดงในกระดิ่งตามปกติ แต่จะไม่เด้งเข้าเครื่อง</p>
         </div>
       </section>
+      <section class="account-card" id="fxCard">
+        <h2>โหมด effect</h2><p class="muted">เปิด = ใช้ effect ต่าง ๆ ในระบบ (เช่น ประตูมิติหลุมดำบน PC) · ปิด = ใช้งานทั่วไปไม่มี effect · ตั้งครั้งเดียวใช้ทุกเครื่องทุกระบบ</p>
+        <label style="display:flex;align-items:center;gap:10px;cursor:pointer;font-weight:600"><input type="checkbox" id="fxSwitch" style="width:20px;height:20px;min-height:0;margin:0" disabled><span id="fxText">กำลังโหลด...</span></label>
+        <div class="message" id="fxMessage" role="status"></div>
+      </section>
       <section class="account-card devices-card" id="devices">
         <h2>อุปกรณ์ที่เข้าสู่ระบบ</h2>
         <p class="muted">อุปกรณ์ที่ใช้บัญชีนี้อยู่ ทั้งระบบบริหารโรงเรียนและระบบรายงานผลการเรียน ถ้าพบอุปกรณ์ที่ไม่รู้จัก ให้ออกจากระบบอุปกรณ์นั้นแล้วเปลี่ยนรหัสผ่าน</p>
@@ -108,6 +113,21 @@
     </div>
   </main>
   <script src="/js/api.js"></script>
+  <script>
+    // โหมด effect ของบัญชี (ค่าเริ่มต้นปิด) — เซิร์ฟเวอร์ตั้งคุกกี้ bpd_fx ให้ทุกระบบ แล้วแจ้ง portal-warp.js ให้แสดง/ซ่อนทันที
+    (function(){
+      const sw=document.getElementById("fxSwitch"),text=document.getElementById("fxText"),msg=document.getElementById("fxMessage");
+      const show=on=>{sw.checked=on;text.textContent=on?"เปิด effect":"ปิด effect"};
+      const note=(t,err)=>{msg.textContent=t;msg.className=`message${t?" visible":""}${err?" error":""}`};
+      apiRequest("/api/me/effects").then(d=>{show(!!d.enabled);sw.disabled=!d.editable;if(!d.editable)note("ตั้งค่านี้ได้เฉพาะเจ้าของบัญชี")}).catch(e=>{text.textContent="โหลดไม่สำเร็จ";note(e.message,true)});
+      sw.addEventListener("change",async()=>{
+        const on=sw.checked;sw.disabled=true;note("");
+        try{const d=await apiRequest("/api/me/effects",{method:"PUT",body:JSON.stringify({enabled:on})});show(!!d.enabled);dispatchEvent(new Event("bpd-effects"))}
+        catch(e){show(!on);note(e.message,true)}
+        sw.disabled=false;
+      });
+    })();
+  </script>
   <script src="/js/web-push.js"></script>
   <script src="/js/rank-choice.js"></script>
   <script src="/js/timetable-pdf.js"></script>

@@ -122,6 +122,10 @@ button.wd{width:100%;border:0;font:inherit;color:inherit;text-align:left;cursor:
 .menu svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;color:var(--ink-2)}
 .menu .danger,.menu .danger svg{color:var(--red)}
 .menu .item[hidden]{display:none}.menu .item:disabled{opacity:.5;cursor:default}
+/* สวิตช์โหมด effect (ค่าเริ่มต้นปิด) */
+.menu .fx .sw{margin-left:auto;flex:none;width:38px;height:22px;border-radius:11px;background:#cfd3e2;position:relative;transition:background .2s}
+.menu .fx .sw::after{content:'';position:absolute;top:2px;left:2px;width:18px;height:18px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.25);transition:transform .2s var(--ease)}
+.menu .fx[aria-checked=true] .sw{background:#4f6bed}.menu .fx[aria-checked=true] .sw::after{transform:translateX(16px)}
 /* เปิดระบบเต็มจอภายในแอป (PWA บน iPhone ออกนอกโดเมนแล้วเป็นหน้าต่าง Safari ซ้อน) */
 .appframe{position:fixed;inset:0;z-index:60;display:none;flex-direction:column;background:#fff;padding-top:env(safe-area-inset-top);box-shadow:-12px 0 30px rgba(10,14,40,.18);will-change:transform}
 .appframe.slide{transition:transform .28s var(--ease)}
@@ -297,6 +301,7 @@ button.wd{width:100%;border:0;font:inherit;color:inherit;text-align:left;cursor:
   <button class="item" id="avatarPick" type="button" role="menuitem" hidden><svg viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1Z"/><circle cx="12" cy="13.5" r="3.5"/></svg><span id="avatarPickText">ใส่รูปโปรไฟล์</span></button>
   <button class="item" id="avatarDel" type="button" role="menuitem" hidden><svg viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>ลบรูปโปรไฟล์</button>
   <input type="file" id="avatarFile" accept="image/*" hidden>
+  <button class="item fx" id="fxToggle" type="button" role="menuitemcheckbox" aria-checked="false" title="เปิด = ใช้ effect ต่าง ๆ ในระบบ · ปิด = ใช้งานทั่วไปไม่มี effect"><svg viewBox="0 0 24 24"><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"/></svg>โหมด effect<span class="sw" aria-hidden="true"></span></button>
   <button class="item danger" id="logoutBtn" type="button" role="menuitem"><svg viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/></svg>ออกจากระบบ</button>
 </div>
 
@@ -433,6 +438,12 @@ pa:'M24 6h16a3 3 0 0 1 3 3v3h7a4 4 0 0 1 4 4v38a4 4 0 0 1-4 4H14a4 4 0 0 1-4-4V1
       if(dx>window.innerWidth*.33||fast){fr.style.transform='translateX(100%)';setTimeout(closeApp,280)}else{fr.style.transform=''}}
     edge.addEventListener('touchend',end);edge.addEventListener('touchcancel',end);
   })();
+  // โหมด effect ของบัญชี (ค่าเริ่มต้นปิด) — เซิร์ฟเวอร์ตั้งคุกกี้ bpd_fx ให้ทุกระบบ
+  function showFx(on){$('fxToggle').setAttribute('aria-checked',on?'true':'false')}
+  $('fxToggle').onclick=function(){var b=this,on=b.getAttribute('aria-checked')!=='true';if(b.disabled)return;b.disabled=true;showFx(on);
+    fetch('/api/me/effects',{method:'PUT',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({enabled:on})})
+      .then(function(r){return r.json().catch(function(){return{}}).then(function(d){if(!r.ok)throw new Error(d.error||'บันทึกไม่สำเร็จ');showFx(d.enabled)})})
+      .catch(function(err){showFx(!on);alert(err.message)}).then(function(){b.disabled=false})};
   $('logoutBtn').onclick=function(){fetch('/api/auth/logout',{method:'POST',credentials:'same-origin'}).catch(function(){}).then(function(){location.replace('/login.html')})};
 
   // ---------- เปิดระบบ: ไอคอนขยายกลางจอ ----------
@@ -643,6 +654,7 @@ pa:'M24 6h16a3 3 0 0 1 3 3v3h7a4 4 0 0 1 4 4v38a4 4 0 0 1-4 4H14a4 4 0 0 1-4-4V1
     var ini=initials(u.full_name);$('avatarBtn').textContent=ini;$('menuAvatar').textContent=ini;
     if(u.own&&u.role!=='viewer')$('avatarPick').hidden=false;
     showAvatar(u.avatar);
+    showFx(!!u.effects);$('fxToggle').disabled=!u.own;
     $('menuName').textContent=u.full_name||'';$('menuRole').textContent=ROLE[u.role]||u.role||'';
     if(u.superadmin){$('bankLinks').hidden=false;if(d.bank_requests>0){$('bankReqN').textContent=d.bank_requests;$('bankReqN').hidden=false;$('avatarBtn').classList.add('alert');$('avatarBtn').setAttribute('aria-label','บัญชีของฉัน · มีคำขอใช้ระบบธนาคารรออนุมัติ')}}
     if(d.review_admin)$('reviewLink').hidden=false;
