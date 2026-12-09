@@ -38,8 +38,10 @@ test('คุกกี้ bpd_fx ใช้ร่วมทุกโดเมนย
 
 test('portal-warp.js แสดงหลุมดำเฉพาะเมื่อเปิดโหมด effect · หน้า portal/บัญชีของฉันมีสวิตช์',()=>{
  const js=readFileSync(new URL('../public/js/portal-warp.js',import.meta.url),'utf8');
- assert.ok(js.includes('if (desk.matches && fxOn())'));
+ assert.ok(js.includes('var fx = desk.matches && fxOn()') && js.includes('if (fx) { build();'));
  assert.ok(js.includes('addEventListener("bpd-effects", sync)'));
+ assert.ok(js.includes('setInterval(function () { var now = fxOn();'),'แท็บอื่นสลับทันทีไม่ต้องรีเฟรช');
+ assert.ok(js.includes('plain = desk.matches && !fx') && js.includes('a.href = PORTAL'),'ปิด effect = ปุ่มไอคอนบ้านกลับ portal');
  assert.ok(readFileSync(new URL('../public/portal.html',import.meta.url),'utf8').includes('id="fxToggle"'));
  assert.ok(readFileSync(new URL('../public/account.html',import.meta.url),'utf8').includes('id="fxSwitch"'));
 });

@@ -5,7 +5,9 @@
    แสดงเฉพาะจอกว้าง ≥1024px + เมาส์ · ไม่แสดงในกรอบ (iframe) · ไม่แสดงในแอปที่ติดตั้ง/ตอนพิมพ์ · ไม่แสดงบนหน้า portal/ล็อกอิน
    ใช้ Shadow DOM + constructable stylesheet ไม่ชนสไตล์ของระบบนั้น และไม่ต้องอนุญาต inline style ใน CSP
    (คำสั่งผู้ใช้ 8 ธ.ค. 2569)
-   แสดงเฉพาะเมื่อเปิดโหมด effect ในบัญชี (คุกกี้ bpd_fx=1 ที่ system ตั้ง · ไม่มีคุกกี้ = ปิด) — คำสั่งผู้ใช้ 9 ธ.ค. 2569 */
+   แสดงเฉพาะเมื่อเปิดโหมด effect ในบัญชี (คุกกี้ bpd_fx=1 ที่ system ตั้ง · ไม่มีคุกกี้ = ปิด) — คำสั่งผู้ใช้ 9 ธ.ค. 2569
+   ปิด effect = ปุ่มกลมไอคอนบ้านมุมซ้ายล่างแทน กดแล้วไป portal ทันที (ไม่วาร์ป ลากไม่ได้ ไม่มีมินิเกม)
+   เปิด/ปิดแล้วสลับทันทีไม่ต้องรีเฟรช (หน้าเดียวกัน = event bpd-effects · แท็บอื่น = ตรวจคุกกี้) — คำสั่งผู้ใช้ 9 ธ.ค. 2569 */
 (function () {
   "use strict";
   var PORTAL = "https://system.banpadengschool.ac.th/portal.html";
@@ -364,11 +366,38 @@
     reset();
   }
 
-  // โหมด effect ของบัญชี: เปิด = แสดงหลุมดำ · ปิด/ไม่มีคุกกี้ = ไม่แสดง
+  // ปุ่มกลับ portal แบบเรียบ (ตอนปิด effect): ไอคอนบ้าน มุมซ้ายล่างตายตัว กดแล้วไปทันที
+  var home = null;
+  var HOME_CSS = ":host{all:initial}"
+    + "a{position:fixed;left:" + MARGIN + "px;bottom:" + MARGIN + "px;z-index:2147483000;width:52px;height:52px;border-radius:50%;display:grid;place-items:center;"
+    + "background:#fff;color:#3b4fd8;box-shadow:0 4px 14px rgba(20,30,80,.18),0 0 0 1px rgba(20,30,80,.06);text-decoration:none;outline:none}"
+    + "a:hover{background:#f3f5ff}a:focus-visible{box-shadow:0 0 0 3px #fff,0 0 0 6px #5b8fe0}"
+    + "svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}"
+    + ".tip{position:absolute;left:62px;top:50%;transform:translateY(-50%);white-space:nowrap;padding:6px 10px;border-radius:8px;background:#121629;color:#fff;"
+    + "font:600 13px/1.2 Sarabun,system-ui,sans-serif;opacity:0;pointer-events:none;transition:opacity .15s}a:hover .tip,a:focus-visible .tip{opacity:1}"
+    + "@media print{a{display:none}}";
+  function buildHome() {
+    if (home) return;
+    home = document.createElement("div");
+    home.setAttribute("data-portal-home", "");
+    var r = home.attachShadow({ mode: "closed" });
+    try { var sh = new CSSStyleSheet(); sh.replaceSync(HOME_CSS); r.adoptedStyleSheets = [sh]; }
+    catch (e) { var st = document.createElement("style"); st.textContent = HOME_CSS; r.appendChild(st); }
+    var a = document.createElement("a");
+    a.href = PORTAL;
+    a.setAttribute("aria-label", "กลับสู่ portal");
+    a.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11 12 4l9 7"/><path d="M5 10v9a1 1 0 0 0 1 1h4v-6h4v6h4a1 1 0 0 0 1-1v-9"/></svg><span class="tip">กลับสู่ portal</span>';
+    r.appendChild(a);
+    document.documentElement.appendChild(home);
+  }
+  // โหมด effect ของบัญชี: เปิด = แสดงหลุมดำ · ปิด/ไม่มีคุกกี้ = ปุ่มไอคอนบ้าน
   function fxOn() { return /(?:^|; )bpd_fx=1(?:;|$)/.test(document.cookie); }
   function sync() {
-    if (desk.matches && fxOn()) { build(); host.style.display = ""; applyPos(); }
+    var fx = desk.matches && fxOn(), plain = desk.matches && !fx;
+    if (fx) { build(); host.style.display = ""; applyPos(); }
     else if (built) host.style.display = "none";
+    if (plain) { buildHome(); home.style.display = ""; }
+    else if (home) home.style.display = "none";
   }
   var going = false;
   // แยกองค์ประกอบบนจอทีละชิ้น ยืดเป็นเส้น (spaghettification) แล้วหมุนวนเข้าหลุมดำ · ชิ้นที่ใกล้ถูกดูดก่อน
@@ -470,6 +499,10 @@
     // เปลี่ยนโหมด effect ในหน้านี้ หรือกลับมาที่แท็บหลังเปลี่ยนจากที่อื่น → แสดง/ซ่อนทันที
     addEventListener("bpd-effects", sync);
     document.addEventListener("visibilitychange", function () { if (!document.hidden) sync(); });
+    // เปลี่ยนจากแท็บ/หน้าต่างอื่นที่เปิดอยู่พร้อมกัน → ตรวจคุกกี้ทุก 1.5 วินาที เปลี่ยนแล้วสลับทันทีไม่ต้องรีเฟรช
+    var last = fxOn();
+    setInterval(function () { var now = fxOn(); if (now !== last) { last = now; sync(); } }, 1500);
+    addEventListener("focus", sync);
   }
   if (document.body) start(); else document.addEventListener("DOMContentLoaded", start);
 })();
