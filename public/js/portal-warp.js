@@ -4,7 +4,8 @@
    ตำแหน่งที่ลากไว้จำในคุกกี้ของโดเมน banpadengschool.ac.th → ใช้ตำแหน่งเดียวกันทุกระบบ
    แสดงเฉพาะจอกว้าง ≥1024px + เมาส์ · ไม่แสดงในกรอบ (iframe) · ไม่แสดงในแอปที่ติดตั้ง/ตอนพิมพ์ · ไม่แสดงบนหน้า portal/ล็อกอิน
    ใช้ Shadow DOM + constructable stylesheet ไม่ชนสไตล์ของระบบนั้น และไม่ต้องอนุญาต inline style ใน CSP
-   (คำสั่งผู้ใช้ 8 ธ.ค. 2569) */
+   (คำสั่งผู้ใช้ 8 ธ.ค. 2569)
+   แสดงเฉพาะเมื่อเปิดโหมด effect ในบัญชี (คุกกี้ bpd_fx=1 ที่ system ตั้ง · ไม่มีคุกกี้ = ปิด) — คำสั่งผู้ใช้ 9 ธ.ค. 2569 */
 (function () {
   "use strict";
   var PORTAL = "https://system.banpadengschool.ac.th/portal.html";
@@ -363,8 +364,10 @@
     reset();
   }
 
+  // โหมด effect ของบัญชี: เปิด = แสดงหลุมดำ · ปิด/ไม่มีคุกกี้ = ไม่แสดง
+  function fxOn() { return /(?:^|; )bpd_fx=1(?:;|$)/.test(document.cookie); }
   function sync() {
-    if (desk.matches) { build(); host.style.display = ""; applyPos(); }
+    if (desk.matches && fxOn()) { build(); host.style.display = ""; applyPos(); }
     else if (built) host.style.display = "none";
   }
   var going = false;
@@ -462,6 +465,11 @@
     var w = root && root.querySelector(".warp");
     if (w) w.remove();
   });
-  function start() { sync(); try { desk.addEventListener("change", sync); } catch (e) { desk.addListener(sync); } }
+  function start() {
+    sync(); try { desk.addEventListener("change", sync); } catch (e) { desk.addListener(sync); }
+    // เปลี่ยนโหมด effect ในหน้านี้ หรือกลับมาที่แท็บหลังเปลี่ยนจากที่อื่น → แสดง/ซ่อนทันที
+    addEventListener("bpd-effects", sync);
+    document.addEventListener("visibilitychange", function () { if (!document.hidden) sync(); });
+  }
   if (document.body) start(); else document.addEventListener("DOMContentLoaded", start);
 })();

@@ -8,6 +8,7 @@ import { getCurrentUser, jsonResponse, isAdmin } from "../lib/auth.js";
 import { ssoLoginRedirect } from "./grades-sso.js";
 import { missingLessonPlansFor } from "./lesson-plans.js";
 import { avatarUrl } from "./avatars.js";
+import { effectsEnabled, effectsCookie } from "./effects.js";
 import { festivalOn, bangkokToday } from "../lib/portal-festival.js";
 import { mayUseTransfers } from "../lib/transfer-access.js";
 import { ensureSsoParentTable, parentStatements, portalSid } from "../lib/sso-parent.js";
@@ -218,15 +219,16 @@ async function handleApps(request, env) {
       .then(() => env.BANK_DB.prepare("SELECT COUNT(*) AS n FROM portal_bank_requests WHERE status = 'PENDING'").first())
       .then((r) => Number(r?.n || 0)).catch(() => 0);
   }
+  const effects = await effectsEnabled(env, real.id); // โหมด effect ของเจ้าของบัญชีจริง (ค่าเริ่มต้นปิด)
   return jsonResponse({
-    user: { id: user.id, full_name: user.full_name, role: user.role, superadmin, avatar: await avatarUrl(env, user.id), own: !user.impersonator },
+    user: { id: user.id, full_name: user.full_name, role: user.role, superadmin, avatar: await avatarUrl(env, user.id), own: !user.impersonator, effects },
     bank_requests: bankRequests,
     // ทะเบียนย้ายเข้า–ออก (/dmcreport/): superadmin + ผู้ได้รับมอบสิทธิ์ (student_transfer_access) — กติกาเดียวกับ API ทะเบียนย้าย
     apps: { office: true, grades: true, publicservice: !viewer, activity: !viewer, bank: !viewer, notify: isAdmin(real), transfers: await mayUseTransfers(env, user).catch(() => false) },
     festival: festivalOn(bangkokToday()), // ธีมเทศกาลของวันนี้ (เวลาไทย) หรือ null
     review_prompt: await reviewPrompt(env, user).catch(() => false), // ขึ้น popup รีวิวระบบไหม
     review_admin: isAdmin(user), // เมนู "ผลรีวิวระบบ"
-  });
+  }, 200, { "Set-Cookie": effectsCookie(request, effects) });
 }
 
 // ---------- รีวิวการใช้งานระบบ (popup ใน portal) ----------
