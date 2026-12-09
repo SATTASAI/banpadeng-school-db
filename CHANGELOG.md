@@ -6,11 +6,18 @@
 
 ## การอัปเดตรายครั้ง — เริ่ม 8 พฤศจิกายน 2569
 
-**แพทช์ล่าสุด: 1.7.16**
+**แพทช์ล่าสุด: 1.7.17**
 
 ตั้งแต่เริ่มใช้กติกานี้ ทุกชุดการแก้ไขที่เสร็จและ merge หรือ push เข้าสาขาหลักต้องเพิ่มเลขแพทช์ทันที
 งานเล็กและกลางเพิ่มเลขส่วนที่สาม ส่วนงานใหญ่เพิ่มเลขส่วนที่สองและเริ่มเลขย่อยใหม่
 ยังสรุปรวมทุกแพทช์รายสัปดาห์จันทร์–อาทิตย์ตามเวลาไทย โดยเก็บประวัติฐาน 1.0 ด้านล่างไว้ตามเดิม
+
+### Patch 1.7.17 — 9 ธันวาคม 2569
+
+- **ขนาด:** เล็ก (ทุกระบบ — `portal-warp.js`)
+- ปิดโหมด effect แล้วยังมีปุ่มกลับ portal: ปุ่มกลมไอคอนบ้านมุมซ้ายล่าง (PC) กดแล้วไป portal ทันที ไม่วาร์ป ลากไม่ได้ ไม่มีมินิเกม
+- เปิด/ปิด effect แล้วหลุมดำ/ปุ่มบ้านสลับทันทีไม่ต้องรีเฟรช: หน้าเดียวกันผ่าน event `bpd-effects` · แท็บ/หน้าต่างอื่นตรวจคุกกี้ `bpd_fx` ทุก 1.5 วินาที + ตอนกลับมาที่หน้า
+- PR: [students-report#74](https://github.com/SATTASAI/students-report/pull/74) · [publicservice#50](https://github.com/SATTASAI/publicservice/pull/50) · [bpdactivity#25](https://github.com/SATTASAI/bpdactivity/pull/25) · [school-notify#34](https://github.com/SATTASAI/school-notify/pull/34) · [teaching-media#20](https://github.com/SATTASAI/teaching-media/pull/20) · [evaluatesystem#18](https://github.com/SATTASAI/evaluatesystem/pull/18) · [school-bank-appsscript#40](https://github.com/SATTASAI/school-bank-appsscript/pull/40) · ธนาคาร merge main เข้า `migration/cloudflare-ui-parity` แล้ว
 
 ### Patch 1.7.16 — 9 ธันวาคม 2569
 
