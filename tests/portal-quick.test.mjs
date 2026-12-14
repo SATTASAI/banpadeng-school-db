@@ -29,3 +29,8 @@ test("อัพโหลดสื่อ/แผนฯ ส่ง to ที่อ�
   const login = read("../public/login.html");
   assert.ok(login.includes("['plans','upload','planupload'].includes(next.searchParams.get('to'))"));
 });
+
+test("ไอคอนปุ่มลัดไม่ใช้คลาส tt (ชนกับตาราง .tt ที่กว้าง 620px)", () => {
+  const portal = read("../public/portal.html");
+  assert.ok(!portal.includes('class="qi tt"') && portal.includes('class="qi qt"'));
+});
