@@ -21,10 +21,14 @@ test("withPortalWarp: ใส่สคริปต์เฉพาะหน้า 
   } finally { delete globalThis.HTMLRewriter; }
 });
 
-test("portal-warp.js: เฉพาะ PC · ไม่แสดงในกรอบ/แอปที่ติดตั้ง · ไปหน้า portal · reduced-motion ไม่มีเอฟเฟกต์", () => {
+test("portal-warp.js: PC + มือถือ · ในกรอบเฉพาะกรอบของ portal · ไปหน้า portal · reduced-motion ไม่มีเอฟเฟกต์", () => {
   const js = readFileSync(new URL("../public/js/portal-warp.js", import.meta.url), "utf8");
   assert.ok(js.includes('matchMedia("(min-width:1024px) and (hover:hover) and (pointer:fine)")'));
-  assert.ok(js.includes("window.top !== window") && js.includes("display-mode: standalone"));
+  assert.ok(js.includes("window.top !== window") && !js.includes("display-mode: standalone"), "แสดงในแอปที่ติดตั้งด้วย");
+  assert.ok(js.includes('window.parent.location.hostname === "system.banpadengschool.ac.th"') && js.includes('ao[0] : "") === "https://system.banpadengschool.ac.th"'), "ในกรอบเฉพาะกรอบของ portal");
+  // มือถือ: ย่อขนาด · กันแถบเมนูล่าง/safe-area · ไม่ใช้เลนส์ · เกมแตะเพื่อบังคับ
+  assert.ok(js.includes("K = t ? 0.72 : 1") && js.includes("RES = t ? 70 + sb : 0") && js.includes("desk.matches ? lens() : null"));
+  assert.ok(js.includes('cv.addEventListener("pointerdown"') && js.includes("touch-action:none}") && js.includes("-webkit-touch-callout:none"));
   assert.ok(js.includes('var PORTAL = "https://system.banpadengschool.ac.th/portal.html"'));
   assert.ok(js.includes("if (reduce.matches) { location.href = PORTAL; return; }"));
   assert.ok(js.includes("attachShadow") && js.includes("document.documentElement.appendChild(host)"));
