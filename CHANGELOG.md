@@ -6,11 +6,17 @@
 
 ## การอัปเดตรายครั้ง — เริ่ม 8 พฤศจิกายน 2569
 
-**แพทช์ล่าสุด: 1.7.34**
+**แพทช์ล่าสุด: 1.7.35**
 
 ตั้งแต่เริ่มใช้กติกานี้ ทุกชุดการแก้ไขที่เสร็จและ merge หรือ push เข้าสาขาหลักต้องเพิ่มเลขแพทช์ทันที
 งานเล็กและกลางเพิ่มเลขส่วนที่สาม ส่วนงานใหญ่เพิ่มเลขส่วนที่สองและเริ่มเลขย่อยใหม่
 ยังสรุปรวมทุกแพทช์รายสัปดาห์จันทร์–อาทิตย์ตามเวลาไทย โดยเก็บประวัติฐาน 1.0 ด้านล่างไว้ตามเดิม
+
+### Patch 1.7.35 — 14 ธันวาคม 2569
+
+- **ขนาด:** เล็ก (ทุกระบบ — `portal-warp.js` + `WARP_SKIP` ใน `src/index.js`)
+- แก้ต้นเหตุหลุมดำ 2 อัน: Cloudflare เสิร์ฟ `/portal.html` เป็น `/portal` (ไม่มีนามสกุล) ทำให้หน้า portal (และหน้าล็อกอิน) ถูกใส่หลุมดำของตัวเอง ซ้อนทับระบบที่เปิดในกรอบของแอป · รายการหน้าที่ไม่แสดงทั้งฝั่ง worker และสคริปต์รับทั้งแบบมี/ไม่มี `.html`
+- PR: [students-report#79](https://github.com/SATTASAI/students-report/pull/79) · [publicservice#57](https://github.com/SATTASAI/publicservice/pull/57) · [bpdactivity#29](https://github.com/SATTASAI/bpdactivity/pull/29) · [school-notify#39](https://github.com/SATTASAI/school-notify/pull/39) · [teaching-media#24](https://github.com/SATTASAI/teaching-media/pull/24) · [evaluatesystem#22](https://github.com/SATTASAI/evaluatesystem/pull/22) · [school-bank-appsscript#44](https://github.com/SATTASAI/school-bank-appsscript/pull/44) · ธนาคาร merge main เข้า `migration/cloudflare-ui-parity` แล้ว
 
 ### Patch 1.7.34 — 14 ธันวาคม 2569
 

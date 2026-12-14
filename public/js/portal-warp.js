@@ -13,7 +13,8 @@
 (function () {
   "use strict";
   var PORTAL = "https://system.banpadengschool.ac.th/portal.html";
-  var SKIP = /^\/(?:|portal\.html|login\.html|logout\.html|transfer-notice\.html|privacy\.html|sso)$/;
+  // หน้าที่ไม่แสดง (Cloudflare เสิร์ฟ .html แบบไม่มีนามสกุลด้วย เช่น /portal.html → /portal)
+  var SKIP = /^\/(?:(?:portal|login|logout|transfer-notice|privacy)(?:\.html)?|sso)?$/;
   var SIZE = 84, MARGIN = 18, COOKIE = "bpd_warp_pos";
   try {
     // กันสคริปต์ทำงานซ้ำในหน้าเดียวกัน (หลุมดำซ้อน 2 อัน)
