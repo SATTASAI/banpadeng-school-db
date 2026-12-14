@@ -6,11 +6,17 @@
 
 ## การอัปเดตรายครั้ง — เริ่ม 8 พฤศจิกายน 2569
 
-**แพทช์ล่าสุด: 1.7.32**
+**แพทช์ล่าสุด: 1.7.33**
 
 ตั้งแต่เริ่มใช้กติกานี้ ทุกชุดการแก้ไขที่เสร็จและ merge หรือ push เข้าสาขาหลักต้องเพิ่มเลขแพทช์ทันที
 งานเล็กและกลางเพิ่มเลขส่วนที่สาม ส่วนงานใหญ่เพิ่มเลขส่วนที่สองและเริ่มเลขย่อยใหม่
 ยังสรุปรวมทุกแพทช์รายสัปดาห์จันทร์–อาทิตย์ตามเวลาไทย โดยเก็บประวัติฐาน 1.0 ด้านล่างไว้ตามเดิม
+
+### Patch 1.7.33 — 14 ธันวาคม 2569
+
+- **ขนาด:** เล็ก (ทุกระบบ — `portal-warp.js`)
+- แก้หลุมดำขึ้นซ้อน 2 อันบน iPhone: ย่อด้วยการตั้งขนาดจริงแทน `scale` + `will-change:transform`/`translate3d` ให้ปุ่มเป็นชั้นเดียว (Safari ทิ้งภาพเก่าของชั้นที่หมุนอยู่เมื่อปุ่มย้ายตาม safe-area) · เว้นแถบเมนูล่างเป็น 84px
+- PR: [students-report#77](https://github.com/SATTASAI/students-report/pull/77) · [publicservice#55](https://github.com/SATTASAI/publicservice/pull/55) · [bpdactivity#27](https://github.com/SATTASAI/bpdactivity/pull/27) · [school-notify#37](https://github.com/SATTASAI/school-notify/pull/37) · [teaching-media#22](https://github.com/SATTASAI/teaching-media/pull/22) · [evaluatesystem#20](https://github.com/SATTASAI/evaluatesystem/pull/20) · [school-bank-appsscript#42](https://github.com/SATTASAI/school-bank-appsscript/pull/42) · ธนาคาร merge main เข้า `migration/cloudflare-ui-parity` แล้ว
 
 ### Patch 1.7.32 — 14 ธันวาคม 2569
 
