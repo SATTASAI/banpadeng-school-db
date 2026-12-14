@@ -6,11 +6,19 @@
 
 ## การอัปเดตรายครั้ง — เริ่ม 8 พฤศจิกายน 2569
 
-**แพทช์ล่าสุด: 1.7.31**
+**แพทช์ล่าสุด: 1.7.32**
 
 ตั้งแต่เริ่มใช้กติกานี้ ทุกชุดการแก้ไขที่เสร็จและ merge หรือ push เข้าสาขาหลักต้องเพิ่มเลขแพทช์ทันที
 งานเล็กและกลางเพิ่มเลขส่วนที่สาม ส่วนงานใหญ่เพิ่มเลขส่วนที่สองและเริ่มเลขย่อยใหม่
 ยังสรุปรวมทุกแพทช์รายสัปดาห์จันทร์–อาทิตย์ตามเวลาไทย โดยเก็บประวัติฐาน 1.0 ด้านล่างไว้ตามเดิม
+
+### Patch 1.7.32 — 14 ธันวาคม 2569
+
+- **ขนาด:** กลาง (ทุกระบบ — `portal-warp.js`)
+- ประตูมิติบนมือถือ: ตามโหมด effect เหมือน PC (เปิด = หลุมดำ · ปิด = ปุ่มไอคอนบ้าน) · ลากได้ · กดค้างเล่นเกม (แตะเพื่อบังคับหลุมดำ)
+- ขนาดเล็กลง (72%) เริ่มซ้ายล่างเหนือแถบเมนูล่าง กัน safe-area ของ iPhone · ไม่ใช้เลนส์บิดภาพบนมือถือ (ชิ้นที่ถูกดูดสูงสุด 40)
+- แสดงทั้งเบราว์เซอร์และแอปที่ติดตั้ง · ในกรอบของ portal กดแล้วโหลด portal → portal ปิดกรอบเอง · กรอบอื่นไม่แสดง
+- PR: [students-report#76](https://github.com/SATTASAI/students-report/pull/76) · [publicservice#54](https://github.com/SATTASAI/publicservice/pull/54) · [bpdactivity#26](https://github.com/SATTASAI/bpdactivity/pull/26) · [school-notify#36](https://github.com/SATTASAI/school-notify/pull/36) · [teaching-media#21](https://github.com/SATTASAI/teaching-media/pull/21) · [evaluatesystem#19](https://github.com/SATTASAI/evaluatesystem/pull/19) · [school-bank-appsscript#41](https://github.com/SATTASAI/school-bank-appsscript/pull/41) · ธนาคาร merge main เข้า `migration/cloudflare-ui-parity` แล้ว
 
 ### Patch 1.7.31 — 9 ธันวาคม 2569
 
