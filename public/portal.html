@@ -165,6 +165,25 @@ button.wd{width:100%;border:0;font:inherit;color:inherit;text-align:left;cursor:
 .tnote b{display:block;font-size:13px;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tdone{display:flex;gap:10px;align-items:center;padding:10px 0;border-top:1px solid rgba(27,33,96,.08);font-size:13.5px;color:var(--ink-2)}
 #todayList>:first-child{border-top:0}
+/* ปุ่มลัดครู: ตารางสอนของฉัน · อัพโหลดสื่อ · อัพโหลดแผน (ใต้การ์ดงานวันนี้) */
+.quick{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:12px}
+.quick[hidden]{display:none}
+.qb{display:flex;flex-direction:column;align-items:center;gap:7px;padding:12px 6px 11px;border:0;border-radius:20px;font:inherit;font-size:12.5px;font-weight:700;line-height:1.25;color:var(--ink);text-align:center;cursor:pointer;transition:transform .15s var(--ease)}
+.qb:active{transform:scale(.95)}
+.qi{width:40px;height:40px;border-radius:13px;display:grid;place-items:center;color:#fff;box-shadow:0 6px 14px -6px rgba(27,33,96,.55)}
+.qi svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.qi.tt{background:linear-gradient(160deg,#6b7cf6,#3340b8)}.qi.md{background:linear-gradient(160deg,#3cc6c0,#16798a)}.qi.pl{background:linear-gradient(160deg,#5aa9f5,#2463b8)}
+/* แผ่นตารางสอนของฉัน */
+.tt-top{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px}
+.tt-top select{flex:1;min-width:150px;padding:7px 10px;border:1px solid rgba(27,33,96,.15);border-radius:10px;background:#fff;font:inherit;font-size:13px}
+.tt-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch}
+.tt{width:100%;min-width:620px;border-collapse:collapse;table-layout:fixed;font-size:12.5px;background:#fff}
+.tt th,.tt td{border:1px solid #dfe5f3;padding:5px 6px;text-align:center;vertical-align:middle}
+.tt thead th{background:#eef1fb;color:#3a4373;font-weight:600}.tt thead th small{display:block;font-weight:400;color:var(--muted);font-size:11px}
+.tt tbody th{width:62px;background:#f5f7fd;color:#3a4373;font-weight:600}.tt th.lunch-h{width:72px}
+.tt td{height:44px;line-height:1.3;overflow:hidden}.tt td b,.tt td span{display:block;overflow-wrap:break-word}.tt td b{color:#26308f;font-weight:600}.tt td span{color:var(--muted);font-size:11.5px}
+.tt td.on{background:#f1f3fe}.tt td.lunch{background:#fbf6ea;color:#8a6a1f;font-weight:600}
+.tt-sum{margin-top:8px;font-size:12.5px;color:var(--muted)}
 .reqn{margin-left:auto;min-width:20px;height:20px;padding:0 6px;border-radius:10px;background:#e5484d;color:#fff;font-size:12px;font-weight:700;display:inline-grid;place-items:center}.reqn[hidden]{display:none}
 /* ===== จอ PC (กว้าง ≥ 1024px + เมาส์): แบบเดสก์ท็อป macOS — แถบบนบาง · ไอคอนกลางจอ · วิดเจ็ตมุมขวาบน · Dock ด้านล่าง ===== */
 @media (min-width:1024px) and (hover:hover) and (pointer:fine){
@@ -177,7 +196,9 @@ button.wd{width:100%;border:0;font:inherit;color:inherit;text-align:left;cursor:
   .avatar.alert::after{width:10px;height:10px}
   /* วิดเจ็ตมุมขวาบน (คอลัมน์เดียว) */
   .widgets{position:fixed;top:64px;right:24px;width:356px;margin:0;z-index:2}
-  #today{position:fixed;top:272px;right:24px;width:356px;margin:0;z-index:2;max-height:calc(100vh - 420px);overflow:auto}
+  .side{position:fixed;top:272px;right:24px;width:356px;z-index:2;display:flex;flex-direction:column;max-height:calc(100vh - 420px)}
+  #today{margin:0;min-height:0;overflow:auto}
+  .quick{flex:none}
   .wd{height:156px}
   .wd:hover{box-shadow:inset 0 1px 1px rgba(255,255,255,.95),0 16px 30px -14px rgba(30,40,90,.45)}
   /* ไอคอนกลางพื้นที่เดสก์ท็อป */
@@ -254,12 +275,28 @@ button.wd{width:100%;border:0;font:inherit;color:inherit;text-align:left;cursor:
     <div><button class="wd glass" id="calBtn" type="button" aria-label="ดูปฏิทินวันหยุด"><span class="day" id="wDay"></span><span class="num" id="wNum"></span><small id="wMonth"></small></button><div class="wl">ปฏิทิน<span class="fest-tag" id="festName"></span></div></div>
     <div><div class="wd glass greet"><div class="wtop"><span class="tm" id="wIcon" aria-hidden="true"></span><span class="tmp" id="wTemp"></span></div><div><b id="wGreet">สวัสดี</b><small id="wName"></small><small class="wdesc" id="wDesc"></small></div></div><div class="wl" id="wPlace">บ้านป่าเด็ง</div></div>
   </div>
+  <div class="side">
   <section class="today glass" id="today" hidden aria-labelledby="todayTitle" aria-live="polite">
     <button class="today-h" id="todayToggle" type="button" aria-expanded="false" aria-controls="todayList"><b id="todayTitle">งานของฉันวันนี้</b><span class="tn" id="todayN" hidden></span><small id="todayTerm"></small><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
     <div class="today-body"><div id="todayList"></div></div>
   </section>
+  <nav class="quick" id="quick" hidden aria-label="ทางลัดของครู">
+    <button class="qb glass" type="button" id="qTimetable"><span class="qi tt"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4M8 13h3M8 17h3M14 13h2M14 17h2"/></svg></span>ดูตารางสอนของฉัน</button>
+    <button class="qb glass" type="button" data-tm="upload"><span class="qi md"><svg viewBox="0 0 24 24"><path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg></span>อัพโหลดสื่อการสอน</button>
+    <button class="qb glass" type="button" data-tm="planupload"><span class="qi pl"><svg viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8l-5-5Z"/><path d="M14 3v5h5M12 18v-6M9.5 14.5 12 12l2.5 2.5"/></svg></span>อัพโหลดแผนการสอน</button>
+  </nav>
+  </div>
   <div class="grid" id="apps" aria-live="polite"></div>
 </main>
+<div class="calsheet" id="ttSheet" aria-hidden="true">
+  <div class="bg" data-close></div>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="ttTitle">
+    <div class="grab"></div>
+    <div class="sh"><b id="ttTitle">ตารางสอนของฉัน</b><button class="x" type="button" data-close aria-label="ปิด">×</button></div>
+    <div class="tt-top"><select id="ttTerm" aria-label="ภาคเรียน" hidden></select><button class="btn" id="ttPdf" type="button" hidden>ดาวน์โหลด PDF</button></div>
+    <div class="tt-wrap" id="ttBody">กำลังโหลด...</div><div class="tt-sum" id="ttSum"></div>
+  </div>
+</div>
 <div class="calsheet" id="calSheet" aria-hidden="true">
   <div class="bg" data-close></div>
   <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="calTitle">
@@ -433,8 +470,8 @@ pa:'M24 6h16a3 3 0 0 1 3 3v3h7a4 4 0 0 1 4 4v38a4 4 0 0 1-4 4H14a4 4 0 0 1-4-4V1
   $('calBtn').onclick=function(){openCal(true)};
   $('calSheet').addEventListener('click',function(e){if(e.target.closest('[data-close]'))openCal(false)});
   // ปัดลงเพื่อปิด: ลากได้เมื่อเนื้อหาอยู่บนสุด (หรือจับที่หัวแผ่น) · ลากเกิน 110px หรือปัดเร็ว = ปิด ไม่งั้นเด้งกลับ
-  (function(){
-    var sh=$('calSheet').querySelector('.sheet'),y0=0,t0=0,dy=0,on=false,armed=false;
+  function swipeClose(sheetId,close){
+    var sh=$(sheetId).querySelector('.sheet'),y0=0,t0=0,dy=0,on=false,armed=false;
     sh.addEventListener('touchstart',function(e){if(e.touches.length!==1)return;
       armed=sh.scrollTop<=0||!!e.target.closest('.grab,.sh');on=false;dy=0;y0=e.touches[0].clientY;t0=Date.now()},{passive:true});
     sh.addEventListener('touchmove',function(e){if(!armed)return;dy=e.touches[0].clientY-y0;
@@ -442,10 +479,46 @@ pa:'M24 6h16a3 3 0 0 1 3 3v3h7a4 4 0 0 1 4 4v38a4 4 0 0 1-4 4H14a4 4 0 0 1-4-4V1
       e.preventDefault();sh.style.transform='translateY('+Math.max(0,dy)+'px)'},{passive:false});
     function end(){if(!on){armed=false;return}on=armed=false;sh.classList.remove('drag');
       var fast=dy>40&&(Date.now()-t0)<250;
-      if(dy>110||fast){sh.style.transform='translateY(100%)';openCal(false);setTimeout(function(){sh.style.transform=''},400)}else sh.style.transform=''}
+      if(dy>110||fast){sh.style.transform='translateY(100%)';close();setTimeout(function(){sh.style.transform=''},400)}else sh.style.transform=''}
     sh.addEventListener('touchend',end);sh.addEventListener('touchcancel',end);
-  })();
-  document.addEventListener('keydown',function(e){if(e.key==='Escape')openCal(false)});
+  }
+  swipeClose('calSheet',function(){openCal(false)});
+  document.addEventListener('keydown',function(e){if(e.key==='Escape'){openCal(false);openTT(false)}});
+
+  // ---------- ปุ่มลัดครู: ตารางสอนของฉัน (แผ่นเลื่อนขึ้น) · อัพโหลดสื่อ/แผนฯ (เข้า teachingmedia เปิดฟอร์มทันที) ----------
+  var myTt=null,ttLoaded=false;
+  function loadScript(src,ok,fail){var sc=document.createElement('script');sc.src=src;sc.onload=ok;sc.onerror=fail;document.head.appendChild(sc)}
+  function openTT(on){
+    $('ttSheet').classList.toggle('on',on);$('ttSheet').setAttribute('aria-hidden',String(!on));
+    if(on&&!ttLoaded){ttLoaded=true;if(window.TimetablePDF)loadMyTT();else loadScript('/js/timetable-pdf.js',function(){loadMyTT()},function(){ttLoaded=false;$('ttBody').textContent='โหลดตารางสอนไม่สำเร็จ'})}
+  }
+  function loadMyTT(termId){
+    var body=$('ttBody'),sum=$('ttSum'),pick=$('ttTerm');$('ttPdf').hidden=true;sum.textContent='';body.textContent='กำลังโหลด...';
+    window.apiRequest('/api/timetable/my-schedule'+(termId?'?term_id='+termId:'')).then(function(d){
+      myTt=d;var terms=d.terms||[];
+      pick.innerHTML=terms.map(function(t){return '<option value="'+t.id+'">'+esc(t.name)+' / '+esc(t.year_be)+'</option>'}).join('');pick.hidden=!terms.length;if(d.term)pick.value=d.term.id;
+      if(!d.term){body.textContent='ยังไม่มีภาคเรียนในระบบ';return}
+      if(!d.published){body.innerHTML='<p class="muted-line">ภาคเรียนนี้ยังไม่มีตารางสอนที่เผยแพร่</p>';return}
+      if(!d.entries.length){body.innerHTML='<p class="muted-line">ไม่มีคาบสอนของคุณในตารางที่เผยแพร่</p>';return}
+      var DAYS=['จันทร์','อังคาร','พุธ','พฤหัสฯ','ศุกร์'],T=window.TimetablePDF;
+      var head=T.COLUMNS.map(function(c){return c==='lunch'?'<th scope="col" class="lunch-h">พัก<small>'+T.LUNCH.time+'</small></th>':'<th scope="col">คาบ '+c+'<small>'+T.TIMES[c]+'</small></th>'}).join('');
+      var rows=DAYS.map(function(day,i){return '<tr><th scope="row">'+day+'</th>'+T.COLUMNS.map(function(c){
+        if(c==='lunch')return i===0?'<td class="lunch" rowspan="5">'+T.LUNCH.label+'</td>':'';
+        var e=d.entries.find(function(x){return x.weekday===i+1&&x.period===c});
+        return e?'<td class="on"><b>'+esc(e.subject)+'</b><span>'+esc(e.grade_level+'/'+e.classroom+(e.room_name?' · '+e.room_name:''))+'</span></td>':'<td></td>'}).join('')+'</tr>'}).join('');
+      body.innerHTML='<table class="tt"><thead><tr><th scope="col">วัน</th>'+head+'</tr></thead><tbody>'+rows+'</tbody></table>';
+      sum.textContent='รวม '+d.entries.length+' คาบต่อสัปดาห์';$('ttPdf').hidden=false;
+    }).catch(function(e){body.innerHTML='<p class="error-box">'+esc(e.message||'โหลดตารางสอนไม่สำเร็จ')+'</p>'});
+  }
+  $('ttTerm').onchange=function(e){loadMyTT(Number(e.target.value))};
+  $('ttPdf').onclick=function(){var btn=this,sum=$('ttSum'),old=sum.textContent,name=$('menuName').textContent||'',term=myTt.term.name+' ปีการศึกษา '+myTt.term.year_be;
+    btn.disabled=true;sum.textContent='กำลังสร้าง PDF...';
+    Promise.resolve().then(function(){return window.TimetablePDF.download([{title:'ตารางสอน '+name,subtitle:term,entries:myTt.entries.map(function(x){return Object.assign({},x,{line:x.grade_level+'/'+x.classroom+(x.room_name?' · '+x.room_name:'')})})}],'ตารางสอน '+name+' '+term)})
+      .then(function(){sum.textContent=old}).catch(function(err){sum.textContent=(err&&err.message)||'สร้าง PDF ไม่สำเร็จ'}).then(function(){btn.disabled=false})};
+  $('qTimetable').onclick=function(){openTT(true)};
+  $('ttSheet').addEventListener('click',function(e){if(e.target.closest('[data-close]'))openTT(false)});
+  swipeClose('ttSheet',function(){openTT(false)});
+  $('quick').addEventListener('click',function(e){var b=e.target.closest('[data-tm]');if(b)location.href='/api/teachingmedia-sso?to='+b.getAttribute('data-tm')});
 
   // ---------- โปรไฟล์ ----------
   function nameParts(full){return String(full||'').replace(/^(นาย|นางสาว|นาง|ว่าที่\s*ร\.?\s*ต\.?\s*(หญิง)?|ดร\.|Mr\.|Mrs\.|Ms\.)\s*/,'').trim().split(/\s+/)}
@@ -685,7 +758,7 @@ pa:'M24 6h16a3 3 0 0 1 3 3v3h7a4 4 0 0 1 4 4v38a4 4 0 0 1-4 4H14a4 4 0 0 1-4-4V1
     startFestival(festPreview&&FX[festPreview]?{key:festPreview,name:'ตัวอย่างธีม'}:d.festival);
     var apps=d.apps||{};
     allowed=APPS.filter(function(a){return a.key!=='evaluate'&&apps[a.key]});render();
-    if(u.role&&u.role!=='viewer')loadToday();else $('calBtn').disabled=true;
+    if(u.role&&u.role!=='viewer'){loadToday();$('quick').hidden=false}else $('calBtn').disabled=true;
     startWeather();
     // ประเมิน PA: แสดงเฉพาะผู้มีสิทธิ์ (สิทธิ์เดียวกับเมนูเดิม)
     if(u.role!=='viewer')fetch('/api/evaluation/permissions',{credentials:'same-origin'}).then(function(r){return r.ok?r.json():null}).then(function(p){

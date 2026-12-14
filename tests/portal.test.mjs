@@ -72,7 +72,7 @@ test("งานของฉันวันนี้: การ์ดใน porta
   assert.ok(portal.includes("'/api/portal/today'") && portal.includes("'/api/notifications'"));
   assert.ok(portal.includes("'/api/notifications/read'"), "แตะแจ้งเตือน = อ่านแล้ว");
   assert.ok(portal.includes("'/api/teachingmedia-sso?to=plans'"), "แตะแผนฯ ไปหน้าส่งแผนใน teachingmedia");
-  assert.match(portal, /u\.role&&u\.role!=='viewer'\)loadToday\(\)/);
+  assert.match(portal, /u\.role&&u\.role!=='viewer'\)\{loadToday\(\)/);
 });
 
 test("portal: การ์ดงานของฉันวันนี้เป็น drop down (เริ่มพับ) · จุดแดงที่โปรไฟล์เมื่อมีคำขอธนาคารรออนุมัติ", () => {

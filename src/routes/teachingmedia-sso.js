@@ -11,6 +11,9 @@ async function sha256Hex(text) {
   return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 
+// ปลายทางใน teachingmedia: plans = หน้าแผนฯ · upload / planupload = ปุ่มลัด portal เปิดฟอร์มอัพโหลดสื่อ/แผนฯ ทันที
+const TM_TO = ['plans', 'upload', 'planupload'];
+
 export async function handleTeachingMediaSsoRoute(request, env, pathname, method) {
   if (pathname !== "/api/teachingmedia-sso" || method !== "GET") return null;
   const current = await getCurrentUser(request, env);
@@ -30,5 +33,5 @@ export async function handleTeachingMediaSsoRoute(request, env, pathname, method
       .bind(codeHash, user.id, Number(user.session_version ?? 1), now + 60),
     ...parentStatements(env, codeHash, portalSid(current), now),
   ]);
-  return new Response(null, { status: 302, headers: { Location: `${TM_ORIGIN}/sso?code=${code}${new URL(request.url).searchParams.get('to') === 'plans' ? '&to=plans' : ''}`, "Cache-Control": "no-store", "Referrer-Policy": "no-referrer" } });
+  return new Response(null, { status: 302, headers: { Location: `${TM_ORIGIN}/sso?code=${code}${TM_TO.includes(new URL(request.url).searchParams.get('to')) ? `&to=${new URL(request.url).searchParams.get('to')}` : ''}`, "Cache-Control": "no-store", "Referrer-Policy": "no-referrer" } });
 }

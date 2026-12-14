@@ -36,5 +36,5 @@ test('หน้า portal: ขอตำแหน่งเครื่องไ�
 
 test('ปฏิทินวันหยุด: ปัดลงเพื่อปิดแผ่น',()=>{
  const portal=readFileSync(new URL('../public/portal.html',import.meta.url),'utf8');
- assert.ok(portal.includes("$('calSheet').querySelector('.sheet')")&&portal.includes("addEventListener('touchmove'")&&portal.includes('if(dy>110||fast)'));
+ assert.ok(portal.includes("swipeClose('calSheet'")&&portal.includes("addEventListener('touchmove'")&&portal.includes('if(dy>110||fast)'));
 });
