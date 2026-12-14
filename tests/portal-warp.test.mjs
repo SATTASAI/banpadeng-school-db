@@ -27,7 +27,7 @@ test("portal-warp.js: PC + มือถือ · ในกรอบเฉพา�
   assert.ok(js.includes("window.top !== window") && !js.includes("display-mode: standalone"), "แสดงในแอปที่ติดตั้งด้วย");
   assert.ok(js.includes('window.parent.location.hostname === "system.banpadengschool.ac.th"') && js.includes('ao[0] : "") === "https://system.banpadengschool.ac.th"'), "ในกรอบเฉพาะกรอบของ portal");
   // มือถือ: ย่อขนาด · กันแถบเมนูล่าง/safe-area · ไม่ใช้เลนส์ · เกมแตะเพื่อบังคับ
-  assert.ok(js.includes("K = t ? 0.72 : 1") && js.includes("RES = t ? 70 + sb : 0") && js.includes("desk.matches ? lens() : null"));
+  assert.ok(js.includes("K = t ? 0.72 : 1") && js.includes("RES = t ? 84 + sb : 0") && !js.includes(" scale(\" + K") && js.includes("will-change:transform}") && js.includes("desk.matches ? lens() : null"));
   assert.ok(js.includes('cv.addEventListener("pointerdown"') && js.includes("touch-action:none}") && js.includes("-webkit-touch-callout:none"));
   assert.ok(js.includes('var PORTAL = "https://system.banpadengschool.ac.th/portal.html"'));
   assert.ok(js.includes("if (reduce.matches) { location.href = PORTAL; return; }"));
