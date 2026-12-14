@@ -16,7 +16,7 @@
 
 - **ขนาด:** เล็ก (system `portal.html`)
 - แก้ไอคอนปุ่ม "ดูตารางสอนของฉัน" ยืดเป็นแถบยาวเต็มจอ: คลาสไอคอน `tt` ชนกับคลาสตาราง `.tt` → เปลี่ยนเป็น `qt`
-- PR: [banpadeng-school-db#PRNUM](https://github.com/SATTASAI/banpadeng-school-db/pull/PRNUM)
+- PR: [banpadeng-school-db#358](https://github.com/SATTASAI/banpadeng-school-db/pull/358)
 
 ### Patch 1.7.36 — 14 ธันวาคม 2569
 
