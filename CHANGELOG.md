@@ -6,11 +6,17 @@
 
 ## การอัปเดตรายครั้ง — เริ่ม 8 พฤศจิกายน 2569
 
-**แพทช์ล่าสุด: 1.7.33**
+**แพทช์ล่าสุด: 1.7.34**
 
 ตั้งแต่เริ่มใช้กติกานี้ ทุกชุดการแก้ไขที่เสร็จและ merge หรือ push เข้าสาขาหลักต้องเพิ่มเลขแพทช์ทันที
 งานเล็กและกลางเพิ่มเลขส่วนที่สาม ส่วนงานใหญ่เพิ่มเลขส่วนที่สองและเริ่มเลขย่อยใหม่
 ยังสรุปรวมทุกแพทช์รายสัปดาห์จันทร์–อาทิตย์ตามเวลาไทย โดยเก็บประวัติฐาน 1.0 ด้านล่างไว้ตามเดิม
+
+### Patch 1.7.34 — 14 ธันวาคม 2569
+
+- **ขนาด:** เล็ก (ทุกระบบ — `portal-warp.js` + `portal.html`)
+- แก้หลุมดำขึ้นซ้อน 2 อัน (กดได้ทั้งคู่): กันสคริปต์ทำงานซ้ำในหน้าเดียวกัน · ในกรอบแสดงเฉพาะกรอบแอปของ portal (`iframe name="bpdPortalApp"`) แทนการเช็กโดเมนแม่ — กรอบอื่น เช่น แชท notify ในระบบบริหาร ไม่แสดงอีก
+- PR: [students-report#78](https://github.com/SATTASAI/students-report/pull/78) · [publicservice#56](https://github.com/SATTASAI/publicservice/pull/56) · [bpdactivity#28](https://github.com/SATTASAI/bpdactivity/pull/28) · [school-notify#38](https://github.com/SATTASAI/school-notify/pull/38) · [teaching-media#23](https://github.com/SATTASAI/teaching-media/pull/23) · [evaluatesystem#21](https://github.com/SATTASAI/evaluatesystem/pull/21) · [school-bank-appsscript#43](https://github.com/SATTASAI/school-bank-appsscript/pull/43) · ธนาคาร merge main เข้า `migration/cloudflare-ui-parity` แล้ว
 
 ### Patch 1.7.33 — 14 ธันวาคม 2569
 

@@ -16,14 +16,12 @@
   var SKIP = /^\/(?:|portal\.html|login\.html|logout\.html|transfer-notice\.html|privacy\.html|sso)$/;
   var SIZE = 84, MARGIN = 18, COOKIE = "bpd_warp_pos";
   try {
-    // ในกรอบ: แสดงเฉพาะเมื่อกรอบนั้นเป็นของ portal (แอปที่ติดตั้งเปิดระบบอื่นในกรอบ) · กดแล้วโหลด portal ในกรอบ → portal ปิดกรอบเอง
-    if (window.top !== window) {
-      if (window.parent !== window.top) return;
-      var okFrame = false;
-      try { okFrame = window.parent.location.hostname === "system.banpadengschool.ac.th" && /^\/(?:portal\.html)?$/.test(window.parent.location.pathname); }
-      catch (e) { var ao = location.ancestorOrigins; okFrame = (ao && ao.length ? ao[0] : "") === "https://system.banpadengschool.ac.th"; }
-      if (!okFrame) return;
-    }
+    // กันสคริปต์ทำงานซ้ำในหน้าเดียวกัน (หลุมดำซ้อน 2 อัน)
+    if (window.__bpdPortalWarp) return;
+    window.__bpdPortalWarp = true;
+    // ในกรอบ: แสดงเฉพาะกรอบแอปของ portal (iframe name="bpdPortalApp") · กรอบอื่น เช่น แชท notify ในระบบบริหาร ไม่แสดง
+    // กดแล้วโหลด portal ในกรอบ → portal ปิดกรอบเอง
+    if (window.top !== window && (window.parent !== window.top || window.name !== "bpdPortalApp")) return;
     if (location.hostname === "system.banpadengschool.ac.th" && SKIP.test(location.pathname)) return;
   } catch (e) { return; }
   var desk = matchMedia("(min-width:1024px) and (hover:hover) and (pointer:fine)");
