@@ -4659,7 +4659,8 @@ const app = {
 const PUSH_FEED_SKIP = /^\/api\/(auth\/|evaluation\/|evaluation-link\/|notifications\/read)/;
 // ประตูมิติกลับ portal (เฉพาะ PC): ใส่ /js/portal-warp.js ท้าย <body> ของทุกหน้า HTML (office + ทะเบียนย้าย /dmcreport/)
 // ตัวสคริปต์ตัดสินเองว่าแสดงไหม (จอกว้าง+เมาส์, ไม่อยู่ในกรอบ, ไม่ใช่หน้า portal/ล็อกอิน/ฟอร์มสาธารณะ) · คำสั่งผู้ใช้ 8 ธ.ค. 2569
-const WARP_SKIP = /^\/(?:|portal\.html|login\.html|logout\.html|transfer-notice\.html|privacy\.html|sso)$/;
+// Cloudflare เสิร์ฟหน้า .html แบบไม่มีนามสกุล (/portal.html → /portal) จึงต้องรับทั้งสองแบบ
+const WARP_SKIP = /^\/(?:(?:portal|login|logout|transfer-notice|privacy)(?:\.html)?|sso)?$/;
 export function withPortalWarp(request, response) {
   if (typeof HTMLRewriter === "undefined" || request.method !== "GET") return response;
   const { pathname } = new URL(request.url);

@@ -13,7 +13,8 @@ test("withPortalWarp: ใส่สคริปต์เฉพาะหน้า 
     const go = (path, res = html(), method = "GET") => withPortalWarp(new Request(`https://system.banpadengschool.ac.th${path}`, { method }), res);
     go("/dashboard.html"); go("/dmcreport/");
     assert.equal(appended.length, 2);
-    for (const p of ["/", "/portal.html", "/login.html", "/logout.html", "/transfer-notice.html", "/privacy.html", "/api/portal/apps"]) go(p);
+    // Cloudflare เสิร์ฟแบบไม่มีนามสกุลด้วย (/portal.html → /portal)
+    for (const p of ["/", "/portal.html", "/portal", "/login.html", "/login", "/logout.html", "/logout", "/transfer-notice.html", "/transfer-notice", "/privacy.html", "/privacy", "/api/portal/apps"]) go(p);
     go("/js/app.js", new Response("x", { headers: { "Content-Type": "text/javascript" } }));
     go("/dashboard.html", html(), "POST");
     assert.equal(appended.length, 2);
