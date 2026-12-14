@@ -16,7 +16,7 @@
 
 - **ขนาด:** เล็ก (system `portal.html` + `teachingmedia-sso.js` + `login.html` · teaching-media SSO + `app.js`)
 - หน้า portal มีแถวปุ่มลัดใต้การ์ด "งานของฉันวันนี้" (ครู/บุคลากรทุกคน ยกเว้นผู้ชมภายนอก): ดูตารางสอนของฉัน (แผ่นเลื่อนขึ้นใน portal เลือกภาคเรียน + ดาวน์โหลด PDF) · อัพโหลดสื่อการสอน / อัพโหลดแผนการสอน (เข้า teachingmedia แล้วเปิดฟอร์มอัพโหลดทันที ผ่าน SSO `to=upload` / `to=planupload`)
-- PR: [banpadeng-school-db#PRNUM](https://github.com/SATTASAI/banpadeng-school-db/pull/PRNUM) · [teaching-media#25](https://github.com/SATTASAI/teaching-media/pull/25)
+- PR: [banpadeng-school-db#357](https://github.com/SATTASAI/banpadeng-school-db/pull/357) · [teaching-media#25](https://github.com/SATTASAI/teaching-media/pull/25)
 
 ### Patch 1.7.35 — 14 ธันวาคม 2569
 
