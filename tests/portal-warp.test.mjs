@@ -25,7 +25,8 @@ test("portal-warp.js: PC + มือถือ · ในกรอบเฉพา�
   const js = readFileSync(new URL("../public/js/portal-warp.js", import.meta.url), "utf8");
   assert.ok(js.includes('matchMedia("(min-width:1024px) and (hover:hover) and (pointer:fine)")'));
   assert.ok(js.includes("window.top !== window") && !js.includes("display-mode: standalone"), "แสดงในแอปที่ติดตั้งด้วย");
-  assert.ok(js.includes('window.parent.location.hostname === "system.banpadengschool.ac.th"') && js.includes('ao[0] : "") === "https://system.banpadengschool.ac.th"'), "ในกรอบเฉพาะกรอบของ portal");
+  assert.ok(js.includes('window.name !== "bpdPortalApp"') && js.includes("if (window.__bpdPortalWarp) return;"), "ในกรอบเฉพาะกรอบแอปของ portal · กันทำงานซ้ำ");
+  assert.ok(readFileSync(new URL("../public/portal.html", import.meta.url), "utf8").includes('<iframe id="frameView" name="bpdPortalApp"'), "portal ตั้งชื่อกรอบแอป");
   // มือถือ: ย่อขนาด · กันแถบเมนูล่าง/safe-area · ไม่ใช้เลนส์ · เกมแตะเพื่อบังคับ
   assert.ok(js.includes("K = t ? 0.72 : 1") && js.includes("RES = t ? 84 + sb : 0") && !js.includes(" scale(\" + K") && js.includes("will-change:transform}") && js.includes("desk.matches ? lens() : null"));
   assert.ok(js.includes('cv.addEventListener("pointerdown"') && js.includes("touch-action:none}") && js.includes("-webkit-touch-callout:none"));
