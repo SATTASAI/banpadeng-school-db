@@ -132,6 +132,16 @@ test('หน้าที่ในคณะเป็นตัวเลือก �
  assert(!page.includes('data-a="sortg"'),'ไม่มีปุ่มเรียงในแต่ละกลุ่มแล้ว');
  assert.match(page,/class="ao-edtop"[\s\S]*id="sortAll"/);assert.match(page,/id="livePreview"/);
 });
+test('ตรวจคำผิด: เตือนก่อนส่ง ไม่ขัดขวาง (พจนานุกรมเดียวกับระบบเกรด)',async()=>{
+ const {createChecker}=await import('../public/js/spellcheck.js');
+ const c=createChecker(fs.readFileSync('public/assets/thai-words.txt','utf8').split('\n'));
+ assert.deepEqual(c.check('ให้คำปรึกษา แนะนำ อำนวยความสะดวกในการดำเนินงานของคณะกรรมการฝ่ายต่างๆ ประกอบด้วย'),[]);
+ assert.deepEqual(c.check('เพื่อส่งเสริมประสพการณ์ และอนุญาติให้').map(i=>i.suggest[0]),['ประสบการณ์','อนุญาต']);
+ const page=fs.readFileSync('public/assignment-orders.html','utf8'),save=page.slice(page.indexOf('async function save(submit){'));
+ assert.match(save,/if\(submit\)\{[\s\S]*spellIssues\(\)[\s\S]*askSpell\(issues\)!=='go'\)return;/,'ตรวจเฉพาะตอนส่ง และส่งต่อได้');
+ assert.match(save,/catch\{/,'โหลดพจนานุกรมไม่ได้ก็ส่งได้');
+});
+
 test('เมนู คำสั่งมอบหมายงาน อยู่ในระบบสนับสนุน',()=>{
  const html=fs.readFileSync('public/dashboard.html','utf8'),support=html.split('ระบบสนับสนุน</div>')[1].split('บริหารระบบ</div>')[0];
  assert(support.includes('data-page="assignment-orders"'));

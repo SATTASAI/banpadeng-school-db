@@ -86,6 +86,15 @@ input:focus,textarea:focus,select:focus{outline:2px solid var(--ao-line);border-
 /* ชิ้นส่วนแถวรายชื่อ (ใช้เมื่อจัดเป็น 2–3 บรรทัด) */
 .ao-m>.ao-handle{grid-area:h}.ao-m>.who{grid-area:n}.ao-m>.pos{grid-area:p}.ao-m>.role{grid-area:r}.ao-m>.ao-icon{grid-area:x}
 .ao-m{grid-template-areas:"h n p r x"}
+/* ตรวจคำผิด */
+.ao-spell{max-height:56vh;overflow:auto;display:grid;gap:8px;margin:8px 0}
+.ao-sp{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 10px;align-items:center;padding:10px 12px;border:1px solid #f3d9a6;border-radius:14px;background:#fffaf0}
+.ao-sp small{grid-column:1/-1;color:#8a5a00;font-size:12.5px}
+.ao-sp .w{font-size:15px}.ao-sp .w s{color:#c62828;text-decoration-color:#c62828}.ao-sp .w b{color:#187a55}
+.ao-sp .ctx{grid-column:1/-1;font-size:12.5px;color:#5b6678;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ao-sp .btn{width:auto;padding:6px 12px;font-size:13px;min-height:36px}
+.ao-sp.done{opacity:.5;border-style:dashed}
+.ao-flash{animation:aoFlash 1.6s ease}@keyframes aoFlash{0%,60%{box-shadow:0 0 0 3px #ffb300}100%{box-shadow:none}}
 /* คลังส่วนงาน */
 .ao-addrow{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:0 0 14px}.ao-addrow .ao-addsec{margin:0}
 .ao-lib{max-height:56vh;overflow:auto;display:grid;gap:8px;margin:10px 0}
@@ -195,6 +204,13 @@ input:focus,textarea:focus,select:focus{outline:2px solid var(--ao-line);border-
 </main>
 
 <datalist id="aoPeople"></datalist><datalist id="aoRoles"></datalist>
+
+<div class="ao-modal" id="spellModal" hidden><div role="dialog" aria-modal="true" aria-labelledby="spellTitle">
+  <h2 id="spellTitle">พบคำที่อาจสะกดผิด</h2>
+  <p class="tw-note" style="margin:0 0 8px">ตรวจด้วยพจนานุกรมภาษาไทย อาจเตือนผิดได้ (ชื่อเฉพาะ คำใหม่) · แก้ตามคำแนะนำ หรือส่งต่อได้เลยโดยไม่ต้องแก้</p>
+  <div class="ao-spell" id="spellList"></div>
+  <div class="acts"><button class="btn btn-ghost" type="button" id="spellBack">กลับไปแก้</button><button class="btn btn-primary" type="button" id="spellGo">ส่งต่อ</button></div>
+</div></div>
 
 <div class="ao-modal" id="libModal" hidden><div role="dialog" aria-modal="true" aria-labelledby="libTitle">
   <h2 id="libTitle">เลือกส่วนงานที่มีอยู่</h2>
@@ -421,6 +437,52 @@ $('pickAdd').addEventListener('click',()=>{
  dirty=true;$('pickModal').hidden=true;renderSections();
 });
 
+// ตรวจคำผิด (พจนานุกรมเดียวกับระบบเกรด ทำงานในเครื่อง) — เตือนก่อนส่ง ไม่ขัดขวางการส่ง · ไม่ตรวจชื่อคน/ตำแหน่ง/ผู้ลงนาม
+let checkerP=null;
+function getChecker(){
+ if(!checkerP)checkerP=(async()=>{const [mod,res]=await Promise.all([import('/js/spellcheck.js'),fetch('/assets/thai-words.txt')]);if(!res.ok)throw Error('โหลดพจนานุกรมไม่สำเร็จ');
+  return mod.createChecker((await res.text()).split('\n'),['ผอ','รอง','คศ','เลขานุการ','ประกอบด้วย']);})().catch(e=>{checkerP=null;throw e;});
+ return checkerP;
+}
+const TOP_SPELL=[['title','เรื่อง','fTitle'],['heading','หัวคำสั่ง','fHeading'],['preamble','ย่อหน้าที่ 1','fPreamble'],['purpose','ย่อหน้าที่ 2','fPurpose'],['closing','ย่อหน้าปิด','fClosing'],['effective','วันที่มีผล','fEffective'],['announce_label','คำนำวันที่','fAnnLabel'],['signer_position','ตำแหน่งผู้ลงนาม','fSignerPos']];
+function spellFields(){
+ const out=TOP_SPELL.map(([key,label,id])=>({label,get:()=>doc[key]||'',set:v=>{doc[key]=v;$(id).value=v;},el:()=>$(id)}));
+ doc.sections.forEach((s,si)=>{const n=`หัวข้องานที่ ${si+1}`;
+  out.push({label:n+' · ชื่อหัวข้อ',get:()=>s.title||'',set:v=>{s.title=v;},el:()=>document.querySelector(`.ao-sec[data-si="${si}"] [data-s="title"]`)},
+   {label:n+' · หน้าที่',get:()=>s.duty||'',set:v=>{s.duty=v;},el:()=>document.querySelector(`.ao-sec[data-si="${si}"] [data-s="duty"]`)});
+  s.groups.forEach((g,gi)=>{if(g.title)out.push({label:n+' · กลุ่มย่อย',get:()=>g.title||'',set:v=>{g.title=v;},el:()=>document.querySelector(`.ao-sec[data-si="${si}"] .ao-group[data-gi="${gi}"] [data-g="title"]`)});});});
+ return out;
+}
+async function spellIssues(){
+ const checker=await getChecker();
+ const names=[...new Set([...(meta?.personnel||[]).map(p=>p.name),...doc.sections.flatMap(s=>s.groups.flatMap(g=>g.members.map(m=>m.name))),doc.signer_name].filter(Boolean).flatMap(n=>[n,...String(n).split(/\s+/)]))];
+ const out=[];
+ for(const f of spellFields()){const text=f.get();if(!text)continue;for(const i of checker.check(text,names))out.push({f,i,text});}
+ return out;
+}
+let spellResolve=null,spellList=[];
+function renderSpell(){
+ $('spellList').innerHTML=spellList.map((x,k)=>{const {i,text}=x,sug=(i.suggest||[])[0];const a=Math.max(0,i.start-18),b=Math.min(text.length,i.end+18);
+  return `<div class="ao-sp ${x.done?'done':''}"><span class="w"><s>${esc(i.word)}</s>${sug?` → <b>${esc(sug)}</b>`:''}</span>${sug&&!x.done?`<button class="btn btn-ghost" type="button" data-fix="${k}">ใช้คำนี้</button>`:x.done?'<span class="tw-muted">แก้แล้ว</span>':'<span></span>'}
+  <span class="ctx">${a?'…':''}${esc(text.slice(a,i.start))}<u>${esc(text.slice(i.start,i.end))}</u>${esc(text.slice(i.end,b))}${b<text.length?'…':''}</span><small>${esc(x.f.label)}${i.note?' · '+esc(i.note):''}</small></div>`;}).join('');
+ const left=spellList.filter(x=>!x.done).length;
+ $('spellTitle').textContent=left?`พบคำที่อาจสะกดผิด ${left} คำ`:'แก้ครบแล้ว';$('spellGo').textContent=left?'ส่งต่อ (ไม่แก้)':'ส่งต่อ';
+}
+$('spellList').addEventListener('click',e=>{const b=e.target.closest('[data-fix]');if(!b)return;const x=spellList[Number(b.dataset.fix)],cur=x.f.get(),{i}=x,sug=i.suggest[0];
+ // ข้อความอาจเปลี่ยนจากการแก้คำอื่นในช่องเดียวกัน — หาคำเดิมจากตำแหน่งเดิมก่อน ไม่ตรงค่อยหาใหม่
+ let at=cur.slice(i.start,i.end)===i.word?i.start:cur.indexOf(i.word);if(at<0){x.done=true;return renderSpell();}
+ const next=cur.slice(0,at)+sug+cur.slice(at+i.word.length),delta=sug.length-i.word.length;x.f.set(next);x.done=true;dirty=true;
+ for(const y of spellList)if(y!==x&&y.f.label===x.f.label&&!y.done&&y.i.start>at){y.i={...y.i,start:y.i.start+delta,end:y.i.end+delta};}
+ for(const y of spellList)if(y.f.label===x.f.label)y.text=next;
+ renderSections();renderSpell();});
+function askSpell(list){spellList=list;renderSpell();$('spellModal').hidden=false;return new Promise(r=>spellResolve=r);}
+const closeSpell=v=>{$('spellModal').hidden=true;const r=spellResolve;spellResolve=null;r&&r(v);};
+$('spellGo').addEventListener('click',()=>closeSpell('go'));
+$('spellBack').addEventListener('click',()=>{const first=spellList.find(x=>!x.done);closeSpell('back');if(!first)return;
+ if(document.querySelector('.ao-split').dataset.tab==='preview')document.querySelector('.ao-tabs [data-tab="form"]').click();
+ const el=first.f.el();if(el){el.scrollIntoView({behavior:'smooth',block:'center'});el.focus({preventScroll:true});const at=el.value.indexOf(first.i.word);if(at>=0&&el.setSelectionRange)el.setSelectionRange(at,at+first.i.word.length);el.classList.remove('ao-flash');void el.offsetWidth;el.classList.add('ao-flash');}});
+$('spellModal').addEventListener('click',e=>{if(e.target===$('spellModal'))closeSpell('back');});
+
 // บันทึก / ส่ง / ตัวอย่าง
 function payload(submit){
  const c=JSON.parse(JSON.stringify(doc));
@@ -431,7 +493,11 @@ async function save(submit){
  showErr('editError','');
  if(!norm(doc.title))return showErr('editError','กรุณากรอกชื่อเรื่องของคำสั่ง');
  if(submit&&!doc.department)return showErr('editError','กรุณาเลือกฝ่าย เพื่อส่งให้ รอง ผอ.ฝ่ายรับทราบ');
- if(submit&&!confirm(current&&current.status!=='draft'?'บันทึกการแก้ไขและส่งให้ รอง ผอ. รับทราบใหม่?':'ส่งคำสั่งให้ รอง ผอ.ฝ่ายรับทราบ?'))return;
+ if(submit){
+  let issues=[];try{issues=await spellIssues();}catch{/* พจนานุกรมโหลดไม่ได้ = ข้ามการตรวจ ไม่ขัดขวางการส่ง */}
+  if(issues.length){if(await askSpell(issues)!=='go')return;}
+  else if(!confirm(current&&current.status!=='draft'?'บันทึกการแก้ไขและส่งให้ รอง ผอ. รับทราบใหม่?':'ส่งคำสั่งให้ รอง ผอ.ฝ่ายรับทราบ?'))return;
+ }
  try{
   const r=current?await apiRequest('/api/assignment-orders/'+current.id,{method:'PUT',body:payload(submit)}):await apiRequest('/api/assignment-orders',{method:'POST',body:payload(submit)});
   dirty=false;go({order:r.id},true);
