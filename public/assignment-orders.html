@@ -138,7 +138,7 @@ input:focus,textarea:focus,select:focus{outline:2px solid var(--ao-line);border-
 <body>
 <main class="tw-page">
   <header class="tw-head">
-    <div><h1 id="pageTitle">คำสั่งมอบหมายงาน</h1><p class="tw-note" style="margin:4px 0 0">สร้างคำสั่งแต่งตั้งตามแบบฟอร์มโรงเรียน ส่งให้ รอง ผอ.ฝ่ายและ ผอ. รับทราบ เมื่อ ผอ. รับทราบแล้วระบบแจ้งผู้ได้รับมอบหมายทุกคน ส่งออก Word/PDF ได้</p></div>
+    <div><h1 id="pageTitle">คำสั่งมอบหมายงาน</h1><p class="tw-note" style="margin:4px 0 0">สร้างคำสั่งแต่งตั้งตามแบบฟอร์มโรงเรียน ส่งให้ รอง ผอ.ฝ่ายและ ผอ. รับทราบ เมื่อ ผอ. รับทราบแล้วระบบแจ้งผู้ได้รับมอบหมายทุกคน ส่งออก Word/PDF ได้ · รายการแสดงเฉพาะคำสั่งที่ท่านสร้าง (และคำสั่งที่รอท่านรับทราบ)</p></div>
     <div class="tw-actions"><button class="btn btn-primary ao-btn" type="button" id="newBtn">＋ สร้างคำสั่ง</button></div>
   </header>
   <div class="tw-error" id="error" role="alert"></div>
@@ -245,7 +245,7 @@ async function loadList(){
 }
 const counts=()=>({all:orders.length,todo:orders.filter(o=>o.can_acknowledge).length,assigned:orders.filter(o=>o.assigned&&o.status==='acknowledged').length,mine:orders.filter(o=>o.can_edit&&me&&o.created_by===me.id).length});
 function renderList(){
- const c=counts(),chips=[['all','ทั้งหมด'],['todo','รอฉันรับทราบ'],['assigned','งานที่ได้รับมอบหมาย'],['mine','ที่ฉันสร้าง']];
+ const c=counts(),chips=[['all','ทั้งหมด'],['todo','รอฉันรับทราบ'],['mine','ที่ฉันสร้าง']];
  $('chips').innerHTML=chips.map(([k,l])=>`<button class="ao-chip" type="button" data-f="${k}" aria-pressed="${filter===k}">${l}${k==='todo'&&c.todo?`<b>${c.todo}</b>`:` (${c[k]})`}</button>`).join('');
  const q=norm($('q').value).toLowerCase();
  const list=orders.filter(o=>filter==='all'||(filter==='todo'&&o.can_acknowledge)||(filter==='assigned'&&o.assigned&&o.status==='acknowledged')||(filter==='mine'&&me&&o.created_by===me.id))
@@ -283,7 +283,7 @@ async function showOrder(id){
   <div class="ao-steps">${steps.map(([l,done,name],i)=>`<span class="ao-step ${done?'done':i===nowIdx?'now':''}">${done?'✓ ':''}${l}${name?' · '+esc(name):''}</span>`).join('')}</div></div>
   <div class="tw-actions">${o.can_acknowledge?`<button class="btn btn-primary ao-btn" type="button" data-act="ack">✓ รับทราบคำสั่ง</button>`:''}
   <button class="btn btn-ghost ao-btn" type="button" data-act="docx">⬇ Word</button><button class="btn btn-ghost ao-btn" type="button" data-act="pdf">⬇ PDF</button>
-  ${o.can_edit?`<button class="btn btn-ghost ao-btn" type="button" data-act="edit">✎ แก้ไข</button>`:''}${o.can_cancel?`<button class="btn btn-ghost ao-btn" type="button" data-act="cancel" style="color:#b3261e">ยกเลิกคำสั่ง</button>`:''}</div></div>
+  ${o.can_edit?`<button class="btn btn-ghost ao-btn" type="button" data-act="edit">✎ แก้ไข</button>`:''}${o.can_cancel?`<button class="btn btn-ghost ao-btn" type="button" data-act="cancel" style="color:#b3261e">ยกเลิกคำสั่ง</button>`:''}${o.can_delete?`<button class="btn btn-ghost ao-btn" type="button" data-act="delete" style="color:#fff;background:#c62828;border-color:#c62828">🗑 ลบคำสั่ง</button>`:''}</div></div>
   <div class="tw-error" id="viewError" role="alert"></div><div class="ao-paper-wrap">${X.html(o.content)}</div>`;
  $('viewView').hidden=false;$('newBtn').hidden=true;
 }
@@ -294,6 +294,7 @@ $('viewView').addEventListener('click',async e=>{
   if(act==='edit'){if(current.status!=='draft'&&!confirm('คำสั่งนี้ส่งแล้ว ถ้าแก้ไขและบันทึก ต้องให้ รอง ผอ. และ ผอ. รับทราบใหม่ ต้องการแก้ไขหรือไม่?'))return;return go({edit:current.id});}
   if(act==='docx'||act==='pdf'){b.disabled=true;try{await exportWith(act,current.content);}finally{b.disabled=false;}return;}
   if(act==='ack'){if(!confirm('ยืนยันรับทราบคำสั่ง “'+current.title+'”?'))return;const r=await apiRequest(`/api/assignment-orders/${current.id}/acknowledge`,{method:'POST',body:{}});await showOrder(current.id);if(r.status==='acknowledged')alert('รับทราบแล้ว ระบบแจ้งผู้ได้รับมอบหมายเรียบร้อย');return;}
+  if(act==='delete'){if(!confirm('ลบคำสั่ง “'+current.title+'”?\nคำสั่งจะหายจากรายการของทุกคน และลบการแจ้งเตือนของคำสั่งนี้'))return;await apiRequest(`/api/assignment-orders/${current.id}`,{method:'DELETE'});return go({});}
   if(act==='cancel'){if(!confirm('ยกเลิกคำสั่งนี้? (ยกเลิกแล้วแก้ไข/ส่งต่อไม่ได้)'))return;await apiRequest(`/api/assignment-orders/${current.id}/cancel`,{method:'POST',body:{}});return go({});}
  }catch(err){showErr('viewError',err.message);}
 });
