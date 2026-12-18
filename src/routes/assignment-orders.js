@@ -1,7 +1,8 @@
 // คำสั่งมอบหมายปฏิบัติงาน (ระบบสนับสนุน) — ครูสร้างคำสั่งแต่งตั้งตามแบบฟอร์มคำสั่งของโรงเรียน
 // เนื้อหา: หัวคำสั่ง เรื่อง ย่อหน้าเหตุผล/วัตถุประสงค์ หัวข้องาน (คณะกรรมการ…) → กลุ่มย่อย (เช่น ฐานที่ ๑) → รายชื่อ + ตำแหน่ง + หน้าที่ในคณะ
 // ขั้นตอน: ร่าง → ส่ง → รอง ผอ.ฝ่ายที่เลือกรับทราบ → ผอ.รับทราบ → แจ้งผู้ได้รับมอบหมายทุกคน (กระดิ่ง + มือถือ)
-// สิทธิ์: ครู/บุคลากรทุกคนสร้างได้ · แก้ไข/ยกเลิกได้เฉพาะผู้สร้างและแอดมิน (isAdmin) · แก้หลังส่งแล้ว = เริ่มรับทราบใหม่จาก รอง ผอ.
+// สิทธิ์: ครู/บุคลากรทุกคนสร้างได้ · เห็นเฉพาะคำสั่งที่ตนสร้าง (+ แอดมิน, รอง ผอ./ผอ. ขณะรอตนรับทราบ) · แก้ไข/ยกเลิกได้เฉพาะผู้สร้างและแอดมิน (isAdmin)
+// แก้หลังส่งแล้ว = เริ่มรับทราบใหม่จาก รอง ผอ. · ลบ (ซ่อน) ได้เฉพาะผู้สร้างและ superadmin
 // รอง ผอ.ฝ่าย = ตั้งค่าผู้อนุมัติ (budget_role_assignments role_key='deputy_director') ณ เวลาที่รับทราบ · ผอ. = บุคลากรตำแหน่งผู้อำนวยการ (executives)
 import { getCurrentUser, isAdmin, jsonResponse } from "../lib/auth.js";
 import { executives, isDirector } from "../lib/leave-data.js";
@@ -46,6 +47,11 @@ export async function ensureAssignmentOrders(env) {
       created_at TEXT NOT NULL DEFAULT (datetime('now')), read_at TEXT)`),
     env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_assignment_order_notifications_user ON assignment_order_notifications(user_id, created_at)"),
   ]);
+  // ลบคำสั่ง = ซ่อนจากทุกคน (soft delete) เก็บแถวไว้เป็นประวัติ
+  for (const col of ["deleted_by INTEGER REFERENCES users(id)", "deleted_at TEXT"]) {
+    try { await env.DB.prepare(`ALTER TABLE assignment_orders ADD COLUMN ${col}`).run(); }
+    catch (e) { if (!String(e?.message || e).toLowerCase().includes("duplicate column")) throw e; }
+  }
   ready.add(env.DB);
 }
 
@@ -165,12 +171,14 @@ async function rights(env, user, row, ctx) {
   const own = Number(row.created_by) === Number(user.id), admin = isAdmin(user);
   const isDeputy = !!deputy && deputy.user_id === Number(user.id), isDir = director.user_ids.includes(Number(user.id));
   const assigned = !!ctx.assigned?.has(Number(row.id));
-  const view = row.status === "acknowledged" || own || admin
-    || (row.status !== "draft" && row.status !== "cancelled" && (isDeputy || isDir));
+  // เห็นเฉพาะคำสั่งที่ตนสร้าง (ผู้มีชื่อในคำสั่งก็ไม่เห็นคำสั่งของคนอื่น) · แอดมินเห็นทั้งหมด (แก้ไข/ดูแลได้)
+  // รอง ผอ.ฝ่าย / ผอ. เห็นเฉพาะคำสั่งที่รอตนรับทราบอยู่
+  const view = own || admin || (row.status === "pending_deputy" && isDeputy) || (row.status === "pending_director" && isDir);
   return {
     view,
     edit: (own || admin) && row.status !== "cancelled",
     cancel: (own || admin) && row.status !== "cancelled",
+    remove: own || user.role === "superadmin",
     acknowledge: (row.status === "pending_deputy" && isDeputy) || (row.status === "pending_director" && isDir),
     deputy, assigned,
   };
@@ -205,7 +213,7 @@ function rowOut(row, r, extra = {}) {
   return { id: row.id, title: row.title, department: row.department, department_label: ORDER_DEPARTMENTS[row.department] || "", status: row.status, status_label: ORDER_STATUS[row.status],
     created_by: row.created_by, creator_name: row.creator_name || "", created_at: row.created_at, updated_at: row.updated_at, submitted_at: row.submitted_at,
     deputy_at: row.deputy_at, deputy_name: row.deputy_name || "", director_at: row.director_at, director_name: row.director_name || "",
-    can_edit: r.edit, can_cancel: r.cancel, can_acknowledge: r.acknowledge, assigned: r.assigned, current_deputy: r.deputy?.name || "", ...extra };
+    can_edit: r.edit, can_cancel: r.cancel, can_delete: r.remove, can_acknowledge: r.acknowledge, assigned: r.assigned, current_deputy: r.deputy?.name || "", ...extra };
 }
 const SELECT = `SELECT o.*, c.full_name AS creator_name, d.full_name AS deputy_name, x.full_name AS director_name,
   (SELECT COUNT(*) FROM assignment_order_members m WHERE m.order_id = o.id) AS member_count
@@ -244,14 +252,14 @@ export function collectSections(rows, personnelById, limit = 300) {
 }
 async function sectionLibrary(env, user) {
   const { results } = await env.DB.prepare(`SELECT id, title, content, updated_at FROM assignment_orders
-    WHERE status <> 'cancelled' AND (created_by = ? OR status <> 'draft') ORDER BY updated_at DESC, id DESC LIMIT 200`).bind(user.id).all();
+    WHERE deleted_at IS NULL AND status <> 'cancelled' AND (created_by = ? OR status <> 'draft') ORDER BY updated_at DESC, id DESC LIMIT 200`).bind(user.id).all();
   const personnel = await personnelList(env);
   return json({ sections: collectSections(results, new Map(personnel.map((p) => [p.id, p]))) });
 }
 
 async function list(env, user) {
   const [ctxDeps, director, assigned] = await Promise.all([deputies(env), directorInfo(env), assignedOrderIds(env, user)]);
-  const { results } = await env.DB.prepare(`${SELECT} ORDER BY o.updated_at DESC, o.id DESC LIMIT 500`).all();
+  const { results } = await env.DB.prepare(`${SELECT} WHERE o.deleted_at IS NULL ORDER BY o.updated_at DESC, o.id DESC LIMIT 500`).all();
   const orders = [];
   for (const row of results) {
     const r = await rights(env, user, row, { deputies: ctxDeps, director, assigned });
@@ -261,7 +269,7 @@ async function list(env, user) {
 }
 
 async function detail(env, user, id) {
-  const row = await env.DB.prepare(`${SELECT} WHERE o.id = ?`).bind(id).first();
+  const row = await env.DB.prepare(`${SELECT} WHERE o.id = ? AND o.deleted_at IS NULL`).bind(id).first();
   if (!row) return fail("ไม่พบคำสั่งนี้", 404);
   const r = await rights(env, user, row, { assigned: await assignedOrderIds(env, user) });
   if (!r.view) return fail("ไม่มีสิทธิ์ดูคำสั่งนี้", 403);
@@ -281,7 +289,7 @@ async function save(env, user, request, id) {
   if (content.department && !ORDER_DEPARTMENTS[content.department]) return fail("ฝ่ายไม่ถูกต้อง");
   let row = null;
   if (id) {
-    row = await env.DB.prepare("SELECT * FROM assignment_orders WHERE id = ?").bind(id).first();
+    row = await env.DB.prepare("SELECT * FROM assignment_orders WHERE id = ? AND deleted_at IS NULL").bind(id).first();
     if (!row) return fail("ไม่พบคำสั่งนี้", 404);
     const r = await rights(env, user, row, {});
     if (!r.edit) return fail("แก้ไขได้เฉพาะผู้สร้างคำสั่งและแอดมิน", 403);
@@ -318,7 +326,7 @@ async function save(env, user, request, id) {
 }
 
 async function acknowledge(env, user, id) {
-  const row = await env.DB.prepare("SELECT * FROM assignment_orders WHERE id = ?").bind(id).first();
+  const row = await env.DB.prepare("SELECT * FROM assignment_orders WHERE id = ? AND deleted_at IS NULL").bind(id).first();
   if (!row) return fail("ไม่พบคำสั่งนี้", 404);
   const director = await directorInfo(env);
   const r = await rights(env, user, row, { director });
@@ -354,11 +362,24 @@ async function acknowledge(env, user, id) {
 }
 
 async function cancel(env, user, id) {
-  const row = await env.DB.prepare("SELECT * FROM assignment_orders WHERE id = ?").bind(id).first();
+  const row = await env.DB.prepare("SELECT * FROM assignment_orders WHERE id = ? AND deleted_at IS NULL").bind(id).first();
   if (!row) return fail("ไม่พบคำสั่งนี้", 404);
   const r = await rights(env, user, row, {});
   if (!r.cancel) return fail("ยกเลิกได้เฉพาะผู้สร้างคำสั่งและแอดมิน", 403);
   await env.DB.prepare("UPDATE assignment_orders SET status = 'cancelled', cancelled_by = ?, cancelled_at = datetime('now'), updated_at = datetime('now') WHERE id = ?").bind(user.id, id).run();
+  return json({ ok: true });
+}
+
+// ลบคำสั่ง: ผู้สร้างหรือ superadmin · ทุกสถานะ · ซ่อนจากรายการ/ดู/คลังส่วนงาน และลบแจ้งเตือนของคำสั่งนี้ (แถวคำสั่งยังอยู่เป็นประวัติ)
+async function remove(env, user, id) {
+  const row = await env.DB.prepare("SELECT * FROM assignment_orders WHERE id = ? AND deleted_at IS NULL").bind(id).first();
+  if (!row) return fail("ไม่พบคำสั่งนี้", 404);
+  const r = await rights(env, user, row, {});
+  if (!r.remove) return fail("ลบได้เฉพาะผู้สร้างคำสั่งและ superadmin", 403);
+  await env.DB.batch([
+    env.DB.prepare("UPDATE assignment_orders SET deleted_by = ?, deleted_at = datetime('now'), updated_at = datetime('now') WHERE id = ? AND deleted_at IS NULL").bind(user.id, id),
+    env.DB.prepare("DELETE FROM assignment_order_notifications WHERE order_id = ?").bind(id),
+  ]);
   return json({ ok: true });
 }
 
@@ -377,6 +398,7 @@ export async function handleAssignmentOrdersRoute(request, env, pathname, method
   const id = Number(m[1]);
   if (!m[2] && method === "GET") return detail(env, user, id);
   if (!m[2] && method === "PUT") return save(env, user, request, id);
+  if (!m[2] && method === "DELETE") return remove(env, user, id);
   if (m[2] === "acknowledge" && method === "POST") return acknowledge(env, user, id);
   if (m[2] === "cancel" && method === "POST") return cancel(env, user, id);
   return fail("ไม่รองรับคำขอนี้", 405);

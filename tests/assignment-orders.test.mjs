@@ -47,12 +47,15 @@ test('คำสั่งมอบหมายงาน: สร้าง → ร�
  assert.equal((await feed(env,5)).length,1);
  assert.equal((await feed(env,3)).length,0,'ยังไม่แจ้งผู้ได้รับมอบหมายก่อน ผอ. รับทราบ');
  r=await call(env,`/api/assignment-orders/${id}/acknowledge`,'POST',{},5);assert.equal((await r.json()).status,'acknowledged');
- const mine=await feed(env,3);assert.equal(mine.length,1);assert.match(mine[0].message,/คณะกรรมการฝ่ายอำนวยการ/);assert.equal(mine[0].url,`/assignment-orders.html?order=${id}`);
+ const mine=await feed(env,3);assert.equal(mine.length,1);assert.match(mine[0].message,/คณะกรรมการฝ่ายอำนวยการ/);assert.equal(mine[0].url,'/assignment-orders.html');
  assert.equal((await feed(env,2)).length,1,'ผู้สร้างได้รับแจ้งเมื่อ ผอ. รับทราบ');
- const detail=await (await call(env,`/api/assignment-orders/${id}`,'GET',undefined,3)).json();
- assert.equal(detail.order.assigned,true);assert.equal(detail.order.can_edit,false);assert.match(detail.order.content.announce_date,/^\d{4}-\d{2}-\d{2}$/);
+ // เห็นเฉพาะคำสั่งที่ตนสร้าง: ผู้มีชื่อในคำสั่งก็ไม่เห็น · ผู้สร้างและแอดมินเห็น
+ assert.equal((await call(env,`/api/assignment-orders/${id}`,'GET',undefined,3)).status,403);
+ assert.equal((await (await call(env,'/api/assignment-orders','GET',undefined,3)).json()).orders.length,0);
+ assert.equal((await call(env,`/api/assignment-orders/${id}`,'GET',undefined,4)).status,200,'รอง ผอ. (แอดมิน) ยังดูได้');
+ const detail=await (await call(env,`/api/assignment-orders/${id}`,'GET',undefined,2)).json();
+ assert.equal(detail.order.assigned,false);assert.equal(detail.order.can_edit,true);assert.equal(detail.order.can_delete,true);assert.match(detail.order.content.announce_date,/^\d{4}-\d{2}-\d{2}$/);
  assert.equal(detail.order.content.sections[0].groups[0].members[2].personnel_id,null);
- const list=await (await call(env,'/api/assignment-orders','GET',undefined,3)).json();assert.equal(list.orders[0].assigned,true);
  // แก้ไขหลัง ผอ. รับทราบ = เริ่มรับทราบใหม่ · แอดมินแก้ได้ · ยกเลิกได้เฉพาะผู้สร้าง/แอดมิน
  r=await call(env,`/api/assignment-orders/${id}`,'PUT',body(ids,{title:'แก้ชื่อเรื่อง'}),1);assert.equal((await r.json()).status,'pending_deputy');
  assert.equal(env.raw.prepare('SELECT director_at FROM assignment_orders WHERE id=?').get(id).director_at,null);
@@ -75,6 +78,23 @@ test('ส่วนงานที่มีอยู่: รวมจากคำ
  const s=other[0];assert.equal(s.duty,'ให้คำปรึกษา');assert.equal(s.member_count,3);
  const m=s.groups[0].members;assert.equal(m[0].position,'ครูคศ. ๓','ตำแหน่งจากทะเบียนล่าสุด');assert.equal(m[0].role,'ประธาน/กรรมการ');assert.equal(m[2].personnel_id,null);
  assert(draft.id);
+});
+
+test('ลบคำสั่ง: ผู้สร้างหรือ superadmin ทุกสถานะ · ซ่อนจากทุกคน เก็บแถวไว้ และลบแจ้งเตือนของคำสั่ง',async()=>{
+ const {env,ids}=await seed();
+ const a=(await (await call(env,'/api/assignment-orders','POST',{...body(ids),submit:true},2)).json()).id;
+ const b=(await (await call(env,'/api/assignment-orders','POST',body(ids,{title:'ร่าง'}),2)).json()).id;
+ assert.equal((await feed(env,4)).length,1);
+ assert.equal((await call(env,`/api/assignment-orders/${a}`,'DELETE',undefined,3)).status,403);
+ assert.equal((await call(env,`/api/assignment-orders/${a}`,'DELETE',undefined,4)).status,403,'ผู้บริหารที่ไม่ใช่ superadmin ลบไม่ได้');
+ assert.equal((await call(env,`/api/assignment-orders/${a}`,'DELETE',undefined,2)).status,200);
+ assert.equal((await call(env,`/api/assignment-orders/${b}`,'DELETE',undefined,1)).status,200,'superadmin ลบได้');
+ assert.equal((await feed(env,4)).length,0);
+ assert.equal((await call(env,`/api/assignment-orders/${a}`,'GET',undefined,2)).status,404);
+ assert.equal((await (await call(env,'/api/assignment-orders','GET',undefined,1)).json()).orders.length,0);
+ assert.equal((await (await call(env,'/api/assignment-orders/sections','GET',undefined,2)).json()).sections.length,0);
+ assert.equal(env.raw.prepare('SELECT COUNT(*) n FROM assignment_orders WHERE deleted_at IS NOT NULL').get().n,2);
+ assert.equal((await call(env,`/api/assignment-orders/${a}/acknowledge`,'POST',{},4)).status,404);
 });
 
 test('ส่งไม่ได้เมื่อยังไม่ได้ตั้ง รอง ผอ.ฝ่าย และหัวข้องานต้องมีรายชื่อ',async()=>{
