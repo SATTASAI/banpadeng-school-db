@@ -11,7 +11,7 @@ const ready=new WeakSet();
 async function ensure(env){if(ready.has(env.DB))return;await env.DB.prepare(`CREATE TABLE IF NOT EXISTS notification_reads (
  user_id INTEGER NOT NULL REFERENCES users(id),message_key TEXT NOT NULL,read_at TEXT NOT NULL DEFAULT(datetime('now')),PRIMARY KEY(user_id,message_key))`).run();ready.add(env.DB);}
 // ตารางของโมดูลที่สร้างเมื่อเปิดใช้ครั้งแรก — รวมเข้า feed เฉพาะเมื่อมีตารางแล้ว
-const OPTIONAL_TABLES=['student_tracking_notifications','substitute_assignments','substitute_cancellations','substitute_absences','timetable_entries','personnel_accounts','personnel_records','correspondence_records','supervision_notifications','supervision_requests','security_notifications','maintenance_requests','maintenance_updates','department_staff','student_transfer_notices','student_transfer_access','official_duties','anonymous_feedback','gr_student_match_reviews'];
+const OPTIONAL_TABLES=['student_tracking_notifications','substitute_assignments','substitute_cancellations','substitute_absences','timetable_entries','personnel_accounts','personnel_records','correspondence_records','supervision_notifications','supervision_requests','security_notifications','maintenance_requests','maintenance_updates','department_staff','student_transfer_notices','student_transfer_access','official_duties','anonymous_feedback','gr_student_match_reviews','assignment_order_notifications'];
 export async function optionalFeedTables(env){
  const {results}=await env.DB.prepare(`SELECT name FROM sqlite_master WHERE type='table' AND name IN (${OPTIONAL_TABLES.map(()=>'?').join(',')})`).bind(...OPTIONAL_TABLES).all();
  return new Set(results.map(r=>r.name));
@@ -106,6 +106,10 @@ function feed(env,user,personnelHead,director,tables=new Set(),forDelivery=false
  const tracking=tables.has('student_tracking_notifications');
  if(tracking)dutyTerms.push(`SELECT 'tracking:'||n.id,CASE n.kind WHEN 'stale' THEN '🟠 เตือนติดตามนักเรียน' ELSE '🟠 ติดตามนักเรียน' END,n.message,n.created_at,'/student-tracking.html?case='||n.case_id,n.read_at,n.actor_id,0
  FROM student_tracking_notifications n WHERE n.user_id=? AND n.created_at>=datetime('now','-30 days')`);
+ // คำสั่งมอบหมายงาน: รอ รอง ผอ./ผอ. รับทราบ · ผู้ได้รับมอบหมายเมื่อ ผอ. รับทราบ — CTE แยก ต่อท้าย messages แบบซ้อน (ไม่เพิ่มจำนวน term ของ compound เดิม)
+ const orders=tables.has('assignment_order_notifications');
+ const orderCte=orders?`, order_messages AS (SELECT 'order:'||n.id,'📜 คำสั่งมอบหมายงาน',n.message,n.created_at,'/assignment-orders.html?order='||n.order_id,n.read_at,n.actor_id,1
+ FROM assignment_order_notifications n WHERE n.user_id=? AND n.created_at>=datetime('now','-30 days'))`:'';
  const dutyCte=dutyTerms.length?`, duty_messages AS (
  ${dutyTerms.join('\n UNION ALL\n ')}
  )`:'';
@@ -159,12 +163,13 @@ function feed(env,user,personnelHead,director,tables=new Set(),forDelivery=false
  FROM procurement_notifications n JOIN procurement_cases c ON c.id=n.case_id WHERE n.user_id=?
  ${extra.map(x=>'UNION ALL\n '+x).join('\n ')}
  )${tertiary}${transferCte}${dutyCte}, messages AS (SELECT * FROM primary_messages UNION ALL SELECT * FROM secondary_messages${supervision?' UNION ALL SELECT * FROM tertiary_messages':''}${transfers?' UNION ALL SELECT * FROM transfer_messages':''}${dutyTerms.length?' UNION ALL SELECT * FROM duty_messages':''}
- ) SELECT m.* FROM messages m WHERE (m.read_at IS NULL AND NOT EXISTS(SELECT 1 FROM notification_reads r WHERE r.user_id=? AND r.message_key=m.message_key))${forDelivery?" OR m.message_key LIKE 'license:%'":''}${forDelivery?" OR m.message_key LIKE 'transfer-notice:%'":''}`;
+ )${orderCte}, all_messages AS (SELECT * FROM messages${orders?' UNION ALL SELECT * FROM order_messages':''}
+ ) SELECT m.* FROM all_messages m WHERE (m.read_at IS NULL AND NOT EXISTS(SELECT 1 FROM notification_reads r WHERE r.user_id=? AND r.message_key=m.message_key))${forDelivery?" OR m.message_key LIKE 'license:%'":''}${forDelivery?" OR m.message_key LIKE 'transfer-notice:%'":''}`;
  const executive=['executive','superadmin'].includes(user.role)?1:0;
  return {sql,values:[user.role==='superadmin'?1:0,user.id,isAdmin(user)?1:0,user.id,
  personnelHead?1:0,user.id,executive,user.id,
  user.role==='superadmin'?1:0,personnelHead?1:0,user.id,executive,user.id,
- user.id,user.id,director?1:0,user.id,user.id,...extraValues,...tertiaryValues,...(transferNotices?[user.id]:[]),...(duties?[director?1:0,user.id,personnelMember?1:0,user.id,user.id]:[]),...(tracking?[user.id]:[]),user.id]};
+ user.id,user.id,director?1:0,user.id,user.id,...extraValues,...tertiaryValues,...(transferNotices?[user.id]:[]),...(duties?[director?1:0,user.id,personnelMember?1:0,user.id,user.id]:[]),...(tracking?[user.id]:[]),...(orders?[user.id]:[]),user.id]};
 }
 // รายการแจ้งเตือนที่ยังไม่อ่านของผู้ใช้หนึ่งคน (ใช้ร่วมกับการส่งแจ้งเตือนมือถือ)
 export async function unreadNotificationsFor(env,user,limit=50,{forDelivery=false}={}){

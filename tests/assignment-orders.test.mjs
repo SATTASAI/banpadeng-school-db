@@ -1,0 +1,96 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import vm from 'node:vm';
+import {fixture,call} from './notifications.test.mjs';
+import {orderPosition,orderName,normalizeContent} from '../src/routes/assignment-orders.js';
+
+const ctx=vm.createContext({Intl});vm.runInContext(fs.readFileSync('public/js/assignment-order-export.js','utf8'),ctx);
+const X=ctx.AssignmentOrderExport;
+
+async function seed(){
+ const env=await fixture();await call(env,'/api/overview');
+ env.raw.exec(`INSERT INTO users(id,email,password_hash,password_salt,full_name,role) VALUES
+  (4,'deputy@test','x','x','รอง ทดสอบ','executive'),(5,'director@test','x','x','ผอ ทดสอบ','executive');`);
+ const add=(uid,name,position,rank)=>{const id=Number(env.raw.prepare(`INSERT INTO personnel_records(full_name,normalized_name,position,academic_rank,status,personnel_type) VALUES(?,?,?,?, 'active','teacher')`).run(name,name.replace(/\s/g,''),position,rank).lastInsertRowid);
+  if(uid)env.raw.prepare('INSERT OR REPLACE INTO personnel_accounts(user_id,personnel_id) VALUES(?,?)').run(uid,id);return id;};
+ const ids={deputy:add(4,'นางสาวรอง ทดสอบ','รองผู้อำนวยการโรงเรียน',''),director:add(5,'นายผอ ทดสอบ','ผู้อำนวยการโรงเรียน',''),
+  t3:add(3,'นายครูข ทดสอบ','ครู','ชำนาญการพิเศษ'),t2:add(2,'นางครูก ทดสอบ','ครู','ชำนาญการ'),outside:add(null,'นายไม่มีบัญชี','ครูอัตราจ้าง','')};
+ env.raw.exec("INSERT INTO budget_role_assignments(role_key,department,user_id) VALUES('deputy_director','general',4)");
+ return {env,ids};
+}
+const body=(ids,extra={})=>({title:'แต่งตั้งคณะกรรมการเข้าค่ายลูกเสือ ปี 2569',department:'general',preamble:'ด้วยโรงเรียน…',
+ sections:[{title:'คณะกรรมการฝ่ายอำนวยการ',duty:'ให้คำปรึกษา',groups:[{title:'',members:[
+  {personnel_id:ids.t3,name:'นายครูข ทดสอบ',position:'ครูคศ. 3',role:'ประธาน/กรรมการ'},
+  {personnel_id:ids.outside,name:'นายไม่มีบัญชี',position:'ครูอัตราจ้าง',role:'กรรมการ'},
+  {personnel_id:null,name:'วิทยากรภายนอก',position:'',role:'กรรมการ'}]}]}],...extra});
+const feed=async(env,user)=>(await (await call(env,'/api/notifications','GET',undefined,user)).json()).notifications.filter(n=>n.message_key.startsWith('order:'));
+
+test('คำสั่งมอบหมายงาน: สร้าง → รอง ผอ.ฝ่าย → ผอ. รับทราบ → แจ้งผู้ได้รับมอบหมาย และสิทธิ์แก้ไข',async()=>{
+ const {env,ids}=await seed();
+ const meta=await (await call(env,'/api/assignment-orders/meta','GET',undefined,2)).json();
+ assert.equal(meta.departments.find(d=>d.key==='general').deputy,'รอง ทดสอบ');
+ assert.equal(meta.director.name,'นายผอ ทดสอบ');
+ assert.equal(meta.personnel.find(p=>p.id===ids.t3).order_position,'ครูคศ. ๓');
+ // ร่าง: ผู้อื่นมองไม่เห็น
+ let r=await call(env,'/api/assignment-orders','POST',body(ids),2);assert.equal(r.status,201);const {id,status}=await r.json();assert.equal(status,'draft');
+ assert.equal((await call(env,`/api/assignment-orders/${id}`,'GET',undefined,3)).status,403);
+ assert.equal((await call(env,`/api/assignment-orders/${id}`,'PUT',body(ids),3)).status,403);
+ // ส่งโดยไม่มีฝ่าย = ไม่ผ่าน
+ assert.equal((await call(env,`/api/assignment-orders/${id}`,'PUT',{...body(ids,{department:''}),submit:true},2)).status,400);
+ r=await call(env,`/api/assignment-orders/${id}`,'PUT',{...body(ids),submit:true},2);assert.equal((await r.json()).status,'pending_deputy');
+ assert.equal((await feed(env,4)).length,1);
+ // ผอ. ข้ามขั้นไม่ได้ · ครูทั่วไปรับทราบไม่ได้
+ assert.equal((await call(env,`/api/assignment-orders/${id}/acknowledge`,'POST',{},5)).status,403);
+ assert.equal((await call(env,`/api/assignment-orders/${id}/acknowledge`,'POST',{},3)).status,403);
+ r=await call(env,`/api/assignment-orders/${id}/acknowledge`,'POST',{},4);assert.equal((await r.json()).status,'pending_director');
+ assert.equal((await feed(env,5)).length,1);
+ assert.equal((await feed(env,3)).length,0,'ยังไม่แจ้งผู้ได้รับมอบหมายก่อน ผอ. รับทราบ');
+ r=await call(env,`/api/assignment-orders/${id}/acknowledge`,'POST',{},5);assert.equal((await r.json()).status,'acknowledged');
+ const mine=await feed(env,3);assert.equal(mine.length,1);assert.match(mine[0].message,/คณะกรรมการฝ่ายอำนวยการ/);assert.equal(mine[0].url,`/assignment-orders.html?order=${id}`);
+ assert.equal((await feed(env,2)).length,1,'ผู้สร้างได้รับแจ้งเมื่อ ผอ. รับทราบ');
+ const detail=await (await call(env,`/api/assignment-orders/${id}`,'GET',undefined,3)).json();
+ assert.equal(detail.order.assigned,true);assert.equal(detail.order.can_edit,false);assert.match(detail.order.content.announce_date,/^\d{4}-\d{2}-\d{2}$/);
+ assert.equal(detail.order.content.sections[0].groups[0].members[2].personnel_id,null);
+ const list=await (await call(env,'/api/assignment-orders','GET',undefined,3)).json();assert.equal(list.orders[0].assigned,true);
+ // แก้ไขหลัง ผอ. รับทราบ = เริ่มรับทราบใหม่ · แอดมินแก้ได้ · ยกเลิกได้เฉพาะผู้สร้าง/แอดมิน
+ r=await call(env,`/api/assignment-orders/${id}`,'PUT',body(ids,{title:'แก้ชื่อเรื่อง'}),1);assert.equal((await r.json()).status,'pending_deputy');
+ assert.equal(env.raw.prepare('SELECT director_at FROM assignment_orders WHERE id=?').get(id).director_at,null);
+ assert.equal((await call(env,`/api/assignment-orders/${id}/cancel`,'POST',{},3)).status,403);
+ assert.equal((await call(env,`/api/assignment-orders/${id}/cancel`,'POST',{},2)).status,200);
+ assert.equal(env.raw.prepare('SELECT status FROM assignment_orders WHERE id=?').get(id).status,'cancelled');
+});
+
+test('ส่งไม่ได้เมื่อยังไม่ได้ตั้ง รอง ผอ.ฝ่าย และหัวข้องานต้องมีรายชื่อ',async()=>{
+ const {env,ids}=await seed();
+ let r=await call(env,'/api/assignment-orders','POST',{...body(ids,{department:'academic'}),submit:true},2);assert.equal(r.status,400);assert.match((await r.json()).error,/ฝ่ายวิชาการ/);
+ r=await call(env,'/api/assignment-orders','POST',{...body(ids,{sections:[{title:'ว่าง',groups:[{members:[]}]}]}),submit:true},2);assert.equal(r.status,400);
+});
+
+test('ตำแหน่งในคำสั่ง ลำดับขั้น และไฟล์ส่งออก (เลขไทย ฟอนต์ TH SarabunIT๙)',()=>{
+ assert.equal(orderName('นาง สาว วริศรา  นวมนิ่ม'.replace('นาง สาว','นางสาว')),'นางสาววริศรา นวมนิ่ม');assert.equal(orderName('ว่าที่ร.ต.หญิง จิราพร สุขวงศ์'),'ว่าที่ร.ต.หญิงจิราพร สุขวงศ์');
+ assert.equal(orderPosition({position:'รองผู้อำนวยการ'}),'รองผู้อำนวยการโรงเรียนบ้านป่าเด็ง');
+ assert.equal(orderPosition({position:'ครู',academic_rank:'ชำนาญการ'}),'ครูคศ. ๒');
+ assert.equal(orderPosition({position:'ครู',academic_rank:''}),'ครูคศ. ๑');
+ assert.equal(orderPosition({position:'ครูอัตราจ้าง',personnel_type:'contractor'}),'ครูอัตราจ้าง');
+ assert.equal(orderPosition({position:'เจ้าหน้าที่ธุรการ',personnel_type:'education_staff'}),'เจ้าหน้าที่ธุรการ');
+ const ms=[{name:'ก',position:'ครูอัตราจ้าง',role:'กรรมการ'},{name:'ข',position:'ครูคศ. ๑',role:'กรรมการ'},{name:'ค',position:'ครูคศ. ๓',role:'กรรมการ/เลขานุการ'},
+  {name:'ง',position:'ครูคศ. ๓',role:'กรรมการ'},{name:'จ',position:'ครูพิเศษสอน',role:'กรรมการ'},{name:'ฉ',position:'ผู้อำนวยการโรงเรียนบ้านป่าเด็ง',role:'ประธาน/กรรมการ'},
+  {name:'ช',position:'รองผู้อำนวยการโรงเรียนบ้านป่าเด็ง',role:'รองประธานกรรมการ'},{name:'ซ',position:'เจ้าหน้าที่ธุรการ',role:'กรรมการ'}];
+ assert.deepEqual([...X.sortMembers(ms,new Map())].map(m=>m.name).join(''),'ฉชงขกจซค');
+ const c=normalizeContent(body({t3:1,outside:2}),new Map([[1,{id:1,name:'นายครูข ทดสอบ'}]]));
+ assert.equal(c.sections[0].groups[0].members[1].personnel_id,null,'personnel_id ที่ไม่อยู่ในทะเบียนถูกล้าง');
+ const m=X.model({...c,announce_date:'2025-12-14'});
+ assert.equal(m.sections[0].title,'๑. คณะกรรมการฝ่ายอำนวยการ');assert.equal(m.sections[0].duty,' มีหน้าที่ ให้คำปรึกษา ประกอบด้วย');
+ assert.equal(m.subject,'แต่งตั้งคณะกรรมการเข้าค่ายลูกเสือ ปี ๒๕๖๙');assert.match(m.announce,/๑๔ ธันวาคม ๒๕๖๘/);
+ assert.equal(m.sections[0].groups[0].rows[0].position,'ครูคศ. ๓');
+ const files=X.docxFiles(c,'AAAA');assert.match(files['word/document.xml'],/TH SarabunIT๙/);assert.match(files['word/document.xml'],/๑\. นายครูข ทดสอบ/);assert.doesNotMatch(files['word/document.xml'],/<w:t[^>]*>[^<]*[0-9]/);
+ const pdf=X.pdfDefinition(c,'data:image/png;base64,AAAA');assert.equal(pdf.pageSize,'A4');
+ const lines=X.wrapRuns([{text:'ก'.repeat(400)}],200,20).map(r=>r.text).join('');assert(lines.includes('\n'));
+});
+
+test('เมนู คำสั่งมอบหมายงาน อยู่ในระบบสนับสนุน',()=>{
+ const html=fs.readFileSync('public/dashboard.html','utf8'),support=html.split('ระบบสนับสนุน</div>')[1].split('บริหารระบบ</div>')[0];
+ assert(support.includes('data-page="assignment-orders"'));
+ assert(fs.existsSync('public/assignment-orders.html'));
+});
