@@ -16,7 +16,7 @@
 
 - **ขนาด:** เล็ก (system `assignment-orders.html` + `public/js/spellcheck.js` + `public/assets/thai-words.txt` สำเนาจากระบบเกรด)
 - คำสั่งมอบหมายงาน: ก่อนส่งให้ รอง ผอ. รับทราบ ตรวจคำที่อาจสะกดผิดทุกช่องข้อความ (ยกเว้นชื่อคน) แสดงสรุปพร้อมคำแนะนำและปุ่ม "ใช้คำนี้" · เลือกกลับไปแก้หรือส่งต่อได้เสมอ ไม่ขัดขวางการส่ง
-- PR: (ใส่ลิงก์เมื่อเปิด PR)
+- PR: [banpadeng-school-db#364](https://github.com/SATTASAI/banpadeng-school-db/pull/364)
 
 ### Patch 1.8.3 — 18 ธันวาคม 2569
 
