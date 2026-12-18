@@ -16,6 +16,7 @@ import {handleShortcutsRoute} from './routes/shortcuts.js';
 import {handleFeedbackRoute} from './routes/feedback.js';
 import {handleLeaveRoute} from './routes/leave.js';
 import {handleOfficialDutyRoute} from './routes/official-duty.js';
+import {handleAssignmentOrdersRoute} from './routes/assignment-orders.js';
 import {handleSupervisionRoute,supervisionMaintenance} from './routes/supervision.js';
 import {handleTeachingWorksRoute} from './routes/teaching-works.js';
 import {handleLessonPlansRoute} from './routes/lesson-plans.js';
@@ -4545,6 +4546,8 @@ const app = {
       if (topicMatch && method === "PATCH") return await handleUpdateTopic(request, env, Number(topicMatch[1]));
       if (topicMatch && method === "DELETE") return await handleDeleteTopic(request, env, Number(topicMatch[1]));
 
+      const assignmentOrdersResponse=await handleAssignmentOrdersRoute(request,env,pathname,method);
+      if(assignmentOrdersResponse)return assignmentOrdersResponse;
       const dutyResponse=await handleOfficialDutyRoute(request,env,pathname,method,TEACHING_WORKS_DRIVE);
       if(dutyResponse)return dutyResponse;
       const leaveResponse=await handleLeaveRoute(request,env,pathname,method,TEACHING_WORKS_DRIVE);
