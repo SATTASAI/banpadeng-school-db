@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
 import {fixture,call} from './notifications.test.mjs';
-import {orderPosition,orderName,normalizeContent} from '../src/routes/assignment-orders.js';
+import {orderPosition,orderName,normalizeContent,ROLE_CHOICES} from '../src/routes/assignment-orders.js';
 
 const ctx=vm.createContext({Intl});vm.runInContext(fs.readFileSync('public/js/assignment-order-export.js','utf8'),ctx);
 const X=ctx.AssignmentOrderExport;
@@ -89,6 +89,13 @@ test('ตำแหน่งในคำสั่ง ลำดับขั้น 
  const lines=X.wrapRuns([{text:'ก'.repeat(400)}],200,20).map(r=>r.text).join('');assert(lines.includes('\n'));
 });
 
+test('หน้าที่ในคณะเป็นตัวเลือก มีประธานกรรมการ · ปุ่มเรียงลำดับขั้นอยู่นอกเอกสาร (ทั้งเอกสาร) · แบ่งจอแสดงเอกสารจริง',()=>{
+ assert.equal(ROLE_CHOICES[0],'ประธานกรรมการ');assert.equal(X.roleOrder('ประธานกรรมการ'),1);assert.equal(X.roleOrder('รองประธานกรรมการ'),2);
+ const page=fs.readFileSync('public/assignment-orders.html','utf8');
+ assert.match(page,/<select class="role ao-role" data-k="role"/);
+ assert(!page.includes('data-a="sortg"'),'ไม่มีปุ่มเรียงในแต่ละกลุ่มแล้ว');
+ assert.match(page,/class="ao-edtop"[\s\S]*id="sortAll"/);assert.match(page,/id="livePreview"/);
+});
 test('เมนู คำสั่งมอบหมายงาน อยู่ในระบบสนับสนุน',()=>{
  const html=fs.readFileSync('public/dashboard.html','utf8'),support=html.split('ระบบสนับสนุน</div>')[1].split('บริหารระบบ</div>')[0];
  assert(support.includes('data-page="assignment-orders"'));

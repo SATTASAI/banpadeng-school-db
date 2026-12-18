@@ -15,7 +15,7 @@ const thaiToday = () => new Date(Date.now() + 7 * 3600 * 1000).toISOString().sli
 
 export const ORDER_DEPARTMENTS = { academic: "ฝ่ายวิชาการ", early_childhood: "ฝ่ายปฐมวัย", budget: "ฝ่ายงบประมาณ", personnel: "ฝ่ายบุคคล", general: "ฝ่ายบริหารทั่วไป" };
 export const ORDER_STATUS = { draft: "ร่าง", pending_deputy: "รอ รอง ผอ. รับทราบ", pending_director: "รอ ผอ. รับทราบ", acknowledged: "ผอ. รับทราบแล้ว", cancelled: "ยกเลิก" };
-export const ROLE_CHOICES = ["ประธาน/กรรมการ", "รองประธานกรรมการ", "กรรมการ", "กรรมการ/เลขานุการ", "กรรมการ/ผู้ช่วยเลขานุการ", "ที่ปรึกษา"];
+export const ROLE_CHOICES = ["ประธานกรรมการ", "ประธาน/กรรมการ", "รองประธานกรรมการ", "กรรมการ", "กรรมการ/เลขานุการ", "กรรมการ/ผู้ช่วยเลขานุการ", "ที่ปรึกษา"];
 const LIMITS = { sections: 80, groups: 40, members: 300, total: 4000 };
 
 const ready = new WeakSet();
