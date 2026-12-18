@@ -218,6 +218,37 @@ async function meta(env) {
     director: { name: director.name, position: director.position } };
 }
 
+// คลังส่วนงานจากคำสั่งเดิม (ใช้ร่วมกันทุกคน): คำสั่งของตนเองทุกสถานะยกเว้นยกเลิก + ของผู้อื่นที่ส่งแล้ว (ไม่เอาร่าง/ยกเลิกของผู้อื่น)
+// ส่วนงานซ้ำ (ชื่อ + รายชื่อ + หน้าที่ในคณะเหมือนกัน) แสดงครั้งเดียว ใช้ฉบับล่าสุด · ตำแหน่งปรับตามทะเบียนบุคลากรปัจจุบัน
+export function collectSections(rows, personnelById, limit = 300) {
+  const seen = new Set(), out = [];
+  for (const row of rows) {
+    let c;
+    try { c = JSON.parse(row.content); } catch { continue; }
+    for (const s of c.sections || []) {
+      const title = String(s.title || "").trim();
+      const groups = (s.groups || []).map((g) => ({ title: String(g.title || ""), members: (g.members || []).filter((m) => m && m.name).map((m) => {
+        const p = m.personnel_id ? personnelById.get(Number(m.personnel_id)) : null;
+        return p ? { personnel_id: p.id, name: p.name, position: p.order_position, role: m.role || "" } : { personnel_id: null, name: m.name, position: m.position || "", role: m.role || "" };
+      }) })).filter((g) => g.title || g.members.length);
+      const count = groups.reduce((t, g) => t + g.members.length, 0);
+      if (!title || !count) continue;
+      const key = title.replace(/\s+/g, " ") + "|" + groups.map((g) => g.title + ":" + g.members.map((m) => (m.personnel_id || m.name) + "/" + m.role).join(",")).join(";");
+      if (seen.has(key)) continue;
+      seen.add(key);
+      out.push({ title, duty: String(s.duty || ""), groups, member_count: count, order_id: row.id, order_title: row.title, updated_at: row.updated_at });
+      if (out.length >= limit) return out;
+    }
+  }
+  return out;
+}
+async function sectionLibrary(env, user) {
+  const { results } = await env.DB.prepare(`SELECT id, title, content, updated_at FROM assignment_orders
+    WHERE status <> 'cancelled' AND (created_by = ? OR status <> 'draft') ORDER BY updated_at DESC, id DESC LIMIT 200`).bind(user.id).all();
+  const personnel = await personnelList(env);
+  return json({ sections: collectSections(results, new Map(personnel.map((p) => [p.id, p]))) });
+}
+
 async function list(env, user) {
   const [ctxDeps, director, assigned] = await Promise.all([deputies(env), directorInfo(env), assignedOrderIds(env, user)]);
   const { results } = await env.DB.prepare(`${SELECT} ORDER BY o.updated_at DESC, o.id DESC LIMIT 500`).all();
@@ -338,6 +369,7 @@ export async function handleAssignmentOrdersRoute(request, env, pathname, method
   if (!isStaff(user)) return fail("ไม่มีสิทธิ์ใช้งานคำสั่งมอบหมายงาน", 403);
   await ensureAssignmentOrders(env);
   if (pathname === "/api/assignment-orders/meta" && method === "GET") return json(await meta(env));
+  if (pathname === "/api/assignment-orders/sections" && method === "GET") return sectionLibrary(env, user);
   if (pathname === "/api/assignment-orders" && method === "GET") return list(env, user);
   if (pathname === "/api/assignment-orders" && method === "POST") return save(env, user, request, null);
   const m = pathname.match(/^\/api\/assignment-orders\/(\d+)(?:\/(acknowledge|cancel))?$/);
