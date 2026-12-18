@@ -61,6 +61,22 @@ test('คำสั่งมอบหมายงาน: สร้าง → ร�
  assert.equal(env.raw.prepare('SELECT status FROM assignment_orders WHERE id=?').get(id).status,'cancelled');
 });
 
+test('ส่วนงานที่มีอยู่: รวมจากคำสั่งเดิม ใช้ร่วมกัน ไม่เอาร่าง/ยกเลิกของผู้อื่น ตัดซ้ำ และตำแหน่งตามทะเบียนล่าสุด',async()=>{
+ const {env,ids}=await seed();
+ const draft=await (await call(env,'/api/assignment-orders','POST',body(ids,{title:'ร่างของครู ก',sections:[{title:'ฝ่ายร่าง',groups:[{members:[{personnel_id:ids.t2,name:'x',position:'',role:'กรรมการ'}]}]}]}),2)).json();
+ await call(env,'/api/assignment-orders','POST',{...body(ids),submit:true},2);
+ await call(env,'/api/assignment-orders','POST',{...body(ids,{title:'ซ้ำ'}),submit:true},2);
+ const gone=await (await call(env,'/api/assignment-orders','POST',{...body(ids,{title:'จะยกเลิก',sections:[{title:'ฝ่ายยกเลิก',groups:[{members:[{personnel_id:ids.t2,name:'x',role:'กรรมการ'}]}]}]}),submit:true},2)).json();
+ await call(env,`/api/assignment-orders/${gone.id}/cancel`,'POST',{},2);
+ const mine=(await (await call(env,'/api/assignment-orders/sections','GET',undefined,2)).json()).sections;
+ assert.deepEqual(mine.map(x=>x.title).sort(),['คณะกรรมการฝ่ายอำนวยการ','ฝ่ายร่าง'].sort(),'ร่างของตนเองใช้ได้ ส่วนงานซ้ำแสดงครั้งเดียว ยกเลิกไม่แสดง');
+ const other=(await (await call(env,'/api/assignment-orders/sections','GET',undefined,3)).json()).sections;
+ assert.deepEqual(other.map(x=>x.title),['คณะกรรมการฝ่ายอำนวยการ'],'ผู้อื่นไม่เห็นร่าง');
+ const s=other[0];assert.equal(s.duty,'ให้คำปรึกษา');assert.equal(s.member_count,3);
+ const m=s.groups[0].members;assert.equal(m[0].position,'ครูคศ. ๓','ตำแหน่งจากทะเบียนล่าสุด');assert.equal(m[0].role,'ประธาน/กรรมการ');assert.equal(m[2].personnel_id,null);
+ assert(draft.id);
+});
+
 test('ส่งไม่ได้เมื่อยังไม่ได้ตั้ง รอง ผอ.ฝ่าย และหัวข้องานต้องมีรายชื่อ',async()=>{
  const {env,ids}=await seed();
  let r=await call(env,'/api/assignment-orders','POST',{...body(ids,{department:'academic'}),submit:true},2);assert.equal(r.status,400);assert.match((await r.json()).error,/ฝ่ายวิชาการ/);
