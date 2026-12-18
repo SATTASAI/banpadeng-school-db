@@ -58,11 +58,6 @@ input:focus,textarea:focus,select:focus{outline:2px solid var(--ao-line);border-
 .ao-bar{position:sticky;bottom:0;z-index:20;display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;padding:12px;margin:0 -4px;background:rgba(255,255,255,.94);backdrop-filter:blur(8px);border-top:1px solid var(--ao-line)}
 .ao-bar .btn{width:auto}
 .ao-bar .grow{flex:1}
-@media(max-width:720px){
- .ao-m{grid-template-columns:26px minmax(0,1.1fr) minmax(0,1fr) 34px;grid-template-areas:"h n n x" "h p r r";padding:6px 4px;border:1px solid #e6e9f5}
- .ao-m .ao-handle{grid-area:h}.ao-m .who{grid-area:n}.ao-m .pos{grid-area:p}.ao-m .role{grid-area:r}.ao-m .ao-icon{grid-area:x}
- .ao-bar{bottom:calc(env(safe-area-inset-bottom) + 0px)}
-}
 /* ดู */
 .ao-view-head{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:flex-start;margin-bottom:12px}
 .ao-steps{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0 0}
@@ -87,6 +82,48 @@ input:focus,textarea:focus,select:focus{outline:2px solid var(--ao-line);border-
 .ao-pick label small{margin-left:auto;color:var(--color-text-muted);font-size:12px;text-align:right}
 .ao-pick label.dis{opacity:.55}
 .ao-modal .acts{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin-top:10px}.ao-modal .acts .btn{width:auto}
+
+/* ชิ้นส่วนแถวรายชื่อ (ใช้เมื่อจัดเป็น 2–3 บรรทัด) */
+.ao-m>.ao-handle{grid-area:h}.ao-m>.who{grid-area:n}.ao-m>.pos{grid-area:p}.ao-m>.role{grid-area:r}.ao-m>.ao-icon{grid-area:x}
+.ao-m{grid-template-areas:"h n p r x"}
+/* แก้ไข: แถบเครื่องมือด้านบน (นอกเอกสาร) + แบ่งจอ ซ้าย = ข้อมูล ขวา = เอกสารจริง */
+.ao-edtop{position:sticky;top:0;z-index:25;display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 12px;margin:0 0 12px;border:1px solid var(--ao-line);border-radius:16px;background:rgba(255,255,255,.95);backdrop-filter:blur(8px);box-shadow:0 6px 18px rgba(40,50,120,.08)}
+.ao-edtop h2{margin:0;font-size:17px;color:var(--ao-deep);flex:1;min-width:120px}
+.ao-edtools{display:flex;gap:8px;flex-wrap:wrap}.ao-edtools .btn{width:auto;min-height:40px}
+.ao-tabs{display:none;gap:4px;padding:4px;border-radius:12px;background:var(--ao-soft)}
+.ao-tabs button{border:0;background:transparent;border-radius:9px;padding:8px 14px;font:inherit;font-size:14px;font-weight:600;color:var(--ao-deep);cursor:pointer;min-height:38px}
+.ao-tabs button[aria-selected="true"]{background:#fff;box-shadow:0 2px 8px rgba(40,50,120,.15)}
+.ao-split{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;align-items:start}
+@media(min-width:1100px){.ao-pane-form .ao-m{grid-template-columns:28px minmax(0,1fr) minmax(0,1fr) 34px;grid-template-areas:"h n n x" "h p r r";padding:6px;border:1px solid #e6e9f5;border-radius:12px}.ao-pane-form .ao-handle{align-self:center}}
+.ao-pane-preview{position:sticky;top:76px;max-height:calc(100vh - 160px);overflow:auto;border-radius:16px}
+.ao-pane-preview .ao-paper-wrap{max-width:none;padding:10px}
+.ao-prev-label{position:sticky;top:0;z-index:2;font-size:12.5px;font-weight:600;color:var(--ao-deep);background:var(--ao-soft);padding:6px 12px;border-radius:12px 12px 0 0}
+.ao-box h3{font-size:15px;margin:0 0 10px;color:var(--ao-deep)}
+.ao-addsec{width:100%!important;border-style:dashed!important;margin:0 0 14px;min-height:46px}
+.ao-role{padding:8px 10px;border:1px solid var(--color-border);border-radius:10px;font:inherit;background:#fff;min-width:0;width:100%}
+@media(max-width:1099px){
+ .ao-split{grid-template-columns:minmax(0,1fr)}
+ .ao-tabs{display:flex}
+ .ao-split[data-tab="form"] .ao-pane-preview{display:none}
+ .ao-split[data-tab="preview"] .ao-pane-form{display:none}
+ .ao-split[data-tab="preview"]~.tw-error{display:none!important}
+ .ao-pane-preview{position:static;max-height:none;overflow:visible}
+}
+@media(max-width:720px){
+ .ao-edtop{padding:8px;gap:8px}.ao-edtop h2{font-size:15px;flex-basis:100%}
+ .ao-tabs{flex-basis:100%}.ao-tabs button{flex:1;white-space:nowrap}
+ .ao-edtools{flex-basis:100%;display:grid;grid-template-columns:1fr 1.4fr;gap:8px}.ao-edtools .btn{padding:8px 10px;font-size:14px;white-space:nowrap;width:100%!important}
+ .ao-sec{padding:12px 10px}
+ .ao-sec-head strong{font-size:15px}
+ .ao-icon{width:40px;height:40px}
+ .ao-group{padding:8px 6px}
+ .ao-m{grid-template-columns:30px minmax(0,1fr) 40px;grid-template-areas:"h n x" "h p p" "h r r";gap:6px;padding:8px 6px;border:1px solid #e3e7f5;border-radius:14px;background:#fff;box-shadow:0 2px 6px rgba(40,50,120,.05)}
+ .ao-m input,.ao-m select{min-height:42px;font-size:16px}
+ .ao-handle{line-height:1;align-self:center;font-size:22px;padding:8px 0}
+ .ao-tools{display:grid;grid-template-columns:1fr 1fr;gap:8px}.ao-tools .btn{min-height:42px;font-size:14px}
+ .ao-bar{flex-wrap:nowrap;gap:8px;padding:10px}.ao-bar .grow{display:none}.ao-bar .btn{flex:1;min-height:46px;padding:8px 10px;font-size:14px;white-space:nowrap}.ao-bar #cancelEdit{flex:none}
+ .ao-form input,.ao-form select,.ao-form textarea,.ao-sec input,.ao-sec textarea{font-size:16px}
+}
 </style>
 </head>
 <body>
@@ -106,33 +143,42 @@ input:focus,textarea:focus,select:focus{outline:2px solid var(--ao-line);border-
   <section id="viewView" hidden></section>
 
   <section id="editView" hidden>
-    <div class="ao-box"><h2 id="editTitle">สร้างคำสั่ง</h2>
-      <div class="ao-form">
-        <label class="full">เรื่อง<input id="fTitle" maxlength="300" placeholder="เช่น การแต่งตั้งคณะกรรมการดำเนินงานการเข้าค่ายลูกเสือสำรอง ประจำปีการศึกษา 2569"></label>
-        <label>ฝ่าย (ส่งให้ รอง ผอ.ฝ่ายนี้รับทราบ)<select id="fDept"></select></label>
-        <label>หัวคำสั่ง<input id="fHeading" maxlength="200"></label>
-        <label>เลขที่คำสั่ง (ถ้ามี)<input id="fNumber" maxlength="60" placeholder="เช่น 125/2569"></label>
-        <label class="full">ย่อหน้าที่ 1 (ที่มา/เหตุผล)<textarea id="fPreamble" rows="4" maxlength="4000" placeholder="ด้วยโรงเรียนบ้านป่าเด็ง …"></textarea></label>
-        <label class="full">ย่อหน้าที่ 2 (วัตถุประสงค์และการแต่งตั้ง)<textarea id="fPurpose" rows="3" maxlength="3000"></textarea></label>
-      </div>
+    <div class="ao-edtop">
+      <h2 id="editTitle">สร้างคำสั่ง</h2>
+      <div class="ao-tabs" role="tablist"><button type="button" role="tab" data-tab="form" aria-selected="true">✎ แก้ไข</button><button type="button" role="tab" data-tab="preview" aria-selected="false">📄 ตัวอย่าง</button></div>
+      <div class="ao-edtools"><button class="btn btn-ghost" type="button" id="addSection">＋ หัวข้องาน</button><button class="btn btn-primary" type="button" id="sortAll">⇅ เรียงตามลำดับขั้น</button></div>
     </div>
-    <div id="sections"></div>
-    <div class="ao-tools" style="margin:-2px 0 14px"><button class="btn btn-ghost" type="button" id="addSection">＋ เพิ่มหัวข้องาน</button><button class="btn btn-ghost" type="button" id="sortAll">⇅ เรียงลำดับขั้นทุกหัวข้อ</button></div>
-    <div class="ao-box"><h2>ท้ายคำสั่ง</h2>
-      <div class="ao-form">
-        <label class="full">ย่อหน้าปิด<textarea id="fClosing" rows="3" maxlength="3000"></textarea></label>
-        <label class="full">วันที่มีผล<input id="fEffective" maxlength="300"></label>
-        <label>คำนำวันที่<input id="fAnnLabel" maxlength="60"></label>
-        <label>วันที่ (ว่าง = วันที่ ผอ. รับทราบ)<input type="date" id="fAnnDate"></label>
-        <label>ผู้ลงนาม<input id="fSigner" maxlength="200"></label>
-        <label>ตำแหน่งผู้ลงนาม<input id="fSignerPos" maxlength="200"></label>
+    <div class="ao-split" data-tab="form">
+      <div class="ao-pane-form">
+        <div class="ao-box">
+          <div class="ao-form">
+            <label class="full">เรื่อง<input id="fTitle" maxlength="300" placeholder="เช่น การแต่งตั้งคณะกรรมการดำเนินงานการเข้าค่ายลูกเสือสำรอง ประจำปีการศึกษา 2569"></label>
+            <label>ฝ่าย (ส่งให้ รอง ผอ.ฝ่ายนี้รับทราบ)<select id="fDept"></select></label>
+            <label>หัวคำสั่ง<input id="fHeading" maxlength="200"></label>
+            <label>เลขที่คำสั่ง (ถ้ามี)<input id="fNumber" maxlength="60" placeholder="เช่น 125/2569"></label>
+            <label class="full">ย่อหน้าที่ 1 (ที่มา/เหตุผล)<textarea id="fPreamble" rows="4" maxlength="4000" placeholder="ด้วยโรงเรียนบ้านป่าเด็ง …"></textarea></label>
+            <label class="full">ย่อหน้าที่ 2 (วัตถุประสงค์และการแต่งตั้ง)<textarea id="fPurpose" rows="3" maxlength="3000"></textarea></label>
+          </div>
+        </div>
+        <div id="sections"></div>
+        <button class="btn btn-ghost ao-addsec" type="button" id="addSection2">＋ เพิ่มหัวข้องาน</button>
+        <div class="ao-box"><h3>ท้ายคำสั่ง</h3>
+          <div class="ao-form">
+            <label class="full">ย่อหน้าปิด<textarea id="fClosing" rows="3" maxlength="3000"></textarea></label>
+            <label class="full">วันที่มีผล<input id="fEffective" maxlength="300"></label>
+            <label>คำนำวันที่<input id="fAnnLabel" maxlength="60"></label>
+            <label>วันที่ (ว่าง = วันที่ ผอ. รับทราบ)<input type="date" id="fAnnDate"></label>
+            <label>ผู้ลงนาม<input id="fSigner" maxlength="200"></label>
+            <label>ตำแหน่งผู้ลงนาม<input id="fSignerPos" maxlength="200"></label>
+          </div>
+        </div>
       </div>
+      <aside class="ao-pane-preview" aria-label="ตัวอย่างเอกสาร"><div class="ao-prev-label">ตัวอย่างเอกสารจริง · อัปเดตทันที</div><div class="ao-paper-wrap" id="livePreview"></div></aside>
     </div>
     <div class="tw-error" id="editError" role="alert"></div>
     <div class="ao-bar">
       <button class="btn btn-ghost" type="button" id="cancelEdit">ยกเลิก</button>
       <span class="grow"></span>
-      <button class="btn btn-ghost" type="button" id="previewBtn">ดูตัวอย่าง</button>
       <button class="btn btn-ghost" type="button" id="saveDraft">บันทึกร่าง</button>
       <button class="btn btn-primary" type="button" id="submitBtn">ส่งให้ รอง ผอ. รับทราบ</button>
     </div>
@@ -143,16 +189,12 @@ input:focus,textarea:focus,select:focus{outline:2px solid var(--ao-line);border-
 
 <div class="ao-modal" id="pickModal" hidden><div role="dialog" aria-modal="true" aria-labelledby="pickTitle">
   <h2 id="pickTitle">เลือกรายชื่อหลายคน</h2>
-  <div class="ao-form"><label>ค้นหา<input id="pickQ" type="search" placeholder="ชื่อ หรือ ตำแหน่ง" autocomplete="off"></label><label>หน้าที่ในคณะ<input id="pickRole" list="aoRoles" value="กรรมการ"></label></div>
+  <div class="ao-form"><label>ค้นหา<input id="pickQ" type="search" placeholder="ชื่อ หรือ ตำแหน่ง" autocomplete="off"></label><label>หน้าที่ในคณะ<select id="pickRole" class="ao-role"></select></label></div>
   <div style="display:flex;gap:8px;margin-top:8px"><button class="btn btn-ghost ao-btn" type="button" id="pickAll" style="padding:5px 12px;font-size:13px;min-height:0">เลือกทั้งหมดที่แสดง</button></div>
   <div class="ao-pick" id="pickList"></div>
   <div class="acts"><button class="btn btn-ghost" type="button" id="pickClose">ปิด</button><button class="btn btn-primary" type="button" id="pickAdd">เพิ่ม</button></div>
 </div></div>
 
-<div class="ao-modal" id="previewModal" hidden><div role="dialog" aria-modal="true" style="max-width:860px">
-  <h2>ตัวอย่างคำสั่ง</h2><div class="ao-paper-wrap" id="previewBody"></div>
-  <div class="acts"><button class="btn btn-primary" type="button" id="previewClose">ปิด</button></div>
-</div></div>
 
 <script src="/js/api.js"></script>
 <script src="/js/assignment-order-export.js"></script>
@@ -267,21 +309,24 @@ function openEditor(o){
  set('fClosing',c.closing);set('fEffective',c.effective);set('fAnnLabel',c.announce_label||DEFAULTS.announce_label);set('fAnnDate',c.announce_date);set('fSigner',c.signer_name);set('fSignerPos',c.signer_position);
  $('submitBtn').textContent=o&&o.status!=='draft'?'บันทึกและส่งรับทราบใหม่':'ส่งให้ รอง ผอ. รับทราบ';
  $('saveDraft').hidden=!!(o&&o.status!=='draft');
- showErr('editError','');renderSections();$('editView').hidden=false;$('newBtn').hidden=true;
+ showErr('editError','');$('editView').hidden=false;renderSections();$('newBtn').hidden=true;
+ for(const x of document.querySelectorAll('.ao-tabs [data-tab]'))x.setAttribute('aria-selected',String(x.dataset.tab==='form'));document.querySelector('.ao-split').dataset.tab='form';refreshPreview(true);
 }
 const FIELDS={fTitle:'title',fDept:'department',fHeading:'heading',fNumber:'number',fPreamble:'preamble',fPurpose:'purpose',fClosing:'closing',fEffective:'effective',fAnnLabel:'announce_label',fAnnDate:'announce_date',fSigner:'signer_name',fSignerPos:'signer_position'};
 for(const [id,key] of Object.entries(FIELDS))$(id).addEventListener('input',()=>{if(doc){doc[key]=$(id).value;dirty=true;}});
 window.addEventListener('beforeunload',e=>{if(dirty&&!$('editView').hidden){e.preventDefault();e.returnValue='';}});
 
+const roleOptions=v=>{const list=[...meta.roles];if(v&&!list.includes(v))list.push(v);return (v?'':'<option value= selected>— หน้าที่ในคณะ —</option>')+list.map(r=>`<option value="${esc(r)}" ${r===v?'selected':''}>${esc(r)}</option>`).join('');};
 function memberRow(m,si,gi,mi){
  const linked=m.personnel_id&&people.has(Number(m.personnel_id));
  return `<div class="ao-m" data-si="${si}" data-gi="${gi}" data-mi="${mi}"><span class="ao-handle" title="ลากเพื่อจัดลำดับ" aria-label="ลากเพื่อจัดลำดับ">⠿</span>
   <span class="who"><input data-k="name" list="aoPeople" value="${esc(m.name)}" placeholder="พิมพ์ชื่อ หรือเลือกจากรายชื่อ" autocomplete="off">${m.name?`<i class="${linked?'ok':'no'}" title="${linked?'อยู่ในระบบ (ได้รับแจ้งเตือน)':'ไม่พบในทะเบียนบุคลากร (ไม่ได้รับแจ้งเตือน)'}">${linked?'✓':'!'}</i>`:''}</span>
   <input class="pos" data-k="position" value="${esc(m.position)}" placeholder="ตำแหน่ง">
-  <input class="role" data-k="role" list="aoRoles" value="${esc(m.role)}" placeholder="หน้าที่ในคณะ">
+  <select class="role ao-role" data-k="role" aria-label="หน้าที่ในคณะ">${roleOptions(m.role)}</select>
   <button class="ao-icon del" type="button" data-a="delm" title="ลบรายชื่อ" aria-label="ลบรายชื่อ">✕</button></div>`;
 }
 function renderSections(){
+ refreshPreview();
  const n=doc.sections.length;
  $('sections').innerHTML=doc.sections.map((s,si)=>`<div class="ao-sec" data-si="${si}"><div class="ao-sec-head"><strong>หัวข้องานที่ ${X.th(si+1)}</strong><span>
   <button class="ao-icon" type="button" data-a="up" ${si?'':'disabled'} title="เลื่อนขึ้น" aria-label="เลื่อนขึ้น">↑</button><button class="ao-icon" type="button" data-a="down" ${si<n-1?'':'disabled'} title="เลื่อนลง" aria-label="เลื่อนลง">↓</button><button class="ao-icon del" type="button" data-a="dels" title="ลบหัวข้องาน" aria-label="ลบหัวข้องาน">✕</button></span></div>
@@ -289,7 +334,7 @@ function renderSections(){
   <textarea data-s="duty" rows="2" maxlength="3000" placeholder="หน้าที่ เช่น ให้คำปรึกษา แนะนำ อำนวยความสะดวก … (แสดงเป็น “มีหน้าที่ … ประกอบด้วย”)">${esc(s.duty)}</textarea></div>
   ${s.groups.map((g,gi)=>`<div class="ao-group" data-gi="${gi}">${s.groups.length>1||g.title?`<div class="ao-group-head"><input data-g="title" value="${esc(g.title)}" placeholder="ชื่อกลุ่มย่อย เช่น ฐานที่ 1 สมองไว ความจำเลิศ" maxlength="300"><button class="ao-icon del" type="button" data-a="delg" title="ลบกลุ่มย่อย" aria-label="ลบกลุ่มย่อย">✕</button></div>`:''}
    <div class="ao-members">${g.members.map((m,mi)=>memberRow(m,si,gi,mi)).join('')}</div>
-   <div class="ao-tools"><button class="btn btn-ghost" type="button" data-a="addm">＋ เพิ่มรายชื่อ</button><button class="btn btn-ghost" type="button" data-a="pick">☑ เลือกหลายคน</button><button class="btn btn-ghost" type="button" data-a="sortg">⇅ เรียงตามลำดับขั้น</button></div></div>`).join('')}
+   <div class="ao-tools"><button class="btn btn-ghost" type="button" data-a="addm">＋ เพิ่มรายชื่อ</button><button class="btn btn-ghost" type="button" data-a="pick">☑ เลือกหลายคน</button></div></div>`).join('')}
   <div class="ao-tools"><button class="btn btn-ghost" type="button" data-a="addg">＋ กลุ่มย่อย (เช่น ฐานที่ ๑)</button></div></div>`).join('');
 }
 const at=el=>{const sec=el.closest('.ao-sec'),grp=el.closest('.ao-group'),row=el.closest('.ao-m');return {si:sec?Number(sec.dataset.si):-1,gi:grp?Number(grp.dataset.gi):-1,mi:row?Number(row.dataset.mi):-1};};
@@ -303,11 +348,10 @@ $('sections').addEventListener('click',e=>{
  else if(a==='delg'){if(s.groups[gi].members.some(m=>m.name)&&!confirm('ลบกลุ่มย่อยนี้และรายชื่อในกลุ่ม?'))return;s.groups.splice(gi,1);if(!s.groups.length)s.groups.push({title:'',members:[]});}
  else if(a==='addm'){s.groups[gi].members.push(blankMember());renderSections();const rows=$('sections').querySelectorAll(`.ao-sec[data-si="${si}"] .ao-group[data-gi="${gi}"] .ao-m`);rows[rows.length-1]?.querySelector('input')?.focus();return;}
  else if(a==='delm')s.groups[gi].members.splice(mi,1);
- else if(a==='sortg')sortGroup(s.groups[gi]);
  else if(a==='pick')return openPicker(si,gi);
  renderSections();
 });
-$('sections').addEventListener('input',e=>{
+const onField=e=>{
  const el=e.target,{si,gi,mi}=at(el),s=doc.sections[si];if(!s)return;dirty=true;
  if(el.dataset.s)s[el.dataset.s]=el.value;
  else if(el.dataset.g)s.groups[gi].title=el.value;
@@ -317,9 +361,15 @@ $('sections').addEventListener('input',e=>{
    const row=el.closest('.ao-m');row.querySelector('.pos').value=m.position;
    let i=row.querySelector('.who i');if(!m.name){i?.remove();return;}if(!i){i=document.createElement('i');row.querySelector('.who').append(i);}
    i.className=m.personnel_id?'ok':'no';i.textContent=m.personnel_id?'✓':'!';i.title=m.personnel_id?'อยู่ในระบบ (ได้รับแจ้งเตือน)':'ไม่พบในทะเบียนบุคลากร (ไม่ได้รับแจ้งเตือน)';}}
-});
-$('addSection').addEventListener('click',()=>{doc.sections.push(blankSection());dirty=true;renderSections();const secs=$('sections').querySelectorAll('.ao-sec');secs[secs.length-1]?.querySelector('input')?.focus();});
-$('sortAll').addEventListener('click',()=>{for(const s of doc.sections)for(const g of s.groups)sortGroup(g);dirty=true;renderSections();});
+};
+$('sections').addEventListener('input',onField);
+$('sections').addEventListener('change',e=>{if(e.target.tagName==='SELECT'){onField(e);refreshPreview();}});
+const addSection=()=>{doc.sections.push(blankSection());dirty=true;
+ const tabs=document.querySelector('.ao-split');if(tabs.dataset.tab==='preview')document.querySelector('.ao-tabs [data-tab="form"]').click();
+ renderSections();const secs=$('sections').querySelectorAll('.ao-sec'),last=secs[secs.length-1];last?.scrollIntoView({behavior:'smooth',block:'center'});last?.querySelector('input')?.focus({preventScroll:true});};
+$('addSection').addEventListener('click',addSection);$('addSection2').addEventListener('click',addSection);
+$('sortAll').addEventListener('click',()=>{let n=0;for(const s of doc.sections)for(const g of s.groups){sortGroup(g);n+=g.members.filter(m=>m.name).length;}dirty=true;renderSections();
+ const b=$('sortAll'),t=b.textContent;b.textContent=n?`✓ เรียงแล้ว ${n} รายชื่อ`:'ยังไม่มีรายชื่อ';setTimeout(()=>b.textContent=t,1600);});
 
 // ลากจัดลำดับรายชื่อในกลุ่ม (pointer events — ใช้ได้ทั้งเมาส์และจอสัมผัส)
 $('sections').addEventListener('pointerdown',e=>{
@@ -335,7 +385,7 @@ $('sections').addEventListener('pointerdown',e=>{
 
 // เลือกหลายคน
 let pickTarget=null,picked=new Set();
-function openPicker(si,gi){pickTarget={si,gi};picked=new Set();$('pickQ').value='';$('pickRole').value='กรรมการ';renderPick();$('pickModal').hidden=false;$('pickQ').focus();}
+function openPicker(si,gi){pickTarget={si,gi};picked=new Set();$('pickQ').value='';$('pickRole').innerHTML=roleOptions('กรรมการ');renderPick();$('pickModal').hidden=false;$('pickQ').focus();}
 function renderPick(){
  const g=doc.sections[pickTarget.si].groups[pickTarget.gi],inGroup=new Set(g.members.map(m=>Number(m.personnel_id)).filter(Boolean)),q=norm($('pickQ').value).toLowerCase();
  const list=meta.sorted.filter(p=>!q||(p.name+' '+p.order_position+' '+p.position).toLowerCase().includes(q));
@@ -372,9 +422,14 @@ async function save(submit){
 $('saveDraft').addEventListener('click',()=>save(false));
 $('submitBtn').addEventListener('click',()=>save(true));
 $('cancelEdit').addEventListener('click',()=>{if(dirty&&!confirm('ยกเลิกการแก้ไขที่ยังไม่ได้บันทึก?'))return;dirty=false;current?go({order:current.id}):go({});});
-$('previewBtn').addEventListener('click',()=>{$('previewBody').innerHTML=X.html(payload(false));$('previewModal').hidden=false;});
-$('previewClose').addEventListener('click',()=>$('previewModal').hidden=true);
-for(const m of ['pickModal','previewModal'])$(m).addEventListener('click',e=>{if(e.target===$(m))$(m).hidden=true;});
+$('pickModal').addEventListener('click',e=>{if(e.target===$('pickModal'))$('pickModal').hidden=true;});
+// ตัวอย่างเอกสารจริงแบบทันที (PC = ฝั่งขวา · มือถือ = แท็บตัวอย่าง)
+let previewTimer=0;
+function refreshPreview(now){clearTimeout(previewTimer);const run=()=>{if(doc&&!$('editView').hidden)$('livePreview').innerHTML=X.html(payload(false));};now?run():previewTimer=setTimeout(run,120);}
+$('editView').addEventListener('input',()=>refreshPreview());
+document.querySelector('.ao-tabs').addEventListener('click',e=>{const b=e.target.closest('[data-tab]');if(!b)return;
+ for(const x of document.querySelectorAll('.ao-tabs [data-tab]'))x.setAttribute('aria-selected',String(x===b));
+ document.querySelector('.ao-split').dataset.tab=b.dataset.tab;refreshPreview(true);window.scrollTo({top:0});});
 
 (async()=>{try{me=(await apiRequest('/api/auth/me')).user;}catch{}route();})();
 })();
