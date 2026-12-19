@@ -1,6 +1,7 @@
 // คำสั่งมอบหมายปฏิบัติงาน (ระบบสนับสนุน) — ครูสร้างคำสั่งแต่งตั้งตามแบบฟอร์มคำสั่งของโรงเรียน
 // เนื้อหา: หัวคำสั่ง เรื่อง ย่อหน้าเหตุผล/วัตถุประสงค์ หัวข้องาน (คณะกรรมการ…) → กลุ่มย่อย (เช่น ฐานที่ ๑) → รายชื่อ + ตำแหน่ง + หน้าที่ในคณะ
-// ขั้นตอน: ร่าง → ส่ง → รอง ผอ.ฝ่ายที่เลือกรับทราบ → ผอ.รับทราบ → แจ้งผู้ได้รับมอบหมายทุกคน (กระดิ่ง + มือถือ)
+// ขั้นตอน: ร่าง → ส่ง → ผอ.รับทราบ → แจ้งผู้ได้รับมอบหมายทุกคน (กระดิ่ง + มือถือ) · ไม่ผ่าน รอง ผอ. แล้ว (ผู้ใช้กำหนด 19 ธ.ค. 2569)
+// คำสั่งเก่าที่ค้างสถานะ pending_deputy ให้ ผอ. รับทราบได้ทันที
 // สิทธิ์: ครู/บุคลากรทุกคนสร้างได้ · เห็นเฉพาะคำสั่งที่ตนสร้าง (+ แอดมิน, รอง ผอ./ผอ. ขณะรอตนรับทราบ) · แก้ไข/ยกเลิกได้เฉพาะผู้สร้างและแอดมิน (isAdmin)
 // แก้หลังส่งแล้ว = เริ่มรับทราบใหม่จาก รอง ผอ. · ลบ (ซ่อน) ได้เฉพาะผู้สร้างและ superadmin
 // รอง ผอ.ฝ่าย = ตั้งค่าผู้อนุมัติ (budget_role_assignments role_key='deputy_director') ณ เวลาที่รับทราบ · ผอ. = บุคลากรตำแหน่งผู้อำนวยการ (executives)
@@ -147,7 +148,7 @@ export function normalizeContent(body, personnelById) {
 }
 function validateForSubmit(c) {
   if (!c.title) return "กรุณากรอกชื่อเรื่องของคำสั่ง";
-  if (!ORDER_DEPARTMENTS[c.department]) return "กรุณาเลือกฝ่ายของคำสั่ง (ใช้ส่งให้ รอง ผอ.ฝ่ายรับทราบ)";
+  if (c.department && !ORDER_DEPARTMENTS[c.department]) return "ฝ่ายของคำสั่งไม่ถูกต้อง";
   if (!c.sections.length) return "กรุณาเพิ่มหัวข้องานอย่างน้อย 1 หัวข้อ";
   const empty = c.sections.findIndex((s) => !s.title);
   if (empty >= 0) return `หัวข้องานที่ ${empty + 1} ยังไม่มีชื่อ`;
@@ -172,17 +173,18 @@ async function rights(env, user, row, ctx) {
   const deputy = row.department ? (ctx.deputies ? ctx.deputies[row.department] || null : await deputyOf(env, row.department)) : null;
   const director = ctx.director || await directorInfo(env);
   const own = Number(row.created_by) === Number(user.id), admin = isAdmin(user);
-  const isDeputy = !!deputy && deputy.user_id === Number(user.id), isDir = director.user_ids.includes(Number(user.id));
+  const isDir = director.user_ids.includes(Number(user.id));
   const assigned = !!ctx.assigned?.has(Number(row.id));
   // เห็นเฉพาะคำสั่งที่ตนสร้าง (ผู้มีชื่อในคำสั่งก็ไม่เห็นคำสั่งของคนอื่น) · แอดมินเห็นทั้งหมด (แก้ไข/ดูแลได้)
   // รอง ผอ.ฝ่าย / ผอ. เห็นเฉพาะคำสั่งที่รอตนรับทราบอยู่
-  const view = own || admin || (row.status === "pending_deputy" && isDeputy) || (row.status === "pending_director" && isDir);
+  const waiting = row.status === "pending_director" || row.status === "pending_deputy";
+  const view = own || admin || (waiting && isDir);
   return {
     view,
     edit: (own || admin) && row.status !== "cancelled",
     cancel: (own || admin) && row.status !== "cancelled",
     remove: own || user.role === "superadmin",
-    acknowledge: (row.status === "pending_deputy" && isDeputy) || (row.status === "pending_director" && isDir),
+    acknowledge: waiting && isDir,
     deputy, assigned,
   };
 }
@@ -297,32 +299,31 @@ async function save(env, user, request, id) {
     const r = await rights(env, user, row, {});
     if (!r.edit) return fail("แก้ไขได้เฉพาะผู้สร้างคำสั่งและแอดมิน", 403);
   }
-  // ส่งแล้ว (รอรับทราบ/รับทราบแล้ว) แก้ไข = ต้องรับทราบใหม่ตั้งแต่ รอง ผอ. · ร่างแก้ไขได้ตามเดิมจนกว่าจะกดส่ง
+  // ส่งแล้ว (รอรับทราบ/รับทราบแล้ว) แก้ไข = ต้องให้ ผอ. รับทราบใหม่ · ร่างแก้ไขได้ตามเดิมจนกว่าจะกดส่ง
   const restart = submit || (row && row.status !== "draft");
   if (restart) {
     const problem = validateForSubmit(content);
     if (problem) return fail(problem);
-    if (!await deputyOf(env, content.department)) return fail(`ยังไม่ได้ตั้ง "รองผู้อำนวยการผู้ดูแล${ORDER_DEPARTMENTS[content.department]}" ในเมนูผู้อนุมัติและผู้รับผิดชอบ กรุณาแจ้งแอดมิน`);
   }
-  const status = restart ? "pending_deputy" : "draft";
+  const status = restart ? "pending_director" : "draft";
   const people = assignees(content), json_ = JSON.stringify(content);
   let orderId = id;
   if (id) {
     await env.DB.prepare(`UPDATE assignment_orders SET title = ?, department = ?, content = ?, status = ?,
-      submitted_at = CASE WHEN ? = 'pending_deputy' THEN datetime('now') ELSE submitted_at END,
-      deputy_by = CASE WHEN ? = 'pending_deputy' THEN NULL ELSE deputy_by END, deputy_at = CASE WHEN ? = 'pending_deputy' THEN NULL ELSE deputy_at END,
-      director_by = CASE WHEN ? = 'pending_deputy' THEN NULL ELSE director_by END, director_at = CASE WHEN ? = 'pending_deputy' THEN NULL ELSE director_at END,
+      submitted_at = CASE WHEN ? = 'pending_director' THEN datetime('now') ELSE submitted_at END,
+      deputy_by = CASE WHEN ? = 'pending_director' THEN NULL ELSE deputy_by END, deputy_at = CASE WHEN ? = 'pending_director' THEN NULL ELSE deputy_at END,
+      director_by = CASE WHEN ? = 'pending_director' THEN NULL ELSE director_by END, director_at = CASE WHEN ? = 'pending_director' THEN NULL ELSE director_at END,
       updated_at = datetime('now') WHERE id = ?`).bind(content.title, content.department || "", json_, status, status, status, status, status, status, id).run();
   } else {
     const created = await env.DB.prepare(`INSERT INTO assignment_orders (title, department, content, status, created_by, submitted_at)
-      VALUES (?,?,?,?,?, CASE WHEN ? = 'pending_deputy' THEN datetime('now') END) RETURNING id`).bind(content.title, content.department || "", json_, status, user.id, status).first();
+      VALUES (?,?,?,?,?, CASE WHEN ? = 'pending_director' THEN datetime('now') END) RETURNING id`).bind(content.title, content.department || "", json_, status, user.id, status).first();
     orderId = Number(created.id);
   }
   const statements = [env.DB.prepare("DELETE FROM assignment_order_members WHERE order_id = ?").bind(orderId),
     ...[...people].map(([pid, secs]) => env.DB.prepare("INSERT INTO assignment_order_members (order_id, personnel_id, sections) VALUES (?,?,?)").bind(orderId, pid, JSON.stringify(secs)))];
   if (restart) {
-    const deputy = await deputyOf(env, content.department);
-    statements.push(...notifyStatements(env, orderId, deputy ? [deputy.user_id] : [], "deputy", `รอรองผู้อำนวยการรับทราบ · เรื่อง ${content.title}`, user.id));
+    const director = await directorInfo(env);
+    statements.push(...notifyStatements(env, orderId, director.user_ids, "director", `รอผู้อำนวยการรับทราบ · เรื่อง ${content.title}`, user.id));
   }
   await env.DB.batch(statements);
   return json({ id: orderId, status }, id ? 200 : 201);
@@ -333,19 +334,12 @@ async function acknowledge(env, user, id) {
   if (!row) return fail("ไม่พบคำสั่งนี้", 404);
   const director = await directorInfo(env);
   const r = await rights(env, user, row, { director });
-  if (!r.acknowledge) return fail(row.status === "pending_deputy" ? "รอรองผู้อำนวยการผู้ดูแลฝ่ายรับทราบ" : row.status === "pending_director" ? "รอผู้อำนวยการรับทราบ" :"คำสั่งนี้ไม่ได้อยู่ในขั้นรอรับทราบ", 403);
+  if (!r.acknowledge) return fail(row.status === "pending_director" || row.status === "pending_deputy" ? "รอผู้อำนวยการรับทราบ" : "คำสั่งนี้ไม่ได้อยู่ในขั้นรอรับทราบ", 403);
   let content = {};
   try { content = JSON.parse(row.content); } catch { content = {}; }
-  if (row.status === "pending_deputy") {
-    const changed = await env.DB.prepare("UPDATE assignment_orders SET status = 'pending_director', deputy_by = ?, deputy_at = datetime('now'), updated_at = datetime('now') WHERE id = ? AND status = 'pending_deputy'").bind(user.id, id).run();
-    if (!changed.meta?.changes) return fail("สถานะคำสั่งเปลี่ยนแล้ว กรุณารีเฟรช", 409);
-    const s = notifyStatements(env, id, director.user_ids, "director", `รอผู้อำนวยการรับทราบ · เรื่อง ${row.title}`, user.id);
-    if (s.length) await env.DB.batch(s);
-    return json({ ok: true, status: "pending_director" });
-  }
   // ผอ. รับทราบ: ยังไม่ได้ระบุวันที่ประกาศ = ใช้วันที่รับทราบ
   if (!content.announce_date) content.announce_date = thaiToday();
-  const changed = await env.DB.prepare("UPDATE assignment_orders SET status = 'acknowledged', director_by = ?, director_at = datetime('now'), content = ?, updated_at = datetime('now') WHERE id = ? AND status = 'pending_director'").bind(user.id, JSON.stringify(content), id).run();
+  const changed = await env.DB.prepare("UPDATE assignment_orders SET status = 'acknowledged', director_by = ?, director_at = datetime('now'), content = ?, updated_at = datetime('now') WHERE id = ? AND status IN ('pending_director','pending_deputy')").bind(user.id, JSON.stringify(content), id).run();
   if (!changed.meta?.changes) return fail("สถานะคำสั่งเปลี่ยนแล้ว กรุณารีเฟรช", 409);
   const { results } = await env.DB.prepare(`SELECT m.personnel_id, m.sections, COALESCE((SELECT a.user_id FROM personnel_accounts a WHERE a.personnel_id = m.personnel_id LIMIT 1), p.user_id) AS user_id
     FROM assignment_order_members m JOIN personnel_records p ON p.id = m.personnel_id WHERE m.order_id = ?`).bind(id).all();
