@@ -307,7 +307,7 @@ $('viewView').addEventListener('click',async e=>{
  const b=e.target.closest('[data-act]');if(!b||!current)return;const act=b.dataset.act;showErr('viewError','');
  try{
   if(act==='back')return go({});
-  if(act==='edit'){if(current.status!=='draft'&&!confirm('คำสั่งนี้ส่งแล้ว ถ้าแก้ไขและบันทึก ต้องให้ ผอ. รับทราบใหม่ ต้องการแก้ไขหรือไม่?'))return;return go({edit:current.id});}
+  if(act==='edit'){if(current.status!=='draft'&&!confirm('คำสั่งนี้ส่งแล้ว ถ้าแก้ไขแล้วกดส่ง ต้องให้ ผอ. รับทราบใหม่ (บันทึกร่าง = กลับเป็นร่าง ยังไม่แจ้งใคร) ต้องการแก้ไขหรือไม่?'))return;return go({edit:current.id});}
   if(act==='docx'||act==='pdf'){b.disabled=true;try{await exportWith(act,current.content);}finally{b.disabled=false;}return;}
   if(act==='ack'){if(!confirm('ยืนยันรับทราบคำสั่ง “'+current.title+'”?'))return;const r=await apiRequest(`/api/assignment-orders/${current.id}/acknowledge`,{method:'POST',body:{}});await showOrder(current.id);if(r.status==='acknowledged')alert('รับทราบแล้ว ระบบแจ้งผู้ได้รับมอบหมายเรียบร้อย');return;}
   if(act==='delete'){if(!confirm('ลบคำสั่ง “'+current.title+'”?\nคำสั่งจะหายจากรายการของทุกคน และลบการแจ้งเตือนของคำสั่งนี้'))return;await apiRequest(`/api/assignment-orders/${current.id}`,{method:'DELETE'});return go({});}
@@ -342,7 +342,6 @@ function openEditor(o){
  set('fTitle',c.title);set('fDept',c.department);set('fHeading',c.heading||DEFAULTS.heading);set('fNumber',c.number);set('fPreamble',c.preamble);set('fPurpose',c.purpose);
  set('fClosing',c.closing);set('fEffective',c.effective);set('fAnnLabel',c.announce_label||DEFAULTS.announce_label);set('fAnnDate',c.announce_date);set('fSigner',c.signer_name);set('fSignerPos',c.signer_position);
  $('submitBtn').textContent=o&&o.status!=='draft'?'บันทึกและส่งรับทราบใหม่':'ส่งให้ ผอ. รับทราบ';
- $('saveDraft').hidden=!!(o&&o.status!=='draft');
  showErr('editError','');$('editView').hidden=false;renderSections();$('newBtn').hidden=true;
  for(const x of document.querySelectorAll('.ao-tabs [data-tab]'))x.setAttribute('aria-selected',String(x.dataset.tab==='form'));document.querySelector('.ao-split').dataset.tab='form';refreshPreview(true);
 }
@@ -489,6 +488,7 @@ function payload(submit){
  c.sections=c.sections.map(s=>({...s,groups:s.groups.map(g=>({...g,members:g.members.filter(m=>norm(m.name))}))}));
  return {...c,submit};
 }
+let saving=false; // กันกดส่งซ้ำระหว่างรอผล (เคยส่งซ้ำห่างกัน 16 วินาที)
 async function save(submit){
  showErr('editError','');
  if(!norm(doc.title))return showErr('editError','กรุณากรอกชื่อเรื่องของคำสั่ง');
@@ -496,11 +496,13 @@ async function save(submit){
   let issues=[];try{issues=await spellIssues();}catch{/* พจนานุกรมโหลดไม่ได้ = ข้ามการตรวจ ไม่ขัดขวางการส่ง */}
   if(issues.length){if(await askSpell(issues)!=='go')return;}
   else if(!confirm(current&&current.status!=='draft'?'บันทึกการแก้ไขและส่งให้ ผอ. รับทราบใหม่?':'ส่งคำสั่งให้ ผอ. รับทราบ?'))return;
- }
+ }else if(current&&current.status!=='draft'&&!confirm('บันทึกเป็นร่าง: คำสั่งจะกลับเป็นร่างและยังไม่แจ้งใคร จนกว่าจะกด "ส่ง" อีกครั้ง ต้องการบันทึกหรือไม่?'))return;
+ if(saving)return;saving=true;$('saveDraft').disabled=$('submitBtn').disabled=true;
  try{
   const r=current?await apiRequest('/api/assignment-orders/'+current.id,{method:'PUT',body:payload(submit)}):await apiRequest('/api/assignment-orders',{method:'POST',body:payload(submit)});
   dirty=false;go({order:r.id},true);
  }catch(e){showErr('editError',e.message);}
+ finally{saving=false;$('saveDraft').disabled=$('submitBtn').disabled=false;}
 }
 $('saveDraft').addEventListener('click',()=>save(false));
 $('submitBtn').addEventListener('click',()=>save(true));

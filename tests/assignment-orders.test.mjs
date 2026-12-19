@@ -60,7 +60,11 @@ test('คำสั่งมอบหมายงาน: สร้าง → ร�
  assert.equal(detail.order.assigned,false);assert.equal(detail.order.can_edit,true);assert.equal(detail.order.can_delete,false,"ผู้สร้างที่ไม่ใช่แอดมินไม่มีปุ่มลบ");assert.match(detail.order.content.announce_date,/^\d{4}-\d{2}-\d{2}$/);
  assert.equal(detail.order.content.sections[0].groups[0].members[2].personnel_id,null);
  // แก้ไขหลัง ผอ. รับทราบ = เริ่มรับทราบใหม่ · แอดมินแก้ได้ · ยกเลิกได้เฉพาะผู้สร้าง/แอดมิน
- r=await call(env,`/api/assignment-orders/${id}`,'PUT',body(ids,{title:'แก้ชื่อเรื่อง'}),1);assert.equal((await r.json()).status,'pending_director');
+ const before5=(await feed(env,5)).length;
+ r=await call(env,`/api/assignment-orders/${id}`,'PUT',body(ids,{title:'แก้ชื่อเรื่อง'}),1);assert.equal((await r.json()).status,'draft','บันทึกร่างหลังส่ง = กลับเป็นร่าง');
+ assert.equal((await feed(env,5)).length,before5,'บันทึกร่างไม่แจ้ง ผอ.');
+ r=await call(env,`/api/assignment-orders/${id}`,'PUT',{...body(ids,{title:'แก้ชื่อเรื่อง'}),submit:true},1);assert.equal((await r.json()).status,'pending_director');
+ assert.equal((await feed(env,5)).length,before5+1,'กดส่งใหม่ = แจ้ง ผอ.');
  assert.equal(env.raw.prepare('SELECT director_at FROM assignment_orders WHERE id=?').get(id).director_at,null);
  assert.equal((await call(env,`/api/assignment-orders/${id}/cancel`,'POST',{},3)).status,403);
  assert.equal((await call(env,`/api/assignment-orders/${id}/cancel`,'POST',{},2)).status,200);
