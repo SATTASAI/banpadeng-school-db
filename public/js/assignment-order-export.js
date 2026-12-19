@@ -27,13 +27,15 @@
  }
  // วิทยฐานะ: เชี่ยวชาญพิเศษ (คศ.๕) → เชี่ยวชาญ (คศ.๔) → ชำนาญการพิเศษ (คศ.๓) → ชำนาญการ (คศ.๒) → ไม่มี (คศ.๑)
  function rankOrder(p){
-  const t=compact(`${p.order_position||''} ${p.position||''} ${p.academic_rank||''}`).replace(/[๐-๙]/g,d=>TH.indexOf(d));
+  const t=compact(`${p.order_position||''} ${p.position||''} ${p.academic_rank||''}`).replace(/[๐-๙]/g,d=>TH.indexOf(d)).replace(/ค\.ศ\.?/g,'คศ.');
   const k=t.match(/คศ\.?([1-5])/);if(k)return 5-Number(k[1]);
   if(/เชี่ยวชาญพิเศษ/.test(t))return 0;if(/เชี่ยวชาญ/.test(t))return 1;if(/ชำนาญการพิเศษ/.test(t))return 2;if(/ชำนาญการ/.test(t))return 3;return 4;
  }
- // เรียงรายชื่อในกลุ่ม: หน้าที่ในคณะ → ตำแหน่ง → วิทยฐานะ → ลำดับเดิม (คงลำดับที่จัดเองไว้เมื่อขั้นเท่ากัน)
+ // เรียงรายชื่อในกลุ่ม: หน้าที่ในคณะ → ตำแหน่ง → วิทยฐานะ (คศ.) → ลำดับเดิม (คงลำดับที่จัดเองไว้เมื่อขั้นเท่ากัน)
+ // ใช้ "ตำแหน่งที่แสดงในคำสั่ง" เป็นหลัก (เห็นอย่างไรเรียงอย่างนั้น) · ช่องตำแหน่งว่างจึงใช้ข้อมูลทะเบียนบุคลากร
+ // (เดิมรวมข้อมูลทะเบียนเข้าไปด้วย ประเภทบุคลากร/ตำแหน่งในทะเบียนที่ไม่ตรงกับที่แสดงทำให้ คศ. ไม่เรียง)
  function sortMembers(members,personnelById){
-  const info=m=>{const p=m.personnel_id&&personnelById?personnelById.get(Number(m.personnel_id)):null;return {...(p||{}),order_position:m.position||p?.order_position||''};};
+  const info=m=>{const text=String(m.position||'').trim();if(text)return {order_position:text};const p=m.personnel_id&&personnelById?personnelById.get(Number(m.personnel_id)):null;return p?{...p}:{};};
   return members.map((m,i)=>({m,i,k:[roleOrder(m.role),positionOrder(info(m)),rankOrder(info(m))]}))
    .sort((a,b)=>a.k[0]-b.k[0]||a.k[1]-b.k[1]||a.k[2]-b.k[2]||a.i-b.i).map(x=>x.m);
  }

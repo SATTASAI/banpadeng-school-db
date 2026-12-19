@@ -114,6 +114,10 @@ test('ตำแหน่งในคำสั่ง ลำดับขั้น 
   {name:'ง',position:'ครูคศ. ๓',role:'กรรมการ'},{name:'จ',position:'ครูพิเศษสอน',role:'กรรมการ'},{name:'ฉ',position:'ผู้อำนวยการโรงเรียนบ้านป่าเด็ง',role:'ประธาน/กรรมการ'},
   {name:'ช',position:'รองผู้อำนวยการโรงเรียนบ้านป่าเด็ง',role:'รองประธานกรรมการ'},{name:'ซ',position:'เจ้าหน้าที่ธุรการ',role:'กรรมการ'}];
  assert.deepEqual([...X.sortMembers(ms,new Map())].map(m=>m.name).join(''),'ฉชงขกจซค');
+ // คศ. ตามตำแหน่งที่แสดง แม้ข้อมูลทะเบียนบุคลากรไม่ตรง (ประเภท executive/contractor ในทะเบียน) · รองรับ "ค.ศ." และเลขอารบิก
+ const reg=new Map([[1,{id:1,position:'ครู',personnel_type:'executive'}],[2,{id:2,position:'ครู',personnel_type:'contractor'}],[3,{id:3,position:'ครู',academic_rank:'ชำนาญการ'}]]);
+ const kk=[{name:'ก',personnel_id:1,position:'ครูคศ. ๑',role:'กรรมการ'},{name:'ข',personnel_id:2,position:'ครูคศ. ๓',role:'กรรมการ'},{name:'ค',personnel_id:3,position:'',role:'กรรมการ'},{name:'ง',position:'ครู ค.ศ.4',role:'กรรมการ'},{name:'จ',position:'ครูอัตราจ้าง',personnel_id:2,role:'กรรมการ'}];
+ assert.equal([...X.sortMembers(kk,reg)].map(m=>m.name).join(''),'งขคกจ');
  const c=normalizeContent(body({t3:1,outside:2}),new Map([[1,{id:1,name:'นายครูข ทดสอบ'}]]));
  assert.equal(c.sections[0].groups[0].members[1].personnel_id,null,'personnel_id ที่ไม่อยู่ในทะเบียนถูกล้าง');
  const m=X.model({...c,announce_date:'2025-12-14'});
