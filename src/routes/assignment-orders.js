@@ -304,8 +304,10 @@ async function save(env, user, request, id) {
     const r = await rights(env, user, row, {});
     if (!r.edit) return fail("แก้ไขได้เฉพาะผู้สร้างคำสั่งและแอดมิน", 403);
   }
-  // ส่งแล้ว (รอรับทราบ/รับทราบแล้ว) แก้ไข = ต้องให้ ผอ. รับทราบใหม่ · ร่างแก้ไขได้ตามเดิมจนกว่าจะกดส่ง
-  const restart = submit || (row && row.status !== "draft");
+  // แจ้งเตือนเฉพาะตอนผู้สร้างกด "ส่ง" (submit) เท่านั้น — ผู้ใช้กำหนด 19 ธ.ค. 2569
+  // บันทึกร่าง = ไม่แจ้งใคร · คำสั่งที่ส่งแล้วถ้าบันทึกเป็นร่าง จะกลับเป็นร่าง (ล้างการรับทราบ) จนกว่าจะกดส่งใหม่
+  const restart = submit;
+  const backToDraft = !submit && row && row.status !== "draft";
   if (restart) {
     const problem = validateForSubmit(content);
     if (problem) return fail(problem);
@@ -317,8 +319,8 @@ async function save(env, user, request, id) {
     await env.DB.prepare(`UPDATE assignment_orders SET title = ?, department = ?, content = ?, status = ?,
       submitted_at = CASE WHEN ? = 'pending_director' THEN datetime('now') ELSE submitted_at END,
       deputy_by = CASE WHEN ? = 'pending_director' THEN NULL ELSE deputy_by END, deputy_at = CASE WHEN ? = 'pending_director' THEN NULL ELSE deputy_at END,
-      director_by = CASE WHEN ? = 'pending_director' THEN NULL ELSE director_by END, director_at = CASE WHEN ? = 'pending_director' THEN NULL ELSE director_at END,
-      updated_at = datetime('now') WHERE id = ?`).bind(content.title, content.department || "", json_, status, status, status, status, status, status, id).run();
+      director_by = CASE WHEN ? = 'pending_director' OR ? = 1 THEN NULL ELSE director_by END, director_at = CASE WHEN ? = 'pending_director' OR ? = 1 THEN NULL ELSE director_at END,
+      updated_at = datetime('now') WHERE id = ?`).bind(content.title, content.department || "", json_, status, status, status, status, status, backToDraft ? 1 : 0, status, backToDraft ? 1 : 0, id).run();
   } else {
     const created = await env.DB.prepare(`INSERT INTO assignment_orders (title, department, content, status, created_by, submitted_at)
       VALUES (?,?,?,?,?, CASE WHEN ? = 'pending_director' THEN datetime('now') END) RETURNING id`).bind(content.title, content.department || "", json_, status, user.id, status).first();
