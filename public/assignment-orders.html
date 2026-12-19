@@ -147,7 +147,7 @@ input:focus,textarea:focus,select:focus{outline:2px solid var(--ao-line);border-
 <body>
 <main class="tw-page">
   <header class="tw-head">
-    <div><h1 id="pageTitle">คำสั่งมอบหมายงาน</h1><p class="tw-note" style="margin:4px 0 0">สร้างคำสั่งแต่งตั้งตามแบบฟอร์มโรงเรียน ส่งให้ ผอ. รับทราบ เมื่อ ผอ. รับทราบแล้วระบบแจ้งผู้ได้รับมอบหมายทุกคน ส่งออก Word/PDF ได้ · รายการแสดงเฉพาะคำสั่งที่ท่านสร้าง (และคำสั่งที่รอท่านรับทราบ)</p></div>
+    <div><h1 id="pageTitle">คำสั่งมอบหมายงาน</h1><p class="tw-note" style="margin:4px 0 0">สร้างคำสั่งแต่งตั้งตามแบบฟอร์มโรงเรียน กดส่งแล้วคำสั่งประกาศทันทีและแจ้งทุกคนที่มีชื่อ (แก้ไขแล้วส่งใหม่ แจ้งเฉพาะคนที่งานเปลี่ยน) ส่งออก Word/PDF ได้ · รายการแสดงเฉพาะคำสั่งที่ท่านสร้าง</p></div>
     <div class="tw-actions"><button class="btn btn-primary ao-btn" type="button" id="newBtn">＋ สร้างคำสั่ง</button></div>
   </header>
   <div class="tw-error" id="error" role="alert"></div>
@@ -156,6 +156,12 @@ input:focus,textarea:focus,select:focus{outline:2px solid var(--ao-line);border-
     <div class="ao-chips" id="chips"></div>
     <div class="ao-chips"><input type="search" class="ao-search" id="q" placeholder="ค้นหา: ชื่อเรื่อง ผู้สร้าง ฝ่าย" autocomplete="off"></div>
     <div class="ao-list" id="list"></div>
+  </section>
+
+  <section id="mineView" hidden>
+    <p class="tw-note" style="margin:0 0 10px">คำสั่งที่ประกาศแล้วและมีชื่อของท่าน แยกตามปีการศึกษา</p>
+    <div class="ao-chips" id="mineYears"></div>
+    <div class="ao-list" id="mineList"></div>
   </section>
 
   <section id="viewView" hidden></section>
@@ -171,9 +177,10 @@ input:focus,textarea:focus,select:focus{outline:2px solid var(--ao-line);border-
         <div class="ao-box">
           <div class="ao-form">
             <label class="full">เรื่อง<input id="fTitle" maxlength="300" placeholder="เช่น การแต่งตั้งคณะกรรมการดำเนินงานการเข้าค่ายลูกเสือสำรอง ประจำปีการศึกษา 2569"></label>
-            <label>ฝ่าย (ไม่บังคับ)<select id="fDept"></select></label>
+            <label>ฝ่าย <span style="color:#c62828">*</span><select id="fDept"></select></label>
+            <label>โครงการ <span style="color:#c62828">*</span><select id="fProject"><option value="">— เลือกฝ่ายก่อน —</option></select></label>
             <label>หัวคำสั่ง<input id="fHeading" maxlength="200"></label>
-            <label>เลขที่คำสั่ง (ถ้ามี)<input id="fNumber" maxlength="60" placeholder="เช่น 125/2569"></label>
+            <label>เลขที่คำสั่ง <span style="color:#c62828">*</span><input id="fNumber" maxlength="60" placeholder="เช่น 125/2569"></label>
             <label class="full">ย่อหน้าที่ 1 (ที่มา/เหตุผล)<textarea id="fPreamble" rows="4" maxlength="4000" placeholder="ด้วยโรงเรียนบ้านป่าเด็ง …"></textarea></label>
             <label class="full">ย่อหน้าที่ 2 (วัตถุประสงค์และการแต่งตั้ง)<textarea id="fPurpose" rows="3" maxlength="3000"></textarea></label>
           </div>
@@ -185,7 +192,7 @@ input:focus,textarea:focus,select:focus{outline:2px solid var(--ao-line);border-
             <label class="full">ย่อหน้าปิด<textarea id="fClosing" rows="3" maxlength="3000"></textarea></label>
             <label class="full">วันที่มีผล<input id="fEffective" maxlength="300"></label>
             <label>คำนำวันที่<input id="fAnnLabel" maxlength="60"></label>
-            <label>วันที่ (ว่าง = วันที่ ผอ. รับทราบ)<input type="date" id="fAnnDate"></label>
+            <label>วันที่ประกาศ <span style="color:#c62828">*</span><input type="date" id="fAnnDate"></label>
             <label>ผู้ลงนาม<input id="fSigner" maxlength="200"></label>
             <label>ตำแหน่งผู้ลงนาม<input id="fSignerPos" maxlength="200"></label>
           </div>
@@ -198,7 +205,7 @@ input:focus,textarea:focus,select:focus{outline:2px solid var(--ao-line);border-
       <button class="btn btn-ghost" type="button" id="cancelEdit">ยกเลิก</button>
       <span class="grow"></span>
       <button class="btn btn-ghost" type="button" id="saveDraft">บันทึกร่าง</button>
-      <button class="btn btn-primary" type="button" id="submitBtn">ส่งให้ ผอ. รับทราบ</button>
+      <button class="btn btn-primary" type="button" id="submitBtn">ส่ง/ประกาศคำสั่ง</button>
     </div>
   </section>
 </main>
@@ -262,14 +269,33 @@ async function loadList(){
 const counts=()=>({all:orders.length,todo:orders.filter(o=>o.can_acknowledge).length,assigned:orders.filter(o=>o.assigned&&o.status==='acknowledged').length,mine:orders.filter(o=>o.can_edit&&me&&o.created_by===me.id).length});
 function renderList(){
  const c=counts(),chips=[['all','ทั้งหมด'],['todo','รอฉันรับทราบ'],['mine','ที่ฉันสร้าง']];
- $('chips').innerHTML=chips.map(([k,l])=>`<button class="ao-chip" type="button" data-f="${k}" aria-pressed="${filter===k}">${l}${k==='todo'&&c.todo?`<b>${c.todo}</b>`:` (${c[k]})`}</button>`).join('');
+ $('chips').innerHTML=chips.map(([k,l])=>`<button class="ao-chip" type="button" data-f="${k}" aria-pressed="${filter===k}">${l}${k==='todo'&&c.todo?`<b>${c.todo}</b>`:` (${c[k]})`}</button>`).join('')+'<button class="ao-chip" type="button" data-mine="1">📜 คำสั่งของฉัน</button>';
  const q=norm($('q').value).toLowerCase();
  const list=orders.filter(o=>filter==='all'||(filter==='todo'&&o.can_acknowledge)||(filter==='assigned'&&o.assigned&&o.status==='acknowledged')||(filter==='mine'&&me&&o.created_by===me.id))
   .filter(o=>!q||[o.title,o.creator_name,o.department_label].join(' ').toLowerCase().includes(q));
  $('list').innerHTML=list.length?list.map(o=>`<button class="ao-card" type="button" data-id="${o.id}"><div class="ao-tags"><span class="ao-st st-${o.status}">${esc(o.status_label)}</span>${o.department_label?`<span class="ao-tag">${esc(o.department_label)}</span>`:''}${o.can_acknowledge?'<span class="ao-tag todo">รอคุณรับทราบ</span>':''}${o.assigned?'<span class="ao-tag me">มีชื่อคุณ</span>':''}</div>
   <h3>${esc(o.title)}</h3><small>ผู้สร้าง ${esc(o.creator_name)} · ${o.member_count} คน · แก้ไขล่าสุด ${esc(thDT(o.updated_at))}</small></button>`).join(''):`<div class="ao-empty">${orders.length?'ไม่พบคำสั่งตามตัวกรอง':'ยังไม่มีคำสั่ง กด “สร้างคำสั่ง” เพื่อเริ่ม'}</div>`;
 }
-$('chips').addEventListener('click',e=>{const b=e.target.closest('[data-f]');if(!b)return;filter=b.dataset.f;renderList();});
+$('chips').addEventListener('click',e=>{if(e.target.closest('[data-mine]'))return go({mine:1});const b=e.target.closest('[data-f]');if(!b)return;filter=b.dataset.f;renderList();});
+
+// ---------- คำสั่งของฉัน (มีชื่อในคำสั่งที่ ผอ. รับทราบแล้ว) แยกปีการศึกษา ----------
+let mineOrders=[],mineYear='';
+const thDate=v=>{if(!v)return '';const d=new Date(v+'T00:00:00Z');return isNaN(d)?'':d.toLocaleDateString('th-TH',{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'});};
+async function loadMine(){
+ $('mineView').hidden=false;$('pageTitle').textContent='คำสั่งของฉัน';$('newBtn').hidden=true;$('mineList').innerHTML='<div class="ao-empty">กำลังโหลด…</div>';
+ try{mineOrders=(await apiRequest('/api/assignment-orders/mine')).orders||[];}catch(e){showErr('error',e.message);mineOrders=[];}
+ const years=[...new Set(mineOrders.map(o=>o.academic_year||0))].sort((a,b)=>b-a);
+ if(!years.includes(Number(mineYear)))mineYear=String(years[0]||'');
+ renderMine(years);
+}
+function renderMine(years){
+ $('mineYears').innerHTML=(years.length?years:[]).map(y=>`<button class="ao-chip" type="button" data-y="${y}" aria-pressed="${String(y)===mineYear}">${y?'ปีการศึกษา '+y:'ไม่ระบุปี'} (${mineOrders.filter(o=>(o.academic_year||0)===y).length})</button>`).join('');
+ const list=mineOrders.filter(o=>String(o.academic_year||0)===mineYear);
+ $('mineList').innerHTML=list.length?list.map(o=>`<button class="ao-card" type="button" data-id="${o.id}"><div class="ao-tags">${o.department_label?`<span class="ao-tag">${esc(o.department_label)}</span>`:''}${o.project_name?`<span class="ao-tag">โครงการ: ${esc(o.project_name)}</span>`:''}</div>
+  <h3>${esc(o.title)}</h3><small>${o.number?'คำสั่งที่ '+esc(o.number)+' · ':''}ประกาศ ${esc(thDate(o.announce_date))}${o.my_sections&&o.my_sections.length?' · หน้าที่: '+esc(o.my_sections.join(', ')):''}</small></button>`).join(''):'<div class="ao-empty">ยังไม่มีคำสั่งที่มีชื่อของท่าน</div>';
+}
+$('mineYears').addEventListener('click',e=>{const b=e.target.closest('[data-y]');if(!b)return;mineYear=b.dataset.y;renderMine([...new Set(mineOrders.map(o=>o.academic_year||0))].sort((a,b)=>b-a));});
+$('mineList').addEventListener('click',e=>{const b=e.target.closest('[data-id]');if(b)go({order:b.dataset.id,from:'mine'});});
 $('q').addEventListener('input',renderList);
 $('list').addEventListener('click',e=>{const b=e.target.closest('[data-id]');if(b)go({order:b.dataset.id});});
 
@@ -278,12 +304,13 @@ function go(params,replace){const u=new URL(location.href);u.search='';for(const
 window.addEventListener('popstate',route);
 async function route(){
  const p=new URLSearchParams(location.search);
- for(const v of ['listView','viewView','editView'])$(v).hidden=true;
- $('newBtn').hidden=false;
+ for(const v of ['listView','mineView','viewView','editView'])$(v).hidden=true;
+ $('newBtn').hidden=false;$('pageTitle').textContent='คำสั่งมอบหมายงาน';
  try{
   if(p.get('new')){await loadMeta();openEditor(null);return;}
   if(p.get('edit')){await loadMeta();const d=await apiRequest('/api/assignment-orders/'+p.get('edit'));openEditor(d.order);return;}
   if(p.get('order')){await showOrder(p.get('order'));return;}
+  if(p.get('mine')){await loadMine();return;}
  }catch(e){showErr('error',e.message);}
  $('listView').hidden=false;loadList();
 }
@@ -292,10 +319,11 @@ $('newBtn').addEventListener('click',()=>{if(dirty&&!confirm('ยังไม่
 // ---------- ดูคำสั่ง ----------
 async function showOrder(id){
  const {order:o}=await apiRequest('/api/assignment-orders/'+id);current=o;
- const steps=[['สร้าง/ส่ง',!!o.submitted_at,o.creator_name],...(o.deputy_at?[['รอง ผอ. รับทราบ',true,o.deputy_name]]:[]),['ผอ. รับทราบ',!!o.director_at,o.director_name]];
+ const legacy=o.status==='pending_deputy'||o.status==='pending_director'||!!o.director_at; // คำสั่งแบบเดิมที่ต้องรอ ผอ. รับทราบ
+ const steps=[['สร้าง/ส่ง',!!o.submitted_at,o.creator_name],...(o.deputy_at?[['รอง ผอ. รับทราบ',true,o.deputy_name]]:[]),...(legacy?[['ผอ. รับทราบ',!!o.director_at,o.director_name]]:o.status==='acknowledged'?[['ประกาศแล้ว · แจ้งผู้มีชื่อแล้ว',true,'']]:[])];
  const nowIdx=o.status==='pending_deputy'||o.status==='pending_director'?steps.length-1:-1;
  $('viewView').innerHTML=`<div class="ao-view-head"><div><button class="btn btn-ghost ao-btn" type="button" data-act="back">‹ รายการคำสั่ง</button>
-  <h2 style="margin:10px 0 2px;color:var(--ao-deep)">${esc(o.title)}</h2><div class="ao-tags"><span class="ao-st st-${o.status}">${esc(o.status_label)}</span>${o.department_label?`<span class="ao-tag">${esc(o.department_label)}</span>`:''}${o.assigned?'<span class="ao-tag me">มีชื่อคุณในคำสั่งนี้</span>':''}</div>
+  <h2 style="margin:10px 0 2px;color:var(--ao-deep)">${esc(o.title)}</h2><div class="ao-tags"><span class="ao-st st-${o.status}">${esc(o.status_label)}</span>${o.department_label?`<span class="ao-tag">${esc(o.department_label)}</span>`:''}${o.project_name?`<span class="ao-tag">โครงการ: ${esc(o.project_name)}</span>`:''}${o.academic_year&&o.status==='acknowledged'?`<span class="ao-tag">ปีการศึกษา ${o.academic_year}</span>`:''}${o.assigned?'<span class="ao-tag me">มีชื่อคุณในคำสั่งนี้</span>':''}</div>
   <div class="ao-steps">${steps.map(([l,done,name],i)=>`<span class="ao-step ${done?'done':i===nowIdx?'now':''}">${done?'✓ ':''}${l}${name?' · '+esc(name):''}</span>`).join('')}</div></div>
   <div class="tw-actions">${o.can_acknowledge?`<button class="btn btn-primary ao-btn" type="button" data-act="ack">✓ รับทราบคำสั่ง</button>`:''}
   <button class="btn btn-ghost ao-btn" type="button" data-act="docx">⬇ Word</button><button class="btn btn-ghost ao-btn" type="button" data-act="pdf">⬇ PDF</button>
@@ -306,8 +334,10 @@ async function showOrder(id){
 $('viewView').addEventListener('click',async e=>{
  const b=e.target.closest('[data-act]');if(!b||!current)return;const act=b.dataset.act;showErr('viewError','');
  try{
-  if(act==='back')return go({});
-  if(act==='edit'){if(current.status!=='draft'&&!confirm('คำสั่งนี้ส่งแล้ว ถ้าแก้ไขแล้วกดส่ง ต้องให้ ผอ. รับทราบใหม่ (บันทึกร่าง = กลับเป็นร่าง ยังไม่แจ้งใคร) ต้องการแก้ไขหรือไม่?'))return;return go({edit:current.id});}
+  if(act==='back'){const p=new URLSearchParams(location.search);
+   if(p.get('from')==='dept'&&/^[a-z_]+$/.test(p.get('dept')||''))return location.href='/department.html?dept='+p.get('dept');
+   return go(p.get('from')==='mine'||(!current.can_edit&&current.assigned)?{mine:1}:{});}
+  if(act==='edit'){if(current.status!=='draft'&&!confirm('คำสั่งนี้ประกาศแล้ว ถ้าแก้ไขแล้วกดส่ง ระบบจะแจ้ง “แก้ไข” เฉพาะคนที่ถูกเพิ่ม ย้ายงาน เปลี่ยนหน้าที่ หรือนำชื่อออก (บันทึกร่าง = กลับเป็นร่าง ยังไม่แจ้งใคร) ต้องการแก้ไขหรือไม่?'))return;return go({edit:current.id});}
   if(act==='docx'||act==='pdf'){b.disabled=true;try{await exportWith(act,current.content);}finally{b.disabled=false;}return;}
   if(act==='ack'){if(!confirm('ยืนยันรับทราบคำสั่ง “'+current.title+'”?'))return;const r=await apiRequest(`/api/assignment-orders/${current.id}/acknowledge`,{method:'POST',body:{}});await showOrder(current.id);if(r.status==='acknowledged')alert('รับทราบแล้ว ระบบแจ้งผู้ได้รับมอบหมายเรียบร้อย');return;}
   if(act==='delete'){if(!confirm('ลบคำสั่ง “'+current.title+'”?\nคำสั่งจะหายจากรายการของทุกคน และลบการแจ้งเตือนของคำสั่งนี้'))return;await apiRequest(`/api/assignment-orders/${current.id}`,{method:'DELETE'});return go({});}
@@ -339,14 +369,29 @@ function openEditor(o){
  doc=c;
  $('editTitle').textContent=o?'แก้ไขคำสั่ง':'สร้างคำสั่ง';
  const set=(id,v)=>$(id).value=v??'';
- set('fTitle',c.title);set('fDept',c.department);set('fHeading',c.heading||DEFAULTS.heading);set('fNumber',c.number);set('fPreamble',c.preamble);set('fPurpose',c.purpose);
+ set('fTitle',c.title);set('fDept',c.department);loadProjects(c.department,c.project_id);set('fHeading',c.heading||DEFAULTS.heading);set('fNumber',c.number);set('fPreamble',c.preamble);set('fPurpose',c.purpose);
  set('fClosing',c.closing);set('fEffective',c.effective);set('fAnnLabel',c.announce_label||DEFAULTS.announce_label);set('fAnnDate',c.announce_date);set('fSigner',c.signer_name);set('fSignerPos',c.signer_position);
- $('submitBtn').textContent=o&&o.status!=='draft'?'บันทึกและส่งรับทราบใหม่':'ส่งให้ ผอ. รับทราบ';
+ $('submitBtn').textContent=o&&o.submitted_at?'บันทึกและส่งคำสั่งที่แก้ไข':'ส่ง/ประกาศคำสั่ง';
  showErr('editError','');$('editView').hidden=false;renderSections();$('newBtn').hidden=true;
  for(const x of document.querySelectorAll('.ao-tabs [data-tab]'))x.setAttribute('aria-selected',String(x.dataset.tab==='form'));document.querySelector('.ao-split').dataset.tab='form';refreshPreview(true);
 }
 const FIELDS={fTitle:'title',fDept:'department',fHeading:'heading',fNumber:'number',fPreamble:'preamble',fPurpose:'purpose',fClosing:'closing',fEffective:'effective',fAnnLabel:'announce_label',fAnnDate:'announce_date',fSigner:'signer_name',fSignerPos:'signer_position'};
 for(const [id,key] of Object.entries(FIELDS))$(id).addEventListener('input',()=>{if(doc){doc[key]=$(id).value;dirty=true;}});
+// โครงการของฝ่าย (คำสั่งที่ ผอ. รับทราบแล้วเก็บไว้ใต้โครงการนี้ในหน้าฝ่าย)
+let projectReq=0;
+async function loadProjects(dept,keep){
+ const sel=$('fProject'),req=++projectReq;
+ if(!dept){sel.innerHTML='<option value="">— เลือกฝ่ายก่อน —</option>';if(doc)doc.project_id=null;return;}
+ sel.innerHTML='<option value="">กำลังโหลดโครงการ…</option>';
+ try{
+  const {projects}=await apiRequest('/api/assignment-orders/projects?department='+encodeURIComponent(dept));if(req!==projectReq)return;
+  sel.innerHTML='<option value="">— เลือกโครงการ —</option>'+projects.map(x=>`<option value="${x.id}">${esc(x.name)}${x.fiscal_year?' (ปีงบ '+x.fiscal_year+')':''}</option>`).join('');
+  const ok=keep&&projects.some(x=>x.id===Number(keep));sel.value=ok?String(keep):'';if(doc)doc.project_id=ok?Number(keep):null;
+  if(!projects.length)sel.innerHTML='<option value="">ฝ่ายนี้ยังไม่มีโครงการ</option>';
+ }catch(e){if(req===projectReq)sel.innerHTML='<option value="">โหลดโครงการไม่สำเร็จ</option>';}
+}
+$('fDept').addEventListener('change',()=>loadProjects($('fDept').value,null));
+$('fProject').addEventListener('change',()=>{if(doc){doc.project_id=Number($('fProject').value)||null;dirty=true;}});
 window.addEventListener('beforeunload',e=>{if(dirty&&!$('editView').hidden){e.preventDefault();e.returnValue='';}});
 
 const roleOptions=v=>{const list=[...meta.roles];if(v&&!list.includes(v))list.push(v);return (v?'':'<option value= selected>— หน้าที่ในคณะ —</option>')+list.map(r=>`<option value="${esc(r)}" ${r===v?'selected':''}>${esc(r)}</option>`).join('');};
@@ -493,9 +538,11 @@ async function save(submit){
  showErr('editError','');
  if(!norm(doc.title))return showErr('editError','กรุณากรอกชื่อเรื่องของคำสั่ง');
  if(submit){
+  const need=[[!norm(doc.number||''),'กรุณากรอกเลขที่คำสั่ง','fNumber'],[!doc.announce_date,'กรุณาเลือกวันที่ประกาศ','fAnnDate'],[!doc.department,'กรุณาเลือกฝ่าย','fDept'],[!doc.project_id,'กรุณาเลือกโครงการ','fProject']].find(x=>x[0]);
+  if(need){showErr('editError',need[1]);$(need[2]).focus();return;}
   let issues=[];try{issues=await spellIssues();}catch{/* พจนานุกรมโหลดไม่ได้ = ข้ามการตรวจ ไม่ขัดขวางการส่ง */}
   if(issues.length){if(await askSpell(issues)!=='go')return;}
-  else if(!confirm(current&&current.status!=='draft'?'บันทึกการแก้ไขและส่งให้ ผอ. รับทราบใหม่?':'ส่งคำสั่งให้ ผอ. รับทราบ?'))return;
+  else if(!confirm(current&&current.submitted_at?'ส่งคำสั่งที่แก้ไข?\nระบบจะแจ้ง "แก้ไข" เฉพาะคนที่ถูกเพิ่ม ย้ายงาน เปลี่ยนหน้าที่ หรือนำชื่อออก':'ส่ง/ประกาศคำสั่ง?\nระบบจะแจ้งทุกคนที่มีชื่อในคำสั่งทันที'))return;
  }else if(current&&current.status!=='draft'&&!confirm('บันทึกเป็นร่าง: คำสั่งจะกลับเป็นร่างและยังไม่แจ้งใคร จนกว่าจะกด "ส่ง" อีกครั้ง ต้องการบันทึกหรือไม่?'))return;
  if(saving)return;saving=true;$('saveDraft').disabled=$('submitBtn').disabled=true;
  try{

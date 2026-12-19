@@ -354,6 +354,7 @@ act:'M24 10h16l4 6h10a4 4 0 0 1 4 4v28a4 4 0 0 1-4 4H10a4 4 0 0 1-4-4V20a4 4 0 0
 bank:'M32 8c13 0 24 9 24 20s-11 20-24 20S8 39 8 28 19 8 32 8Zm-3 7v3c-4 1-7 3-7 7 0 5 4 6 8 7 4 1 5 2 5 3 0 2-2 3-4 3-3 0-5-1-6-3l-4 2c1 3 4 5 8 6v3h5v-3c5-1 8-4 8-8 0-5-4-6-8-7-4-1-5-2-5-3s1-3 4-3c2 0 4 1 5 3l4-2c-1-3-4-5-8-5v-3h-5ZM12 50c5 4 12 6 20 6s15-2 20-6v4c-5 4-12 6-20 6s-15-2-20-6v-4Z',
 transfers:'M10 13h28V4l18 13-18 13v-9H10V13Zm44 30H26v-9L8 47l18 13v-9h28v-8Z',
 notify:'M32 6c-9 0-16 7-16 17v9l-6 9v4h44v-4l-6-9v-9c0-10-7-17-16-17Zm-7 43h14a7 7 0 0 1-14 0Z',
+orders:'M16 6h22l14 14v34a4 4 0 0 1-4 4H16a4 4 0 0 1-4-4V10a4 4 0 0 1 4-4ZM38 10v10h10ZM20 28h24v4H20ZM20 37h24v4H20ZM20 46h16v4H20Z',
 pa:'M24 6h16a3 3 0 0 1 3 3v3h7a4 4 0 0 1 4 4v38a4 4 0 0 1-4 4H14a4 4 0 0 1-4-4V16a4 4 0 0 1 4-4h7V9a3 3 0 0 1 3-3Zm2 4v6h12v-6H26Zm-3 25 4-4 4 4 9-9 4 4-13 13-8-8Z'};
   var BANK='M32 8c13 0 24 9 24 20s-11 20-24 20S8 39 8 28 19 8 32 8ZM12 50c5 4 12 6 20 6s15-2 20-6v4c-5 4-12 6-20 6s-15-2-20-6v-4Z';
   function glyph(k){
@@ -367,6 +368,7 @@ pa:'M24 6h16a3 3 0 0 1 3 3v3h7a4 4 0 0 1 4 4v38a4 4 0 0 1-4 4H14a4 4 0 0 1-4-4V1
     {key:'publicservice',name:'ฝ่ายปกครอง',short:'ฝ่ายปกครอง',url:'/api/publicservice-sso',kw:'พฤติกรรม ตัดคะแนน'},
     {key:'activity',name:'ภาพกิจกรรม',short:'ภาพกิจกรรม',url:'/api/activity-sso',kw:'รูป อัลบั้ม'},
     {key:'bank',name:'ธนาคารโรงเรียน',short:'ธนาคาร',url:'/api/bank-sso',kw:'ฝาก ถอน เงิน'},
+    {key:'orders',name:'คำสั่งของฉัน',short:'คำสั่งของฉัน',url:'/api/office-sso?to='+encodeURIComponent('/assignment-orders.html?mine=1'),kw:'คำสั่ง แต่งตั้ง มอบหมายงาน'},
     {key:'transfers',name:'ทะเบียนย้ายเข้า–ออก',short:'ย้ายเข้า–ออก',url:'/dmcreport/',kw:'ย้าย ย้ายเข้า ย้ายออก นักเรียน dmc ทะเบียน'},
     {key:'notify',name:'School Notify',short:'Notify',url:'/api/notify-sso',kw:'แจ้งเตือน'},
     {key:'evaluate',name:'ประเมิน PA',short:'ประเมิน PA',url:'https://evaluate.banpadengschool.ac.th/',kw:'ประเมิน pa'}
@@ -379,7 +381,8 @@ pa:'M24 6h16a3 3 0 0 1 3 3v3h7a4 4 0 0 1 4 4v38a4 4 0 0 1-4 4H14a4 4 0 0 1-4-4V1
   // แอปที่ติดตั้งบนมือถือ (PWA): iPhone เปิดลิงก์ต่างโดเมนเป็นหน้าต่าง Safari ซ้อน
   // ระบบบริหารโรงเรียนอยู่ใน Worker เดียวกับ portal จึงเปิดในโดเมนนี้ได้เลย (อยู่ในแอปต่อ)
   var standalone=(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||window.navigator.standalone===true;
-  function appUrl(app){return app.key==='office'&&standalone?'/dashboard.html':app.url}
+  // คำสั่งของฉันอยู่ในระบบบริหาร (Worker เดียวกัน) → ในแอปที่ติดตั้งเปิดหน้าในโดเมนนี้เลย
+  function appUrl(app){return app.key==='office'&&standalone?'/dashboard.html':app.key==='orders'&&standalone?'/assignment-orders.html?mine=1':app.url}
   // ระบบที่อนุญาตให้ portal ฝังได้ (frame-ancestors) → ในแอปเปิดเต็มจอในกรอบ ไม่เด้งไป Safari
   // School Notify ไม่ตั้ง frame-ancestors (ฝังได้) · iframe อนุญาต passkey ให้ล็อกอิน Face ID ในกรอบได้
   var FRAMED={grades:1,publicservice:1,activity:1,bank:1,notify:1};

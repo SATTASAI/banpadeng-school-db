@@ -1,12 +1,18 @@
 // คำสั่งมอบหมายปฏิบัติงาน (ระบบสนับสนุน) — ครูสร้างคำสั่งแต่งตั้งตามแบบฟอร์มคำสั่งของโรงเรียน
 // เนื้อหา: หัวคำสั่ง เรื่อง ย่อหน้าเหตุผล/วัตถุประสงค์ หัวข้องาน (คณะกรรมการ…) → กลุ่มย่อย (เช่น ฐานที่ ๑) → รายชื่อ + ตำแหน่ง + หน้าที่ในคณะ
-// ขั้นตอน: ร่าง → ส่ง → ผอ.รับทราบ → แจ้งผู้ได้รับมอบหมายทุกคน (กระดิ่ง + มือถือ) · ไม่ผ่าน รอง ผอ. แล้ว (ผู้ใช้กำหนด 19 ธ.ค. 2569)
-// คำสั่งเก่าที่ค้างสถานะ pending_deputy ให้ ผอ. รับทราบได้ทันที
+// ขั้นตอน (ผู้ใช้กำหนด 19 ธ.ค. 2569): ร่าง → ส่ง = ประกาศทันที (status 'acknowledged' = "ประกาศแล้ว") แจ้งทุกคนที่มีชื่อ (กระดิ่ง + มือถือ)
+//   ไม่ต้องรอ ผอ. รับทราบแล้ว · ส่งต้องมีเลขที่คำสั่ง + วันที่ประกาศ + ฝ่าย + โครงการ
+//   แก้แล้วส่งใหม่ = แจ้ง "แก้ไข" เฉพาะคนที่ถูกเพิ่ม/ย้ายงาน/เปลี่ยนหน้าที่ในคณะ/นำชื่อออก (เทียบกับรายชื่อที่แจ้งครั้งก่อน notified_snapshot)
+// คำสั่งเก่าที่ค้างสถานะ pending_deputy/pending_director ยังให้ ผอ. รับทราบได้
 // สิทธิ์: ครู/บุคลากรทุกคนสร้างได้ · เห็นเฉพาะคำสั่งที่ตนสร้าง (+ แอดมิน, รอง ผอ./ผอ. ขณะรอตนรับทราบ) · แก้ไข/ยกเลิกได้เฉพาะผู้สร้างและแอดมิน (isAdmin)
 // แก้หลังส่งแล้ว = เริ่มรับทราบใหม่จาก รอง ผอ. · ลบ (ซ่อน) ได้เฉพาะแอดมิน (superadmin + admin ตาม isAdmin)
+// คลังคำสั่ง (ผู้ใช้กำหนด 19 ธ.ค. 2569): ส่งต้องเลือกฝ่าย + โครงการของฝ่ายนั้น · คำสั่งที่ ผอ. รับทราบแล้วเก็บไว้ใต้โครงการในหน้าฝ่าย
+//   แยกปีการศึกษาตามวันที่ประกาศ · ดูได้ = ผู้เข้าหน้าฝ่ายได้ (canAccessDepartment) + ผู้รับผิดชอบโครงการ + แอดมิน
+// คำสั่งของฉัน: ผู้มีชื่อในคำสั่งดูคำสั่งที่ ผอ. รับทราบแล้วได้ (หน้าบัญชีของฉัน + ไอคอน portal)
 // รอง ผอ.ฝ่าย = ตั้งค่าผู้อนุมัติ (budget_role_assignments role_key='deputy_director') ณ เวลาที่รับทราบ · ผอ. = บุคลากรตำแหน่งผู้อำนวยการ (executives)
 import { getCurrentUser, isAdmin, jsonResponse } from "../lib/auth.js";
 import { executives, isDirector } from "../lib/leave-data.js";
+import { canAccessDepartment } from "../lib/department-access.js";
 
 const headers = { "Cache-Control": "private, no-store" };
 const json = (data, status = 200) => jsonResponse(data, status, headers);
@@ -16,7 +22,7 @@ const validDate = (v) => /^\d{4}-\d{2}-\d{2}$/.test(v || "") && !Number.isNaN(Da
 const thaiToday = () => new Date(Date.now() + 7 * 3600 * 1000).toISOString().slice(0, 10);
 
 export const ORDER_DEPARTMENTS = { academic: "ฝ่ายวิชาการ", early_childhood: "ฝ่ายปฐมวัย", budget: "ฝ่ายงบประมาณ", personnel: "ฝ่ายบุคคล", general: "ฝ่ายบริหารทั่วไป" };
-export const ORDER_STATUS = { draft: "ร่าง", pending_deputy: "รอ รอง ผอ. รับทราบ", pending_director: "รอ ผอ. รับทราบ", acknowledged: "ผอ. รับทราบแล้ว", cancelled: "ยกเลิก" };
+export const ORDER_STATUS = { draft: "ร่าง", pending_deputy: "รอ รอง ผอ. รับทราบ", pending_director: "รอ ผอ. รับทราบ", acknowledged: "ประกาศแล้ว", cancelled: "ยกเลิก" };
 export const ROLE_CHOICES = ["ประธานกรรมการ", "ประธาน/กรรมการ", "รองประธานกรรมการ", "กรรมการ", "กรรมการ/เลขานุการ", "กรรมการ/ผู้ช่วยเลขานุการ", "ที่ปรึกษา"];
 const LIMITS = { sections: 80, groups: 40, members: 300, total: 4000 };
 
@@ -49,7 +55,7 @@ export async function ensureAssignmentOrders(env) {
     env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_assignment_order_notifications_user ON assignment_order_notifications(user_id, created_at)"),
   ]);
   // ลบคำสั่ง = ซ่อนจากทุกคน (soft delete) เก็บแถวไว้เป็นประวัติ
-  for (const col of ["deleted_by INTEGER REFERENCES users(id)", "deleted_at TEXT"]) {
+  for (const col of ["deleted_by INTEGER REFERENCES users(id)", "deleted_at TEXT", "project_id INTEGER", "notified_snapshot TEXT"]) {
     try { await env.DB.prepare(`ALTER TABLE assignment_orders ADD COLUMN ${col}`).run(); }
     catch (e) { if (!String(e?.message || e).toLowerCase().includes("duplicate column")) throw e; }
   }
@@ -123,6 +129,7 @@ export function normalizeContent(body, personnelById) {
     number: text(body.number, 60),
     title: text(body.title, 300),
     department: text(body.department, 30),
+    project_id: Number.isInteger(Number(body.project_id)) && Number(body.project_id) > 0 ? Number(body.project_id) : null,
     preamble: text(body.preamble, 4000),
     purpose: text(body.purpose, 3000),
     closing: text(body.closing, 3000),
@@ -148,7 +155,11 @@ export function normalizeContent(body, personnelById) {
 }
 function validateForSubmit(c) {
   if (!c.title) return "กรุณากรอกชื่อเรื่องของคำสั่ง";
-  if (c.department && !ORDER_DEPARTMENTS[c.department]) return "ฝ่ายของคำสั่งไม่ถูกต้อง";
+  if (!c.number) return "กรุณากรอกเลขที่คำสั่ง";
+  if (!c.announce_date) return "กรุณาเลือกวันที่ประกาศ";
+  if (!c.department) return "กรุณาเลือกฝ่ายของคำสั่ง";
+  if (!ORDER_DEPARTMENTS[c.department]) return "ฝ่ายของคำสั่งไม่ถูกต้อง";
+  if (!c.project_id) return "กรุณาเลือกโครงการของคำสั่ง";
   if (!c.sections.length) return "กรุณาเพิ่มหัวข้องานอย่างน้อย 1 หัวข้อ";
   const empty = c.sections.findIndex((s) => !s.title);
   if (empty >= 0) return `หัวข้องานที่ ${empty + 1} ยังไม่มีชื่อ`;
@@ -167,6 +178,27 @@ function assignees(c) {
   return map;
 }
 
+// รายชื่อที่แจ้งแล้ว: personnel_id → ["หัวข้องาน (กลุ่ม)|หน้าที่ในคณะ", …] ใช้หาคนที่ต้องแจ้ง "แก้ไข" ตอนส่งซ้ำ
+export function assignmentSnapshot(c) {
+  const map = {};
+  for (const s of c.sections || []) for (const g of s.groups || []) for (const m of g.members || []) if (m.personnel_id) {
+    const key = (s.title + (g.title ? ` (${g.title})` : "")) + "|" + (m.role || "");
+    (map[m.personnel_id] ||= []).includes(key) || map[m.personnel_id].push(key);
+  }
+  for (const k of Object.keys(map)) map[k].sort();
+  return map;
+}
+// เทียบรายชื่อครั้งก่อนกับครั้งนี้ → { added, changed, removed } (personnel_id)
+export function snapshotDiff(before, after) {
+  const added = [], changed = [], removed = [];
+  for (const [pid, list] of Object.entries(after)) {
+    if (!before[pid]) added.push(Number(pid));
+    else if (before[pid].join("\n") !== list.join("\n")) changed.push(Number(pid));
+  }
+  for (const pid of Object.keys(before)) if (!after[pid]) removed.push(Number(pid));
+  return { added, changed, removed };
+}
+
 // ---------- สิทธิ์ ----------
 const isStaff = (user) => !!user && !!user.role && user.role !== "viewer";
 async function rights(env, user, row, ctx) {
@@ -175,10 +207,11 @@ async function rights(env, user, row, ctx) {
   const own = Number(row.created_by) === Number(user.id), admin = isAdmin(user);
   const isDir = director.user_ids.includes(Number(user.id));
   const assigned = !!ctx.assigned?.has(Number(row.id));
-  // เห็นเฉพาะคำสั่งที่ตนสร้าง (ผู้มีชื่อในคำสั่งก็ไม่เห็นคำสั่งของคนอื่น) · แอดมินเห็นทั้งหมด (แก้ไข/ดูแลได้)
+  // เห็นเฉพาะคำสั่งที่ตนสร้าง (ผู้มีชื่อในคำสั่งเห็นเมื่อ ผอ. รับทราบแล้ว · คลังฝ่าย/โครงการเห็นเมื่อรับทราบแล้ว) · แอดมินเห็นทั้งหมด (แก้ไข/ดูแลได้)
   // รอง ผอ.ฝ่าย / ผอ. เห็นเฉพาะคำสั่งที่รอตนรับทราบอยู่
   const waiting = row.status === "pending_director" || row.status === "pending_deputy";
-  const view = own || admin || (waiting && isDir);
+  // หน้ารายการคำสั่ง (listOnly) ยังแสดงเฉพาะคำสั่งที่ตนสร้าง — ผู้มีชื่อดูได้ที่ "คำสั่งของฉัน"
+  const view = own || admin || (waiting && isDir) || (!ctx.listOnly && row.status === "acknowledged" && (assigned || !!ctx.archive));
   return {
     view,
     edit: (own || admin) && row.status !== "cancelled",
@@ -187,6 +220,15 @@ async function rights(env, user, row, ctx) {
     acknowledge: waiting && isDir,
     deputy, assigned,
   };
+}
+// personnel_id → user_id (บัญชีที่ผูกกับบุคลากร)
+async function personnelUsers(env, ids) {
+  const list = [...new Set(ids.map(Number).filter(Boolean))], map = new Map();
+  if (!list.length) return map;
+  const { results } = await env.DB.prepare(`SELECT p.id, COALESCE((SELECT a.user_id FROM personnel_accounts a WHERE a.personnel_id = p.id LIMIT 1), p.user_id) AS user_id
+    FROM personnel_records p WHERE p.id IN (${list.map(() => "?").join(",")})`).bind(...list).all();
+  for (const r of results) if (r.user_id) map.set(Number(r.id), Number(r.user_id));
+  return map;
 }
 async function myPersonnelIds(env, user) {
   const { results } = await env.DB.prepare(`SELECT personnel_id AS id FROM personnel_accounts WHERE user_id = ?
@@ -223,11 +265,12 @@ function rowOut(row, r, extra = {}) {
   return { id: row.id, title: row.title, department: row.department, department_label: ORDER_DEPARTMENTS[row.department] || "", status: row.status, status_label: ORDER_STATUS[row.status],
     created_by: row.created_by, creator_name: row.creator_name || "", created_at: row.created_at, updated_at: row.updated_at, submitted_at: row.submitted_at,
     deputy_at: row.deputy_at, deputy_name: row.deputy_name || "", director_at: row.director_at, director_name: row.director_name || "",
+    project_id: row.project_id ? Number(row.project_id) : null, project_name: row.project_name || "",
     can_edit: r.edit, can_cancel: r.cancel, can_delete: r.remove, can_acknowledge: r.acknowledge, assigned: r.assigned, current_deputy: r.deputy?.name || "", ...extra };
 }
-const SELECT = `SELECT o.*, c.full_name AS creator_name, d.full_name AS deputy_name, x.full_name AS director_name,
+const SELECT = `SELECT o.*, c.full_name AS creator_name, d.full_name AS deputy_name, x.full_name AS director_name, pj.name AS project_name,
   (SELECT COUNT(*) FROM assignment_order_members m WHERE m.order_id = o.id) AS member_count
-  FROM assignment_orders o LEFT JOIN users c ON c.id = o.created_by LEFT JOIN users d ON d.id = o.deputy_by LEFT JOIN users x ON x.id = o.director_by`;
+  FROM assignment_orders o LEFT JOIN users c ON c.id = o.created_by LEFT JOIN users d ON d.id = o.deputy_by LEFT JOIN users x ON x.id = o.director_by LEFT JOIN projects pj ON pj.id = o.project_id`;
 
 async function meta(env) {
   const [personnel, deps, director] = await Promise.all([personnelList(env), deputies(env), directorInfo(env)]);
@@ -272,7 +315,7 @@ async function list(env, user) {
   const { results } = await env.DB.prepare(`${SELECT} WHERE o.deleted_at IS NULL ORDER BY o.updated_at DESC, o.id DESC LIMIT 500`).all();
   const orders = [];
   for (const row of results) {
-    const r = await rights(env, user, row, { deputies: ctxDeps, director, assigned });
+    const r = await rights(env, user, row, { deputies: ctxDeps, director, assigned, listOnly: true });
     if (r.view) orders.push(rowOut(row, r, { member_count: Number(row.member_count || 0) }));
   }
   return json({ orders, can_create: true });
@@ -281,11 +324,78 @@ async function list(env, user) {
 async function detail(env, user, id) {
   const row = await env.DB.prepare(`${SELECT} WHERE o.id = ? AND o.deleted_at IS NULL`).bind(id).first();
   if (!row) return fail("ไม่พบคำสั่งนี้", 404);
-  const r = await rights(env, user, row, { assigned: await assignedOrderIds(env, user) });
+  const archive = row.status === "acknowledged" && await archiveAccess(env, user, row.department, row.project_id);
+  const r = await rights(env, user, row, { assigned: await assignedOrderIds(env, user), archive });
   if (!r.view) return fail("ไม่มีสิทธิ์ดูคำสั่งนี้", 403);
   let content = {};
   try { content = JSON.parse(row.content); } catch { content = {}; }
-  return json({ order: rowOut(row, r, { content, member_count: Number(row.member_count || 0) }) });
+  return json({ order: rowOut(row, r, { content, member_count: Number(row.member_count || 0), academic_year: await academicYearOf(env, content.announce_date || row.director_at || row.submitted_at) }) });
+}
+
+// ---------- คลังคำสั่งตามฝ่าย/โครงการ และคำสั่งของฉัน ----------
+async function archiveAccess(env, user, department, projectId) {
+  if (isAdmin(user)) return true;
+  if (department && ORDER_DEPARTMENTS[department] && await canAccessDepartment(env, user, department)) return true;
+  if (!projectId) return false;
+  return !!(await env.DB.prepare("SELECT 1 FROM project_owners WHERE project_id = ? AND user_id = ?").bind(projectId, user.id).first().catch(() => null));
+}
+// ปีการศึกษา (พ.ศ.) ของวันที่ประกาศ: ตามช่วงปีการศึกษาในระบบ · ไม่พบ = 16 พ.ค. เป็นวันเริ่มปีการศึกษา
+export function fallbackAcademicYear(date) {
+  const d = String(date || "").slice(0, 10);
+  if (!validDate(d)) return null;
+  const [y, m, day] = d.split("-").map(Number);
+  return (m > 5 || (m === 5 && day >= 16) ? y : y - 1) + 543;
+}
+async function academicYears(env) {
+  const { results } = await env.DB.prepare("SELECT year_be, start_date, end_date FROM academic_years ORDER BY start_date").all().catch(() => ({ results: [] }));
+  return results;
+}
+function yearFrom(years, date) {
+  const d = String(date || "").slice(0, 10);
+  const hit = years.find((y) => y.start_date && y.end_date && y.start_date <= d && d <= y.end_date);
+  return hit ? Number(hit.year_be) : fallbackAcademicYear(d);
+}
+async function academicYearOf(env, date) { return yearFrom(await academicYears(env), date); }
+function archiveItem(row, years, extra = {}) {
+  let c = {};
+  try { c = JSON.parse(row.content); } catch { c = {}; }
+  const date = c.announce_date || String(row.director_at || row.submitted_at || "").slice(0, 10);
+  return { id: row.id, title: row.title, number: c.number || "", announce_date: date, academic_year: yearFrom(years, date),
+    department: row.department, department_label: ORDER_DEPARTMENTS[row.department] || "", project_id: row.project_id ? Number(row.project_id) : null,
+    project_name: row.project_name || "", director_at: row.director_at, member_count: Number(row.member_count || 0), ...extra };
+}
+const byNewest = (a, b) => String(b.announce_date).localeCompare(String(a.announce_date)) || b.id - a.id;
+
+// โครงการของฝ่ายสำหรับเลือกตอนสร้างคำสั่ง (ชื่อ + ปีงบ เท่านั้น)
+async function projectChoices(env, department) {
+  if (!ORDER_DEPARTMENTS[department]) return fail("ฝ่ายไม่ถูกต้อง");
+  const { results } = await env.DB.prepare(`SELECT id, name, fiscal_year, status FROM projects
+    WHERE COALESCE(management_area, department) = ? AND status <> 'cancelled' ORDER BY fiscal_year DESC, name LIMIT 500`).bind(department).all();
+  return json({ projects: results.map((p) => ({ id: Number(p.id), name: p.name, fiscal_year: p.fiscal_year || null, status: p.status })) });
+}
+// คลังคำสั่งของฝ่าย: คำสั่งที่ ผอ. รับทราบแล้ว · คนนอกฝ่ายเห็นเฉพาะของโครงการที่ตนรับผิดชอบ
+async function departmentArchive(env, user, department) {
+  if (!ORDER_DEPARTMENTS[department]) return fail("ฝ่ายไม่ถูกต้อง");
+  const all = isAdmin(user) || await canAccessDepartment(env, user, department);
+  const { results } = await env.DB.prepare(`${SELECT} WHERE o.deleted_at IS NULL AND o.status = 'acknowledged' AND o.department = ?
+    ${all ? "" : "AND o.project_id IN (SELECT project_id FROM project_owners WHERE user_id = ?)"} ORDER BY COALESCE(o.director_at, o.submitted_at) DESC LIMIT 1000`)
+    .bind(...(all ? [department] : [department, user.id])).all();
+  const years = await academicYears(env);
+  return json({ orders: results.map((r) => archiveItem(r, years)).sort(byNewest) });
+}
+// คำสั่งของฉัน: คำสั่งที่ ผอ. รับทราบแล้วและมีชื่อของผู้ใช้ (จับคู่บุคลากร)
+async function myOrders(env, user) {
+  const ids = await myPersonnelIds(env, user);
+  if (!ids.length) return json({ orders: [] });
+  const { results } = await env.DB.prepare(`${SELECT.replace("SELECT o.*,", "SELECT o.*, mine.my_sections,")} JOIN (SELECT order_id, GROUP_CONCAT(sections, '|') AS my_sections FROM assignment_order_members
+      WHERE personnel_id IN (${ids.map(() => "?").join(",")}) GROUP BY order_id) mine ON mine.order_id = o.id
+    WHERE o.deleted_at IS NULL AND o.status = 'acknowledged' ORDER BY COALESCE(o.director_at, o.submitted_at) DESC LIMIT 500`).bind(...ids).all();
+  const years = await academicYears(env);
+  return json({ orders: results.map((r) => {
+    const secs = [];
+    for (const part of String(r.my_sections || "").split("|")) { try { for (const s of JSON.parse(part || "[]")) if (!secs.includes(s)) secs.push(s); } catch { /* ข้าม */ } }
+    return archiveItem(r, years, { my_sections: secs });
+  }).sort(byNewest) });
 }
 
 async function save(env, user, request, id) {
@@ -312,30 +422,52 @@ async function save(env, user, request, id) {
     const problem = validateForSubmit(content);
     if (problem) return fail(problem);
   }
-  const status = restart ? "pending_director" : "draft";
+  if (content.project_id) {
+    const project = await env.DB.prepare("SELECT COALESCE(management_area, department) AS dept FROM projects WHERE id = ?").bind(content.project_id).first();
+    if (!project) return fail("ไม่พบโครงการที่เลือก");
+    if (content.department && project.dept !== content.department) return fail("โครงการที่เลือกไม่อยู่ในฝ่ายของคำสั่ง");
+  }
+  const status = restart ? "acknowledged" : "draft";
   const people = assignees(content), json_ = JSON.stringify(content);
   let orderId = id;
   if (id) {
-    await env.DB.prepare(`UPDATE assignment_orders SET title = ?, department = ?, content = ?, status = ?,
-      submitted_at = CASE WHEN ? = 'pending_director' THEN datetime('now') ELSE submitted_at END,
-      deputy_by = CASE WHEN ? = 'pending_director' THEN NULL ELSE deputy_by END, deputy_at = CASE WHEN ? = 'pending_director' THEN NULL ELSE deputy_at END,
-      director_by = CASE WHEN ? = 'pending_director' OR ? = 1 THEN NULL ELSE director_by END, director_at = CASE WHEN ? = 'pending_director' OR ? = 1 THEN NULL ELSE director_at END,
-      updated_at = datetime('now') WHERE id = ?`).bind(content.title, content.department || "", json_, status, status, status, status, status, backToDraft ? 1 : 0, status, backToDraft ? 1 : 0, id).run();
+    await env.DB.prepare(`UPDATE assignment_orders SET title = ?, department = ?, project_id = ?, content = ?, status = ?,
+      submitted_at = CASE WHEN ? = 'acknowledged' THEN datetime('now') ELSE submitted_at END,
+      deputy_by = NULL, deputy_at = NULL, director_by = NULL, director_at = NULL,
+      updated_at = datetime('now') WHERE id = ?`).bind(content.title, content.department || "", content.project_id, json_, status, status, id).run();
   } else {
-    const created = await env.DB.prepare(`INSERT INTO assignment_orders (title, department, content, status, created_by, submitted_at)
-      VALUES (?,?,?,?,?, CASE WHEN ? = 'pending_director' THEN datetime('now') END) RETURNING id`).bind(content.title, content.department || "", json_, status, user.id, status).first();
+    const created = await env.DB.prepare(`INSERT INTO assignment_orders (title, department, project_id, content, status, created_by, submitted_at)
+      VALUES (?,?,?,?,?,?, CASE WHEN ? = 'acknowledged' THEN datetime('now') END) RETURNING id`).bind(content.title, content.department || "", content.project_id, json_, status, user.id, status).first();
     orderId = Number(created.id);
   }
   const statements = [env.DB.prepare("DELETE FROM assignment_order_members WHERE order_id = ?").bind(orderId),
     ...[...people].map(([pid, secs]) => env.DB.prepare("INSERT INTO assignment_order_members (order_id, personnel_id, sections) VALUES (?,?,?)").bind(orderId, pid, JSON.stringify(secs)))];
+  let notified = 0;
   if (restart) {
+    // ส่ง = ประกาศ: ครั้งแรกแจ้งทุกคนที่มีชื่อ · ส่งซ้ำแจ้ง "แก้ไข" เฉพาะคนที่ถูกเพิ่ม/ย้าย/เปลี่ยนหน้าที่/นำชื่อออก
+    let before = null;
+    try { before = row?.notified_snapshot ? JSON.parse(row.notified_snapshot) : null; } catch { before = null; }
+    const after = assignmentSnapshot(content);
+    statements.push(env.DB.prepare("UPDATE assignment_orders SET notified_snapshot = ? WHERE id = ?").bind(JSON.stringify(after), orderId));
+    const diff = before ? snapshotDiff(before, after) : { added: Object.keys(after).map(Number), changed: [], removed: [] };
+    const targets = [...diff.added, ...diff.changed, ...diff.removed];
+    const users = await personnelUsers(env, targets);
+    const active = new Set(await activeUserIds(env, [...users.values()]));
+    const where = (pid) => { const secs = [...new Set((after[pid] || []).map((k) => k.split("|")[0]))]; return secs.slice(0, 2).join(", ") + (secs.length > 2 ? ` และอีก ${secs.length - 2} งาน` : ""); };
+    const no = content.number ? ` ที่ ${content.number}` : "";
+    const send = (pid, kind, message) => { const uid = users.get(pid); if (uid && active.has(uid)) { statements.push(...notifyStatements(env, orderId, [uid], kind, message, user.id)); notified++; } };
+    for (const pid of diff.added) send(pid, "assigned", before
+      ? `คำสั่ง${no} แก้ไข: ท่านได้รับมอบหมายเพิ่ม เรื่อง ${content.title}${where(pid) ? " · " + where(pid) : ""}`
+      : `ท่านได้รับมอบหมายตามคำสั่ง${no} เรื่อง ${content.title}${where(pid) ? " · " + where(pid) : ""}`);
+    for (const pid of diff.changed) send(pid, "edited", `คำสั่ง${no} แก้ไข: งาน/หน้าที่ของท่านเปลี่ยน เรื่อง ${content.title}${where(pid) ? " · " + where(pid) : ""}`);
+    for (const pid of diff.removed) send(pid, "removed", `คำสั่ง${no} แก้ไข: ชื่อของท่านถูกนำออกจากคำสั่ง เรื่อง ${content.title}`);
     const [director, admins] = await Promise.all([directorInfo(env), superadminIds(env)]);
-    statements.push(...notifyStatements(env, orderId, director.user_ids, "director", `รอผู้อำนวยการรับทราบ · เรื่อง ${content.title}`, user.id));
-    statements.push(...notifyStatements(env, orderId, admins.filter((a) => !director.user_ids.includes(a)), "watch",
-      `ส่งคำสั่งแล้ว รอผู้อำนวยการรับทราบ · เรื่อง ${content.title} · โดย ${user.full_name || ""}`.trim(), user.id));
+    const told = new Set([...users.values()].filter((u) => active.has(u)));
+    statements.push(...notifyStatements(env, orderId, [...new Set([...director.user_ids, ...admins])].filter((a) => !told.has(a)), "watch",
+      `${before ? "แก้ไขคำสั่ง" : "ประกาศคำสั่ง"}${no} เรื่อง ${content.title} · โดย ${user.full_name || ""}`.trim(), user.id));
   }
   await env.DB.batch(statements);
-  return json({ id: orderId, status }, id ? 200 : 201);
+  return json({ id: orderId, status, notified }, id ? 200 : 201);
 }
 
 async function acknowledge(env, user, id) {
@@ -348,7 +480,7 @@ async function acknowledge(env, user, id) {
   try { content = JSON.parse(row.content); } catch { content = {}; }
   // ผอ. รับทราบ: ยังไม่ได้ระบุวันที่ประกาศ = ใช้วันที่รับทราบ
   if (!content.announce_date) content.announce_date = thaiToday();
-  const changed = await env.DB.prepare("UPDATE assignment_orders SET status = 'acknowledged', director_by = ?, director_at = datetime('now'), content = ?, updated_at = datetime('now') WHERE id = ? AND status IN ('pending_director','pending_deputy')").bind(user.id, JSON.stringify(content), id).run();
+  const changed = await env.DB.prepare("UPDATE assignment_orders SET status = 'acknowledged', director_by = ?, director_at = datetime('now'), content = ?, notified_snapshot = ?, updated_at = datetime('now') WHERE id = ? AND status IN ('pending_director','pending_deputy')").bind(user.id, JSON.stringify(content), JSON.stringify(assignmentSnapshot(content)), id).run();
   if (!changed.meta?.changes) return fail("สถานะคำสั่งเปลี่ยนแล้ว กรุณารีเฟรช", 409);
   const { results } = await env.DB.prepare(`SELECT m.personnel_id, m.sections, COALESCE((SELECT a.user_id FROM personnel_accounts a WHERE a.personnel_id = m.personnel_id LIMIT 1), p.user_id) AS user_id
     FROM assignment_order_members m JOIN personnel_records p ON p.id = m.personnel_id WHERE m.order_id = ?`).bind(id).all();
@@ -399,6 +531,9 @@ export async function handleAssignmentOrdersRoute(request, env, pathname, method
   await ensureAssignmentOrders(env);
   if (pathname === "/api/assignment-orders/meta" && method === "GET") return json(await meta(env));
   if (pathname === "/api/assignment-orders/sections" && method === "GET") return sectionLibrary(env, user);
+  if (pathname === "/api/assignment-orders/projects" && method === "GET") return projectChoices(env, new URL(request.url).searchParams.get("department") || "");
+  if (pathname === "/api/assignment-orders/archive" && method === "GET") return departmentArchive(env, user, new URL(request.url).searchParams.get("department") || "");
+  if (pathname === "/api/assignment-orders/mine" && method === "GET") return myOrders(env, user);
   if (pathname === "/api/assignment-orders" && method === "GET") return list(env, user);
   if (pathname === "/api/assignment-orders" && method === "POST") return save(env, user, request, null);
   const m = pathname.match(/^\/api\/assignment-orders\/(\d+)(?:\/(acknowledge|cancel))?$/);

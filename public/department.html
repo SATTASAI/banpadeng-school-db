@@ -49,6 +49,8 @@
   .project-actions .btn { width:auto; padding:6px 11px; font-size:12px; }
   .project-actions .btn-files { background:#eef2fd; color:#3456c8; border:1px solid #cfdaf7; font-weight:700; }
   .viewer-mode .project-actions .btn:not(.btn-files), .viewer-mode #newTopicBtn, .viewer-mode .topic-actions { display:none !important; }
+  .order-item { display:flex; flex-direction:column; gap:2px; padding:10px 12px; border:1px solid #e3e8e4; border-radius:10px; margin-bottom:8px; color:inherit; text-decoration:none; background:#fff; }
+  .order-item:hover { border-color:#5b8def; } .order-item small { color:#667; }
   .modal-backdrop { position:fixed; inset:0; background:rgba(28,38,32,0.4); display:flex; align-items:center; justify-content:center; padding:20px; z-index:50; }
   .modal { background:var(--color-surface); border-radius:var(--radius-lg); padding:28px; width:100%; max-width:480px; max-height:88vh; overflow-y:auto; }
   .modal-actions { display:flex; gap:10px; margin-top:20px; }
@@ -142,6 +144,14 @@
   </div>
 </div>
 
+<div class="modal-backdrop" id="orderModal" style="display:none;">
+  <div class="modal" style="max-width:640px;width:100%;max-height:86vh;overflow:auto;">
+    <h2 id="orderModalTitle" style="margin-bottom:4px;">คำสั่งของโครงการ</h2>
+    <p class="muted" style="margin:0 0 12px;">คำสั่งที่ ผอ. รับทราบแล้ว แยกตามปีการศึกษา (ตามวันที่ประกาศ)</p>
+    <div id="orderModalBody"></div>
+    <div style="display:flex;justify-content:flex-end;margin-top:14px;"><button class="btn btn-ghost" type="button" id="orderModalClose">ปิด</button></div>
+  </div>
+</div>
 <div class="modal-backdrop" id="projectModal" style="display:none;">
   <div class="modal">
     <h2 id="projectModalTitle" style="margin-bottom:16px;">โครงการ</h2>
@@ -298,7 +308,28 @@
       .join("");
   }
 
+  // คลังคำสั่งมอบหมายงานที่ ผอ. รับทราบแล้ว (เก็บใต้โครงการ แยกปีการศึกษา) — โหลดครั้งเดียวตอนเปิดหน้า
+  let orderArchive = null;
+  async function loadOrderArchive() {
+    try { orderArchive = (await apiRequest(`/api/assignment-orders/archive?department=${encodeURIComponent(dept)}`)).orders || []; }
+    catch { orderArchive = []; }
+  }
+  const ordersOf = (projectId) => (orderArchive || []).filter((o) => Number(o.project_id) === Number(projectId));
+  function openOrderModal(project) {
+    const list = ordersOf(project.id);
+    const years = [...new Set(list.map((o) => o.academic_year || 0))].sort((a, b) => b - a);
+    const thDate = (v) => { const d = new Date(String(v || "") + "T00:00:00Z"); return isNaN(d) ? "" : d.toLocaleDateString("th-TH", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }); };
+    document.getElementById("orderModalTitle").textContent = "คำสั่งของโครงการ " + project.name;
+    document.getElementById("orderModalBody").innerHTML = years.map((y) => `<h3 style="margin:12px 0 6px;font-size:16px;">${y ? "ปีการศึกษา " + y : "ไม่ระบุปีการศึกษา"}</h3>` +
+      list.filter((o) => (o.academic_year || 0) === y).map((o) => `<a class="order-item" href="/assignment-orders.html?order=${o.id}&from=dept&dept=${encodeURIComponent(dept)}">
+        <b>${escapeHtml(o.title)}</b><small>${o.number ? "คำสั่งที่ " + escapeHtml(o.number) + " · " : ""}ประกาศ ${escapeHtml(thDate(o.announce_date))} · ${o.member_count} คน</small></a>`).join("")).join("") || `<div class="empty-state">ยังไม่มีคำสั่ง</div>`;
+    document.getElementById("orderModal").style.display = "flex";
+  }
+  document.getElementById("orderModalClose").addEventListener("click", () => { document.getElementById("orderModal").style.display = "none"; });
+  document.getElementById("orderModal").addEventListener("click", (e) => { if (e.target.id === "orderModal") e.target.style.display = "none"; });
+
   async function loadProjects() {
+    if (orderArchive === null) await loadOrderArchive();
     const { projects } = await apiRequest(`/api/departments/${dept}/projects`);
     currentProjects = projects;
     ProjectAllocationChart.render(document.getElementById("projectAllocationChart"),projects,"ทุกปีงบประมาณ",dept);
@@ -346,6 +377,7 @@
           ${p.notification_message ? `<div class="wf-notice" style="margin-top:8px;">${escapeHtml(p.notification_message)}</div>` : ""}
           <div class="project-actions">
             <button class="btn btn-files" data-project-files="${p.id}">📁 เอกสารโครงการ</button>
+            ${ordersOf(p.id).length ? `<button class="btn btn-ghost" type="button" data-project-orders="${p.id}">📜 คำสั่ง (${ordersOf(p.id).length})</button>` : ""}
             <a class="btn btn-ghost btn-docs" href="/project-documents.html?dept=${dept}&project=${p.id}">เบิกจ่าย / ความคืบหน้า</a>
             ${canManage ? `<a class="btn btn-primary" href="/project-documents.html?dept=${dept}&project=${p.id}&new=1">แจ้งขอเบิกจ่าย</a>` : ""}
             ${canManage ? `<button class="btn btn-ghost" data-edit="${p.id}">แก้ไขโครงการ</button>` : ""}
@@ -354,6 +386,9 @@
       })
       .join("");
 
+    list.querySelectorAll("[data-project-orders]").forEach((btn) => {
+      btn.addEventListener("click", () => openOrderModal(projects.find((x) => x.id == btn.getAttribute("data-project-orders"))));
+    });
     list.querySelectorAll("[data-edit]").forEach((btn) => {
       btn.addEventListener("click", () => {
         const p = projects.find((x) => x.id == btn.getAttribute("data-edit"));
