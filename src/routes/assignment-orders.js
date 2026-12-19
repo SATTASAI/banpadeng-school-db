@@ -205,6 +205,11 @@ function notifyStatements(env, orderId, userIds, kind, message, actorId) {
   const ids = [...new Set(userIds.map(Number).filter((id) => id && id !== Number(actorId || 0)))];
   return ids.map((uid) => env.DB.prepare("INSERT INTO assignment_order_notifications (order_id, user_id, kind, message, actor_id) VALUES (?,?,?,?,?)").bind(orderId, uid, kind, message, actorId || null));
 }
+// superadmin ได้รับข้อความทุกขั้นตอน (ส่งคำสั่ง + ผอ. รับทราบ) — ผู้ใช้กำหนด 19 ธ.ค. 2569
+async function superadminIds(env) {
+  const { results } = await env.DB.prepare("SELECT id FROM users WHERE role = 'superadmin' AND status = 'active' AND deleted_at IS NULL LIMIT 20").all().catch(() => ({ results: [] }));
+  return results.map((r) => Number(r.id));
+}
 async function activeUserIds(env, ids) {
   const list = [...new Set(ids.map(Number).filter(Boolean))];
   if (!list.length) return [];
@@ -322,8 +327,10 @@ async function save(env, user, request, id) {
   const statements = [env.DB.prepare("DELETE FROM assignment_order_members WHERE order_id = ?").bind(orderId),
     ...[...people].map(([pid, secs]) => env.DB.prepare("INSERT INTO assignment_order_members (order_id, personnel_id, sections) VALUES (?,?,?)").bind(orderId, pid, JSON.stringify(secs)))];
   if (restart) {
-    const director = await directorInfo(env);
+    const [director, admins] = await Promise.all([directorInfo(env), superadminIds(env)]);
     statements.push(...notifyStatements(env, orderId, director.user_ids, "director", `รอผู้อำนวยการรับทราบ · เรื่อง ${content.title}`, user.id));
+    statements.push(...notifyStatements(env, orderId, admins.filter((a) => !director.user_ids.includes(a)), "watch",
+      `ส่งคำสั่งแล้ว รอผู้อำนวยการรับทราบ · เรื่อง ${content.title} · โดย ${user.full_name || ""}`.trim(), user.id));
   }
   await env.DB.batch(statements);
   return json({ id: orderId, status }, id ? 200 : 201);
@@ -354,6 +361,8 @@ async function acknowledge(env, user, id) {
   }
   if (active.has(Number(row.created_by)) && !results.some((m) => Number(m.user_id) === Number(row.created_by)))
     statements.push(...notifyStatements(env, id, [row.created_by], "done", `ผู้อำนวยการรับทราบคำสั่งแล้ว · เรื่อง ${row.title}`, user.id));
+  const told = new Set([...results.map((m) => Number(m.user_id)), Number(row.created_by)]);
+  statements.push(...notifyStatements(env, id, (await superadminIds(env)).filter((a) => !told.has(a)), "watch", `ผู้อำนวยการรับทราบคำสั่งแล้ว · เรื่อง ${row.title}`, user.id));
   if (statements.length) await env.DB.batch(statements);
   return json({ ok: true, status: "acknowledged", notified: statements.length });
 }
