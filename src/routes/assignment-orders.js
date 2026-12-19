@@ -9,6 +9,10 @@
 // คลังคำสั่ง (ผู้ใช้กำหนด 19 ธ.ค. 2569): ส่งต้องเลือกฝ่าย + โครงการของฝ่ายนั้น · คำสั่งที่ ผอ. รับทราบแล้วเก็บไว้ใต้โครงการในหน้าฝ่าย
 //   แยกปีการศึกษาตามวันที่ประกาศ · ดูได้ = ผู้เข้าหน้าฝ่ายได้ (canAccessDepartment) + ผู้รับผิดชอบโครงการ + แอดมิน
 // คำสั่งของฉัน: ผู้มีชื่อในคำสั่งดูคำสั่งที่ ผอ. รับทราบแล้วได้ (หน้าบัญชีของฉัน + ไอคอน portal)
+// หมวดหมู่คำสั่ง (ผู้ใช้กำหนด 19 ธ.ค. 2569): รายการหมวดคงที่ แอดมินจัดการ (เพิ่ม/เปลี่ยนชื่อ/เรียง/ซ่อน) · ผู้สร้างเลือกได้ (ไม่บังคับ)
+//   กรองตามหมวดได้ที่รายการของผู้สร้าง คำสั่งของฉัน และคลังคำสั่งในหน้าฝ่าย · ทำสำเนาคำสั่ง (duplicate) ทำในหน้าเว็บ ล้างเลขที่/วันที่/โครงการ
+// จุดแดง: คำสั่งที่ได้รับมอบหมาย/แก้ไขงานของตน (แจ้งเตือน assigned/edited) ที่ยังไม่ได้เปิดดู — หายเมื่อเปิดดูคำสั่งนั้น (assignment_order_seen)
+//   แสดงที่เมนูแดชบอร์ด (/api/pending-work key 'orders') + ไอคอน "คำสั่งของฉัน" บน portal
 // รอง ผอ.ฝ่าย = ตั้งค่าผู้อนุมัติ (budget_role_assignments role_key='deputy_director') ณ เวลาที่รับทราบ · ผอ. = บุคลากรตำแหน่งผู้อำนวยการ (executives)
 import { getCurrentUser, isAdmin, jsonResponse } from "../lib/auth.js";
 import { executives, isDirector } from "../lib/leave-data.js";
@@ -53,9 +57,20 @@ export async function ensureAssignmentOrders(env) {
       user_id INTEGER NOT NULL, kind TEXT NOT NULL, message TEXT NOT NULL, actor_id INTEGER,
       created_at TEXT NOT NULL DEFAULT (datetime('now')), read_at TEXT)`),
     env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_assignment_order_notifications_user ON assignment_order_notifications(user_id, created_at)"),
+    env.DB.prepare(`CREATE TABLE IF NOT EXISTS assignment_order_categories (
+      id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL UNIQUE, sort_order INTEGER NOT NULL DEFAULT 0,
+      active INTEGER NOT NULL DEFAULT 1, created_at TEXT NOT NULL DEFAULT (datetime('now')))`),
+    // หมวดเริ่มต้น (ใส่ครั้งเดียวเมื่อยังไม่มีหมวดเลย · ซ่อนหมวด = active 0 ไม่ลบแถว ตารางจึงไม่ว่างอีก)
+    env.DB.prepare(`INSERT INTO assignment_order_categories (name, sort_order)
+      SELECT name, so FROM (SELECT 'กิจกรรม/โครงการ' AS name, 1 AS so UNION ALL SELECT 'คณะกรรมการ', 2 UNION ALL SELECT 'เวร', 3 UNION ALL SELECT 'วิชาการ', 4 UNION ALL SELECT 'อื่น ๆ', 5)
+      WHERE NOT EXISTS (SELECT 1 FROM assignment_order_categories)`),
+    env.DB.prepare(`CREATE TABLE IF NOT EXISTS assignment_order_seen (
+      order_id INTEGER NOT NULL REFERENCES assignment_orders(id) ON DELETE CASCADE,
+      user_id INTEGER NOT NULL, seen_at TEXT NOT NULL DEFAULT (datetime('now')),
+      PRIMARY KEY (order_id, user_id))`),
   ]);
   // ลบคำสั่ง = ซ่อนจากทุกคน (soft delete) เก็บแถวไว้เป็นประวัติ
-  for (const col of ["deleted_by INTEGER REFERENCES users(id)", "deleted_at TEXT", "project_id INTEGER", "notified_snapshot TEXT"]) {
+  for (const col of ["deleted_by INTEGER REFERENCES users(id)", "deleted_at TEXT", "project_id INTEGER", "notified_snapshot TEXT", "category_id INTEGER"]) {
     try { await env.DB.prepare(`ALTER TABLE assignment_orders ADD COLUMN ${col}`).run(); }
     catch (e) { if (!String(e?.message || e).toLowerCase().includes("duplicate column")) throw e; }
   }
@@ -130,6 +145,7 @@ export function normalizeContent(body, personnelById) {
     title: text(body.title, 300),
     department: text(body.department, 30),
     project_id: Number.isInteger(Number(body.project_id)) && Number(body.project_id) > 0 ? Number(body.project_id) : null,
+    category_id: Number.isInteger(Number(body.category_id)) && Number(body.category_id) > 0 ? Number(body.category_id) : null,
     preamble: text(body.preamble, 4000),
     purpose: text(body.purpose, 3000),
     closing: text(body.closing, 3000),
@@ -266,15 +282,17 @@ function rowOut(row, r, extra = {}) {
     created_by: row.created_by, creator_name: row.creator_name || "", created_at: row.created_at, updated_at: row.updated_at, submitted_at: row.submitted_at,
     deputy_at: row.deputy_at, deputy_name: row.deputy_name || "", director_at: row.director_at, director_name: row.director_name || "",
     project_id: row.project_id ? Number(row.project_id) : null, project_name: row.project_name || "",
+    category_id: row.category_id ? Number(row.category_id) : null, category_name: row.category_name || "", category_sort: Number(row.category_sort || 0),
     can_edit: r.edit, can_cancel: r.cancel, can_delete: r.remove, can_acknowledge: r.acknowledge, assigned: r.assigned, current_deputy: r.deputy?.name || "", ...extra };
 }
-const SELECT = `SELECT o.*, c.full_name AS creator_name, d.full_name AS deputy_name, x.full_name AS director_name, pj.name AS project_name,
+const SELECT = `SELECT o.*, c.full_name AS creator_name, d.full_name AS deputy_name, x.full_name AS director_name, pj.name AS project_name, cat.name AS category_name, cat.sort_order AS category_sort,
   (SELECT COUNT(*) FROM assignment_order_members m WHERE m.order_id = o.id) AS member_count
-  FROM assignment_orders o LEFT JOIN users c ON c.id = o.created_by LEFT JOIN users d ON d.id = o.deputy_by LEFT JOIN users x ON x.id = o.director_by LEFT JOIN projects pj ON pj.id = o.project_id`;
+  FROM assignment_orders o LEFT JOIN users c ON c.id = o.created_by LEFT JOIN users d ON d.id = o.deputy_by LEFT JOIN users x ON x.id = o.director_by LEFT JOIN projects pj ON pj.id = o.project_id
+  LEFT JOIN assignment_order_categories cat ON cat.id = o.category_id`;
 
-async function meta(env) {
-  const [personnel, deps, director] = await Promise.all([personnelList(env), deputies(env), directorInfo(env)]);
-  return { personnel: personnel.map(({ user_id, ...p }) => p), roles: ROLE_CHOICES,
+async function meta(env, user) {
+  const [personnel, deps, director, categories] = await Promise.all([personnelList(env), deputies(env), directorInfo(env), categoryList(env, false)]);
+  return { personnel: personnel.map(({ user_id, ...p }) => p), roles: ROLE_CHOICES, categories, can_manage_categories: isAdmin(user),
     departments: Object.entries(ORDER_DEPARTMENTS).map(([key, label]) => ({ key, label, deputy: deps[key]?.name || null })),
     director: { name: director.name, position: director.position } };
 }
@@ -318,7 +336,7 @@ async function list(env, user) {
     const r = await rights(env, user, row, { deputies: ctxDeps, director, assigned, listOnly: true });
     if (r.view) orders.push(rowOut(row, r, { member_count: Number(row.member_count || 0) }));
   }
-  return json({ orders, can_create: true });
+  return json({ orders, can_create: true, can_manage_categories: isAdmin(user) });
 }
 
 async function detail(env, user, id) {
@@ -329,7 +347,8 @@ async function detail(env, user, id) {
   if (!r.view) return fail("ไม่มีสิทธิ์ดูคำสั่งนี้", 403);
   let content = {};
   try { content = JSON.parse(row.content); } catch { content = {}; }
-  return json({ order: rowOut(row, r, { content, member_count: Number(row.member_count || 0), academic_year: await academicYearOf(env, content.announce_date || row.director_at || row.submitted_at) }) });
+  const unseen = r.assigned && row.status === "acknowledged" && (await unseenOrderIds(env, user)).has(Number(row.id));
+  return json({ order: rowOut(row, r, { content, unseen, member_count: Number(row.member_count || 0), academic_year: await academicYearOf(env, content.announce_date || row.director_at || row.submitted_at) }) });
 }
 
 // ---------- คลังคำสั่งตามฝ่าย/โครงการ และคำสั่งของฉัน ----------
@@ -362,7 +381,8 @@ function archiveItem(row, years, extra = {}) {
   const date = c.announce_date || String(row.director_at || row.submitted_at || "").slice(0, 10);
   return { id: row.id, title: row.title, number: c.number || "", announce_date: date, academic_year: yearFrom(years, date),
     department: row.department, department_label: ORDER_DEPARTMENTS[row.department] || "", project_id: row.project_id ? Number(row.project_id) : null,
-    project_name: row.project_name || "", director_at: row.director_at, member_count: Number(row.member_count || 0), ...extra };
+    project_name: row.project_name || "", category_id: row.category_id ? Number(row.category_id) : null, category_name: row.category_name || "",
+    category_sort: Number(row.category_sort || 0), director_at: row.director_at, member_count: Number(row.member_count || 0), ...extra };
 }
 const byNewest = (a, b) => String(b.announce_date).localeCompare(String(a.announce_date)) || b.id - a.id;
 
@@ -387,6 +407,7 @@ async function departmentArchive(env, user, department) {
 async function myOrders(env, user) {
   const ids = await myPersonnelIds(env, user);
   if (!ids.length) return json({ orders: [] });
+  const unseen = await unseenOrderIds(env, user);
   const { results } = await env.DB.prepare(`${SELECT.replace("SELECT o.*,", "SELECT o.*, mine.my_sections,")} JOIN (SELECT order_id, GROUP_CONCAT(sections, '|') AS my_sections FROM assignment_order_members
       WHERE personnel_id IN (${ids.map(() => "?").join(",")}) GROUP BY order_id) mine ON mine.order_id = o.id
     WHERE o.deleted_at IS NULL AND o.status = 'acknowledged' ORDER BY COALESCE(o.director_at, o.submitted_at) DESC LIMIT 500`).bind(...ids).all();
@@ -394,7 +415,7 @@ async function myOrders(env, user) {
   return json({ orders: results.map((r) => {
     const secs = [];
     for (const part of String(r.my_sections || "").split("|")) { try { for (const s of JSON.parse(part || "[]")) if (!secs.includes(s)) secs.push(s); } catch { /* ข้าม */ } }
-    return archiveItem(r, years, { my_sections: secs });
+    return archiveItem(r, years, { my_sections: secs, unseen: unseen.has(Number(r.id)) });
   }).sort(byNewest) });
 }
 
@@ -427,17 +448,22 @@ async function save(env, user, request, id) {
     if (!project) return fail("ไม่พบโครงการที่เลือก");
     if (content.department && project.dept !== content.department) return fail("โครงการที่เลือกไม่อยู่ในฝ่ายของคำสั่ง");
   }
+  if (content.category_id) {
+    const cat = await env.DB.prepare("SELECT active FROM assignment_order_categories WHERE id = ?").bind(content.category_id).first();
+    // หมวดที่ถูกซ่อนภายหลัง: คำสั่งเดิมที่อยู่ในหมวดนั้นอยู่แล้วบันทึกต่อได้ · เลือกใหม่ไม่ได้
+    if (!cat || (!Number(cat.active) && Number(row?.category_id || 0) !== content.category_id)) return fail("ไม่พบหมวดหมู่ที่เลือก");
+  }
   const status = restart ? "acknowledged" : "draft";
   const people = assignees(content), json_ = JSON.stringify(content);
   let orderId = id;
   if (id) {
-    await env.DB.prepare(`UPDATE assignment_orders SET title = ?, department = ?, project_id = ?, content = ?, status = ?,
+    await env.DB.prepare(`UPDATE assignment_orders SET title = ?, department = ?, project_id = ?, category_id = ?, content = ?, status = ?,
       submitted_at = CASE WHEN ? = 'acknowledged' THEN datetime('now') ELSE submitted_at END,
       deputy_by = NULL, deputy_at = NULL, director_by = NULL, director_at = NULL,
-      updated_at = datetime('now') WHERE id = ?`).bind(content.title, content.department || "", content.project_id, json_, status, status, id).run();
+      updated_at = datetime('now') WHERE id = ?`).bind(content.title, content.department || "", content.project_id, content.category_id, json_, status, status, id).run();
   } else {
-    const created = await env.DB.prepare(`INSERT INTO assignment_orders (title, department, project_id, content, status, created_by, submitted_at)
-      VALUES (?,?,?,?,?,?, CASE WHEN ? = 'acknowledged' THEN datetime('now') END) RETURNING id`).bind(content.title, content.department || "", content.project_id, json_, status, user.id, status).first();
+    const created = await env.DB.prepare(`INSERT INTO assignment_orders (title, department, project_id, category_id, content, status, created_by, submitted_at)
+      VALUES (?,?,?,?,?,?,?, CASE WHEN ? = 'acknowledged' THEN datetime('now') END) RETURNING id`).bind(content.title, content.department || "", content.project_id, content.category_id, json_, status, user.id, status).first();
     orderId = Number(created.id);
   }
   const statements = [env.DB.prepare("DELETE FROM assignment_order_members WHERE order_id = ?").bind(orderId),
@@ -523,20 +549,87 @@ async function remove(env, user, id) {
   return json({ ok: true });
 }
 
+// ---------- หมวดหมู่คำสั่ง (แอดมินจัดการ) ----------
+async function categoryList(env, all) {
+  const { results } = await env.DB.prepare(`SELECT c.id, c.name, c.sort_order, c.active,
+      (SELECT COUNT(*) FROM assignment_orders o WHERE o.category_id = c.id AND o.deleted_at IS NULL) AS order_count
+    FROM assignment_order_categories c ${all ? "" : "WHERE c.active = 1"} ORDER BY c.sort_order, c.id`).all();
+  return results.map((c) => ({ id: Number(c.id), name: c.name, sort_order: Number(c.sort_order), active: !!Number(c.active), order_count: Number(c.order_count || 0) }));
+}
+async function saveCategory(env, user, request, id) {
+  if (!isAdmin(user)) return fail("จัดการหมวดหมู่ได้เฉพาะแอดมิน", 403);
+  let body;
+  try { body = await request.json(); } catch { return fail("ข้อมูลไม่ถูกต้อง"); }
+  const name = text(body?.name, 80).replace(/\s+/g, " ");
+  try {
+    if (!id) {
+      if (!name) return fail("กรุณากรอกชื่อหมวดหมู่");
+      const max = await env.DB.prepare("SELECT COALESCE(MAX(sort_order), 0) AS n FROM assignment_order_categories").first();
+      await env.DB.prepare("INSERT INTO assignment_order_categories (name, sort_order) VALUES (?, ?)").bind(name, Number(max?.n || 0) + 1).run();
+    } else {
+      const row = await env.DB.prepare("SELECT * FROM assignment_order_categories WHERE id = ?").bind(id).first();
+      if (!row) return fail("ไม่พบหมวดหมู่นี้", 404);
+      if (body?.name !== undefined && !name) return fail("กรุณากรอกชื่อหมวดหมู่");
+      const sort = Number.isInteger(body?.sort_order) ? body.sort_order : Number(row.sort_order);
+      const active = typeof body?.active === "boolean" ? (body.active ? 1 : 0) : Number(row.active);
+      await env.DB.prepare("UPDATE assignment_order_categories SET name = ?, sort_order = ?, active = ? WHERE id = ?").bind(name || row.name, sort, active, id).run();
+    }
+  } catch (e) {
+    if (/unique/i.test(String(e?.message || e))) return fail("มีหมวดหมู่ชื่อนี้แล้ว");
+    throw e;
+  }
+  return json({ categories: await categoryList(env, true) });
+}
+
+// ---------- จุดแดง: คำสั่งที่ได้รับมอบหมาย/แก้ไขงานของตนที่ยังไม่ได้เปิดดู ----------
+// ผู้ใช้ยังมีชื่อในคำสั่งที่ประกาศแล้ว และมีแจ้งเตือน assigned/edited ถึงตนที่ใหม่กว่าครั้งล่าสุดที่เปิดดู (bind user id 3 ครั้ง)
+export const UNSEEN_ORDERS_SQL = `SELECT DISTINCT o.id FROM assignment_orders o
+  JOIN assignment_order_members m ON m.order_id = o.id
+    AND m.personnel_id IN (SELECT personnel_id FROM personnel_accounts WHERE user_id = ? UNION SELECT id FROM personnel_records WHERE user_id = ?)
+  WHERE o.deleted_at IS NULL AND o.status = 'acknowledged'
+    AND EXISTS (SELECT 1 FROM assignment_order_notifications n WHERE n.order_id = o.id AND n.user_id = ? AND n.kind IN ('assigned','edited')
+      AND n.created_at > COALESCE((SELECT s.seen_at FROM assignment_order_seen s WHERE s.order_id = o.id AND s.user_id = n.user_id), ''))`;
+async function unseenOrderIds(env, user) {
+  const uid = Number(user.id);
+  const { results } = await env.DB.prepare(UNSEEN_ORDERS_SQL).bind(uid, uid, uid).all()
+    .catch(() => ({ results: [] }));
+  return new Set(results.map((r) => Number(r.id)));
+}
+export async function unseenOrderCount(env, user) {
+  try {
+    const row = await env.DB.prepare(`SELECT COUNT(*) AS n FROM (${UNSEEN_ORDERS_SQL})`).bind(user.id, user.id, user.id).first();
+    return Number(row?.n || 0);
+  } catch (e) {
+    if (/no such (table|column)/i.test(String(e?.message || e))) return 0;
+    throw e;
+  }
+}
+async function markSeen(env, user, id) {
+  const assigned = await assignedOrderIds(env, user);
+  if (!assigned.has(id)) return json({ ok: true, unseen: 0 });
+  await env.DB.prepare(`INSERT INTO assignment_order_seen (order_id, user_id, seen_at) VALUES (?, ?, datetime('now'))
+    ON CONFLICT (order_id, user_id) DO UPDATE SET seen_at = excluded.seen_at`).bind(id, user.id).run();
+  return json({ ok: true, unseen: await unseenOrderCount(env, user) });
+}
+
 export async function handleAssignmentOrdersRoute(request, env, pathname, method) {
   if (!pathname.startsWith("/api/assignment-orders")) return null;
   const user = await getCurrentUser(request, env);
   if (!user) return fail("กรุณาเข้าสู่ระบบ", 401);
   if (!isStaff(user)) return fail("ไม่มีสิทธิ์ใช้งานคำสั่งมอบหมายงาน", 403);
   await ensureAssignmentOrders(env);
-  if (pathname === "/api/assignment-orders/meta" && method === "GET") return json(await meta(env));
+  if (pathname === "/api/assignment-orders/meta" && method === "GET") return json(await meta(env, user));
+  if (pathname === "/api/assignment-orders/categories" && method === "GET") return json({ categories: await categoryList(env, isAdmin(user)) });
+  if (pathname === "/api/assignment-orders/categories" && method === "POST") return saveCategory(env, user, request, null);
+  const cm = pathname.match(/^\/api\/assignment-orders\/categories\/(\d+)$/);
+  if (cm && method === "PUT") return saveCategory(env, user, request, Number(cm[1]));
   if (pathname === "/api/assignment-orders/sections" && method === "GET") return sectionLibrary(env, user);
   if (pathname === "/api/assignment-orders/projects" && method === "GET") return projectChoices(env, new URL(request.url).searchParams.get("department") || "");
   if (pathname === "/api/assignment-orders/archive" && method === "GET") return departmentArchive(env, user, new URL(request.url).searchParams.get("department") || "");
   if (pathname === "/api/assignment-orders/mine" && method === "GET") return myOrders(env, user);
   if (pathname === "/api/assignment-orders" && method === "GET") return list(env, user);
   if (pathname === "/api/assignment-orders" && method === "POST") return save(env, user, request, null);
-  const m = pathname.match(/^\/api\/assignment-orders\/(\d+)(?:\/(acknowledge|cancel))?$/);
+  const m = pathname.match(/^\/api\/assignment-orders\/(\d+)(?:\/(acknowledge|cancel|seen))?$/);
   if (!m) return fail("ไม่พบ API", 404);
   const id = Number(m[1]);
   if (!m[2] && method === "GET") return detail(env, user, id);
@@ -544,5 +637,6 @@ export async function handleAssignmentOrdersRoute(request, env, pathname, method
   if (!m[2] && method === "DELETE") return remove(env, user, id);
   if (m[2] === "acknowledge" && method === "POST") return acknowledge(env, user, id);
   if (m[2] === "cancel" && method === "POST") return cancel(env, user, id);
+  if (m[2] === "seen" && method === "POST") return markSeen(env, user, id);
   return fail("ไม่รองรับคำขอนี้", 405);
 }

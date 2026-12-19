@@ -11,6 +11,7 @@ import { avatarUrl } from "./avatars.js";
 import { effectsEnabled, effectsCookie } from "./effects.js";
 import { festivalOn, bangkokToday } from "../lib/portal-festival.js";
 import { mayUseTransfers } from "../lib/transfer-access.js";
+import { unseenOrderCount } from "./assignment-orders.js";
 import { ensureSsoParentTable, parentStatements, portalSid } from "../lib/sso-parent.js";
 
 export const BANK_ORIGIN = "https://bank.banpadengschool.ac.th";
@@ -223,6 +224,7 @@ async function handleApps(request, env) {
   return jsonResponse({
     user: { id: user.id, full_name: user.full_name, role: user.role, superadmin, avatar: await avatarUrl(env, user.id), own: !user.impersonator, effects },
     bank_requests: bankRequests,
+    orders_unseen: viewer ? 0 : await unseenOrderCount(env, user).catch(() => 0), // จุดแดงไอคอน คำสั่งของฉัน
     // ทะเบียนย้ายเข้า–ออก (/dmcreport/): superadmin + ผู้ได้รับมอบสิทธิ์ (student_transfer_access) — กติกาเดียวกับ API ทะเบียนย้าย
     apps: { office: true, grades: true, publicservice: !viewer, activity: !viewer, bank: !viewer, orders: !viewer, notify: isAdmin(real), transfers: await mayUseTransfers(env, user).catch(() => false) },
     festival: festivalOn(bangkokToday()), // ธีมเทศกาลของวันนี้ (เวลาไทย) หรือ null
