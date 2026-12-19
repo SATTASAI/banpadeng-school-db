@@ -39,15 +39,13 @@ test('คำสั่งมอบหมายงาน: สร้าง → ร�
  let r=await call(env,'/api/assignment-orders','POST',body(ids),2);assert.equal(r.status,201);const {id,status}=await r.json();assert.equal(status,'draft');
  assert.equal((await call(env,`/api/assignment-orders/${id}`,'GET',undefined,3)).status,403);
  assert.equal((await call(env,`/api/assignment-orders/${id}`,'PUT',body(ids),3)).status,403);
- // ส่งโดยไม่มีฝ่าย = ไม่ผ่าน
- assert.equal((await call(env,`/api/assignment-orders/${id}`,'PUT',{...body(ids,{department:''}),submit:true},2)).status,400);
- r=await call(env,`/api/assignment-orders/${id}`,'PUT',{...body(ids),submit:true},2);assert.equal((await r.json()).status,'pending_deputy');
- assert.equal((await feed(env,4)).length,1);
- // ผอ. ข้ามขั้นไม่ได้ · ครูทั่วไปรับทราบไม่ได้
- assert.equal((await call(env,`/api/assignment-orders/${id}/acknowledge`,'POST',{},5)).status,403);
+ // ส่งได้โดยไม่ต้องเลือกฝ่าย · ส่งถึง ผอ. ทันที (ไม่ผ่าน รอง ผอ.)
+ r=await call(env,`/api/assignment-orders/${id}`,'PUT',{...body(ids,{department:''}),submit:true},2);assert.equal((await r.json()).status,'pending_director');
+ assert.equal((await feed(env,5)).length,1,'ผอ. ได้รับแจ้งทันที');
+ assert.equal((await feed(env,4)).length,0,'รอง ผอ. ไม่ได้รับแจ้ง');
+ // รอง ผอ./ครูทั่วไปรับทราบไม่ได้
+ assert.equal((await call(env,`/api/assignment-orders/${id}/acknowledge`,'POST',{},4)).status,403);
  assert.equal((await call(env,`/api/assignment-orders/${id}/acknowledge`,'POST',{},3)).status,403);
- r=await call(env,`/api/assignment-orders/${id}/acknowledge`,'POST',{},4);assert.equal((await r.json()).status,'pending_director');
- assert.equal((await feed(env,5)).length,1);
  assert.equal((await feed(env,3)).length,0,'ยังไม่แจ้งผู้ได้รับมอบหมายก่อน ผอ. รับทราบ');
  r=await call(env,`/api/assignment-orders/${id}/acknowledge`,'POST',{},5);assert.equal((await r.json()).status,'acknowledged');
  const mine=await feed(env,3);assert.equal(mine.length,1);assert.match(mine[0].message,/คณะกรรมการฝ่ายอำนวยการ/);assert.equal(mine[0].url,'/assignment-orders.html');
@@ -60,11 +58,19 @@ test('คำสั่งมอบหมายงาน: สร้าง → ร�
  assert.equal(detail.order.assigned,false);assert.equal(detail.order.can_edit,true);assert.equal(detail.order.can_delete,false,"ผู้สร้างที่ไม่ใช่แอดมินไม่มีปุ่มลบ");assert.match(detail.order.content.announce_date,/^\d{4}-\d{2}-\d{2}$/);
  assert.equal(detail.order.content.sections[0].groups[0].members[2].personnel_id,null);
  // แก้ไขหลัง ผอ. รับทราบ = เริ่มรับทราบใหม่ · แอดมินแก้ได้ · ยกเลิกได้เฉพาะผู้สร้าง/แอดมิน
- r=await call(env,`/api/assignment-orders/${id}`,'PUT',body(ids,{title:'แก้ชื่อเรื่อง'}),1);assert.equal((await r.json()).status,'pending_deputy');
+ r=await call(env,`/api/assignment-orders/${id}`,'PUT',body(ids,{title:'แก้ชื่อเรื่อง'}),1);assert.equal((await r.json()).status,'pending_director');
  assert.equal(env.raw.prepare('SELECT director_at FROM assignment_orders WHERE id=?').get(id).director_at,null);
  assert.equal((await call(env,`/api/assignment-orders/${id}/cancel`,'POST',{},3)).status,403);
  assert.equal((await call(env,`/api/assignment-orders/${id}/cancel`,'POST',{},2)).status,200);
  assert.equal(env.raw.prepare('SELECT status FROM assignment_orders WHERE id=?').get(id).status,'cancelled');
+});
+
+test('คำสั่งเก่าที่ค้างรอ รอง ผอ. — ผอ. รับทราบได้ทันที',async()=>{
+ const {env,ids}=await seed();
+ const {id}=await (await call(env,'/api/assignment-orders','POST',body(ids),2)).json();
+ env.raw.prepare("UPDATE assignment_orders SET status='pending_deputy', submitted_at=datetime('now') WHERE id=?").run(id);
+ assert.equal((await call(env,`/api/assignment-orders/${id}/acknowledge`,'POST',{},4)).status,403);
+ const r=await call(env,`/api/assignment-orders/${id}/acknowledge`,'POST',{},5);assert.equal((await r.json()).status,'acknowledged');
 });
 
 test('ส่วนงานที่มีอยู่: รวมจากคำสั่งเดิม ใช้ร่วมกัน ไม่เอาร่าง/ยกเลิกของผู้อื่น ตัดซ้ำ และตำแหน่งตามทะเบียนล่าสุด',async()=>{
@@ -87,13 +93,13 @@ test('ลบคำสั่ง: เฉพาะ superadmin/แอดมิน �
  const {env,ids}=await seed();
  const a=(await (await call(env,'/api/assignment-orders','POST',{...body(ids),submit:true},2)).json()).id;
  const b=(await (await call(env,'/api/assignment-orders','POST',body(ids,{title:'ร่าง'}),2)).json()).id;
- assert.equal((await feed(env,4)).length,1);
+ assert.equal((await feed(env,5)).length,1);
  assert.equal((await call(env,`/api/assignment-orders/${a}`,'DELETE',undefined,3)).status,403);
  assert.equal((await call(env,`/api/assignment-orders/${a}`,'DELETE',undefined,2)).status,403,'ผู้สร้างที่ไม่ใช่แอดมินลบไม่ได้');
  assert.equal((await (await call(env,`/api/assignment-orders/${a}`,'GET',undefined,2)).json()).order.can_delete,false);
  assert.equal((await call(env,`/api/assignment-orders/${a}`,'DELETE',undefined,4)).status,200,'แอดมิน (executive) ลบได้');
  assert.equal((await call(env,`/api/assignment-orders/${b}`,'DELETE',undefined,1)).status,200,'superadmin ลบได้');
- assert.equal((await feed(env,4)).length,0);
+ assert.equal((await feed(env,5)).length,0);
  assert.equal((await call(env,`/api/assignment-orders/${a}`,'GET',undefined,2)).status,404);
  assert.equal((await (await call(env,'/api/assignment-orders','GET',undefined,1)).json()).orders.length,0);
  assert.equal((await (await call(env,'/api/assignment-orders/sections','GET',undefined,2)).json()).sections.length,0);
@@ -101,9 +107,9 @@ test('ลบคำสั่ง: เฉพาะ superadmin/แอดมิน �
  assert.equal((await call(env,`/api/assignment-orders/${a}/acknowledge`,'POST',{},4)).status,404);
 });
 
-test('ส่งไม่ได้เมื่อยังไม่ได้ตั้ง รอง ผอ.ฝ่าย และหัวข้องานต้องมีรายชื่อ',async()=>{
+test('ส่งได้แม้ยังไม่ได้ตั้ง รอง ผอ.ฝ่าย และหัวข้องานต้องมีรายชื่อ',async()=>{
  const {env,ids}=await seed();
- let r=await call(env,'/api/assignment-orders','POST',{...body(ids,{department:'academic'}),submit:true},2);assert.equal(r.status,400);assert.match((await r.json()).error,/ฝ่ายวิชาการ/);
+ let r=await call(env,'/api/assignment-orders','POST',{...body(ids,{department:'academic'}),submit:true},2);assert.equal(r.status,201);assert.equal((await r.json()).status,'pending_director');
  r=await call(env,'/api/assignment-orders','POST',{...body(ids,{sections:[{title:'ว่าง',groups:[{members:[]}]}]}),submit:true},2);assert.equal(r.status,400);
 });
 

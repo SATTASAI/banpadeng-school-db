@@ -147,7 +147,7 @@ input:focus,textarea:focus,select:focus{outline:2px solid var(--ao-line);border-
 <body>
 <main class="tw-page">
   <header class="tw-head">
-    <div><h1 id="pageTitle">คำสั่งมอบหมายงาน</h1><p class="tw-note" style="margin:4px 0 0">สร้างคำสั่งแต่งตั้งตามแบบฟอร์มโรงเรียน ส่งให้ รอง ผอ.ฝ่ายและ ผอ. รับทราบ เมื่อ ผอ. รับทราบแล้วระบบแจ้งผู้ได้รับมอบหมายทุกคน ส่งออก Word/PDF ได้ · รายการแสดงเฉพาะคำสั่งที่ท่านสร้าง (และคำสั่งที่รอท่านรับทราบ)</p></div>
+    <div><h1 id="pageTitle">คำสั่งมอบหมายงาน</h1><p class="tw-note" style="margin:4px 0 0">สร้างคำสั่งแต่งตั้งตามแบบฟอร์มโรงเรียน ส่งให้ ผอ. รับทราบ เมื่อ ผอ. รับทราบแล้วระบบแจ้งผู้ได้รับมอบหมายทุกคน ส่งออก Word/PDF ได้ · รายการแสดงเฉพาะคำสั่งที่ท่านสร้าง (และคำสั่งที่รอท่านรับทราบ)</p></div>
     <div class="tw-actions"><button class="btn btn-primary ao-btn" type="button" id="newBtn">＋ สร้างคำสั่ง</button></div>
   </header>
   <div class="tw-error" id="error" role="alert"></div>
@@ -171,7 +171,7 @@ input:focus,textarea:focus,select:focus{outline:2px solid var(--ao-line);border-
         <div class="ao-box">
           <div class="ao-form">
             <label class="full">เรื่อง<input id="fTitle" maxlength="300" placeholder="เช่น การแต่งตั้งคณะกรรมการดำเนินงานการเข้าค่ายลูกเสือสำรอง ประจำปีการศึกษา 2569"></label>
-            <label>ฝ่าย (ส่งให้ รอง ผอ.ฝ่ายนี้รับทราบ)<select id="fDept"></select></label>
+            <label>ฝ่าย (ไม่บังคับ)<select id="fDept"></select></label>
             <label>หัวคำสั่ง<input id="fHeading" maxlength="200"></label>
             <label>เลขที่คำสั่ง (ถ้ามี)<input id="fNumber" maxlength="60" placeholder="เช่น 125/2569"></label>
             <label class="full">ย่อหน้าที่ 1 (ที่มา/เหตุผล)<textarea id="fPreamble" rows="4" maxlength="4000" placeholder="ด้วยโรงเรียนบ้านป่าเด็ง …"></textarea></label>
@@ -198,7 +198,7 @@ input:focus,textarea:focus,select:focus{outline:2px solid var(--ao-line);border-
       <button class="btn btn-ghost" type="button" id="cancelEdit">ยกเลิก</button>
       <span class="grow"></span>
       <button class="btn btn-ghost" type="button" id="saveDraft">บันทึกร่าง</button>
-      <button class="btn btn-primary" type="button" id="submitBtn">ส่งให้ รอง ผอ. รับทราบ</button>
+      <button class="btn btn-primary" type="button" id="submitBtn">ส่งให้ ผอ. รับทราบ</button>
     </div>
   </section>
 </main>
@@ -252,7 +252,7 @@ async function loadMeta(){
  meta.sorted=sorted;
  $('aoPeople').innerHTML=sorted.map(p=>`<option value="${esc(p.name)}" label="${esc(p.order_position||p.position)}"></option>`).join('');
  $('aoRoles').innerHTML=meta.roles.map(r=>`<option value="${esc(r)}"></option>`).join('');
- $('fDept').innerHTML='<option value="">— เลือกฝ่าย —</option>'+meta.departments.map(d=>`<option value="${d.key}">${esc(d.label)} · ${d.deputy?'รอง ผอ. '+esc(d.deputy):'ยังไม่ได้ตั้ง รอง ผอ.'}</option>`).join('');
+ $('fDept').innerHTML='<option value="">— เลือกฝ่าย —</option>'+meta.departments.map(d=>`<option value="${d.key}">${esc(d.label)}</option>`).join('');
  return meta;
 }
 async function loadList(){
@@ -292,8 +292,8 @@ $('newBtn').addEventListener('click',()=>{if(dirty&&!confirm('ยังไม่
 // ---------- ดูคำสั่ง ----------
 async function showOrder(id){
  const {order:o}=await apiRequest('/api/assignment-orders/'+id);current=o;
- const steps=[['สร้าง/ส่ง',!!o.submitted_at,o.creator_name],['รอง ผอ. รับทราบ',!!o.deputy_at,o.deputy_name||o.current_deputy],['ผอ. รับทราบ',!!o.director_at,o.director_name]];
- const nowIdx=o.status==='pending_deputy'?1:o.status==='pending_director'?2:-1;
+ const steps=[['สร้าง/ส่ง',!!o.submitted_at,o.creator_name],...(o.deputy_at?[['รอง ผอ. รับทราบ',true,o.deputy_name]]:[]),['ผอ. รับทราบ',!!o.director_at,o.director_name]];
+ const nowIdx=o.status==='pending_deputy'||o.status==='pending_director'?steps.length-1:-1;
  $('viewView').innerHTML=`<div class="ao-view-head"><div><button class="btn btn-ghost ao-btn" type="button" data-act="back">‹ รายการคำสั่ง</button>
   <h2 style="margin:10px 0 2px;color:var(--ao-deep)">${esc(o.title)}</h2><div class="ao-tags"><span class="ao-st st-${o.status}">${esc(o.status_label)}</span>${o.department_label?`<span class="ao-tag">${esc(o.department_label)}</span>`:''}${o.assigned?'<span class="ao-tag me">มีชื่อคุณในคำสั่งนี้</span>':''}</div>
   <div class="ao-steps">${steps.map(([l,done,name],i)=>`<span class="ao-step ${done?'done':i===nowIdx?'now':''}">${done?'✓ ':''}${l}${name?' · '+esc(name):''}</span>`).join('')}</div></div>
@@ -307,7 +307,7 @@ $('viewView').addEventListener('click',async e=>{
  const b=e.target.closest('[data-act]');if(!b||!current)return;const act=b.dataset.act;showErr('viewError','');
  try{
   if(act==='back')return go({});
-  if(act==='edit'){if(current.status!=='draft'&&!confirm('คำสั่งนี้ส่งแล้ว ถ้าแก้ไขและบันทึก ต้องให้ รอง ผอ. และ ผอ. รับทราบใหม่ ต้องการแก้ไขหรือไม่?'))return;return go({edit:current.id});}
+  if(act==='edit'){if(current.status!=='draft'&&!confirm('คำสั่งนี้ส่งแล้ว ถ้าแก้ไขและบันทึก ต้องให้ ผอ. รับทราบใหม่ ต้องการแก้ไขหรือไม่?'))return;return go({edit:current.id});}
   if(act==='docx'||act==='pdf'){b.disabled=true;try{await exportWith(act,current.content);}finally{b.disabled=false;}return;}
   if(act==='ack'){if(!confirm('ยืนยันรับทราบคำสั่ง “'+current.title+'”?'))return;const r=await apiRequest(`/api/assignment-orders/${current.id}/acknowledge`,{method:'POST',body:{}});await showOrder(current.id);if(r.status==='acknowledged')alert('รับทราบแล้ว ระบบแจ้งผู้ได้รับมอบหมายเรียบร้อย');return;}
   if(act==='delete'){if(!confirm('ลบคำสั่ง “'+current.title+'”?\nคำสั่งจะหายจากรายการของทุกคน และลบการแจ้งเตือนของคำสั่งนี้'))return;await apiRequest(`/api/assignment-orders/${current.id}`,{method:'DELETE'});return go({});}
@@ -341,7 +341,7 @@ function openEditor(o){
  const set=(id,v)=>$(id).value=v??'';
  set('fTitle',c.title);set('fDept',c.department);set('fHeading',c.heading||DEFAULTS.heading);set('fNumber',c.number);set('fPreamble',c.preamble);set('fPurpose',c.purpose);
  set('fClosing',c.closing);set('fEffective',c.effective);set('fAnnLabel',c.announce_label||DEFAULTS.announce_label);set('fAnnDate',c.announce_date);set('fSigner',c.signer_name);set('fSignerPos',c.signer_position);
- $('submitBtn').textContent=o&&o.status!=='draft'?'บันทึกและส่งรับทราบใหม่':'ส่งให้ รอง ผอ. รับทราบ';
+ $('submitBtn').textContent=o&&o.status!=='draft'?'บันทึกและส่งรับทราบใหม่':'ส่งให้ ผอ. รับทราบ';
  $('saveDraft').hidden=!!(o&&o.status!=='draft');
  showErr('editError','');$('editView').hidden=false;renderSections();$('newBtn').hidden=true;
  for(const x of document.querySelectorAll('.ao-tabs [data-tab]'))x.setAttribute('aria-selected',String(x.dataset.tab==='form'));document.querySelector('.ao-split').dataset.tab='form';refreshPreview(true);
@@ -492,11 +492,10 @@ function payload(submit){
 async function save(submit){
  showErr('editError','');
  if(!norm(doc.title))return showErr('editError','กรุณากรอกชื่อเรื่องของคำสั่ง');
- if(submit&&!doc.department)return showErr('editError','กรุณาเลือกฝ่าย เพื่อส่งให้ รอง ผอ.ฝ่ายรับทราบ');
  if(submit){
   let issues=[];try{issues=await spellIssues();}catch{/* พจนานุกรมโหลดไม่ได้ = ข้ามการตรวจ ไม่ขัดขวางการส่ง */}
   if(issues.length){if(await askSpell(issues)!=='go')return;}
-  else if(!confirm(current&&current.status!=='draft'?'บันทึกการแก้ไขและส่งให้ รอง ผอ. รับทราบใหม่?':'ส่งคำสั่งให้ รอง ผอ.ฝ่ายรับทราบ?'))return;
+  else if(!confirm(current&&current.status!=='draft'?'บันทึกการแก้ไขและส่งให้ ผอ. รับทราบใหม่?':'ส่งคำสั่งให้ ผอ. รับทราบ?'))return;
  }
  try{
   const r=current?await apiRequest('/api/assignment-orders/'+current.id,{method:'PUT',body:payload(submit)}):await apiRequest('/api/assignment-orders',{method:'POST',body:payload(submit)});
