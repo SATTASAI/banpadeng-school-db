@@ -259,7 +259,7 @@ test('จุดแดงคำสั่ง: มีคำสั่งได้ร
  assert.equal(await pending(3),0,'ร่างยังไม่นับ');
  await call(env,`/api/assignment-orders/${id}`,'PUT',{...body(ids),submit:true},2);
  assert.equal(await pending(3),1);assert.equal(await portal(3),1);assert.equal(await pending(2),0,'ผู้สร้างที่ไม่มีชื่อ');
- const item=(await (await call(env,'/api/pending-work','GET',undefined,3)).json()).items.find(i=>i.key==='orders');assert.equal(item.url,'/assignment-orders.html');
+ const item=(await (await call(env,'/api/pending-work','GET',undefined,3)).json()).items.find(i=>i.key==='orders');assert.equal(item.url,'/assignment-orders.html?mine=1');
  assert.equal((await (await call(env,'/api/assignment-orders/mine','GET',undefined,3)).json()).orders[0].unseen,true);
  assert.equal((await (await call(env,`/api/assignment-orders/${id}`,'GET',undefined,3)).json()).order.unseen,true);
  // เปิดดู → หาย (ผู้ไม่มีชื่อกด seen ไม่มีผล)
@@ -280,4 +280,42 @@ test('จุดแดงคำสั่ง: มีคำสั่งได้ร
  // หน้าเว็บ: เปิดดูแล้วเรียก seen · portal มีจุดแดงไอคอนคำสั่ง
  assert.match(fs.readFileSync('public/assignment-orders.html','utf8'),/if\(o\.unseen\)apiRequest\(`\/api\/assignment-orders\/\$\{o\.id\}\/seen`/);
  assert.match(fs.readFileSync('public/portal.html','utf8'),/app\.key==='orders'&&ordersUnseen>0/);
+});
+
+test('รับทราบคำสั่ง (ฝ่ายบริหาร): ผอ./รอง ผอ./แอดมิน เห็นคำสั่งที่ประกาศแล้วทั้งหมด กดรับทราบได้ · จุดแดงจนกว่าจะรับทราบ',async()=>{
+ const {env,ids}=await seed();
+ const perm=async(u)=>(await (await call(env,'/api/assignment-orders/permissions','GET',undefined,u)).json()).executive;
+ assert.equal(await perm(5),true,'ผอ.');assert.equal(await perm(4),true,'รอง ผอ.');assert.equal(await perm(1),true,'แอดมิน');assert.equal(await perm(2),false,'ครู');
+ assert.equal((await call(env,'/api/assignment-orders/executive','GET',undefined,2)).status,403);
+ const pending=async(u)=>((await (await call(env,'/api/pending-work','GET',undefined,u)).json()).items.find(i=>i.key==='orders-exec')||{count:0});
+ const draft=(await (await call(env,'/api/assignment-orders','POST',body(ids),2)).json()).id;
+ const pub=(await (await call(env,'/api/assignment-orders','POST',{...body(ids,{title:'คำสั่งประกาศ'}),submit:true},2)).json()).id;
+ const own=(await (await call(env,'/api/assignment-orders','POST',{...body(ids,{title:'คำสั่งของ ผอ.'}),submit:true},5)).json()).id;
+ let list=(await (await call(env,'/api/assignment-orders/executive','GET',undefined,5)).json()).orders;
+ assert.deepEqual(list.map(o=>o.id).sort(),[pub,own].sort(),'เฉพาะที่ประกาศแล้ว');
+ assert.equal(list.find(o=>o.id===own).own,true);assert.equal(list.find(o=>o.id===pub).acked_at,null);
+ const p5=await pending(5);assert.equal(p5.count,1,'ไม่นับคำสั่งที่ตนสร้าง');assert.equal(p5.url,'/assignment-orders.html?exec=1');
+ assert.equal((await pending(2)).count,0);
+ // ผอ. เปิดดูคำสั่งของผู้อื่นที่ประกาศแล้วได้ มีปุ่มรับทราบ
+ let d=(await (await call(env,`/api/assignment-orders/${pub}`,'GET',undefined,5)).json()).order;
+ assert.equal(d.can_exec_ack,true);assert.deepEqual(d.exec_acks,[]);
+ assert.equal((await (await call(env,`/api/assignment-orders/${own}`,'GET',undefined,5)).json()).order.can_exec_ack,false,'คำสั่งของตนเอง');
+ assert.equal((await call(env,`/api/assignment-orders/${draft}/exec-ack`,'POST',{},5)).status,400,'ร่างรับทราบไม่ได้');
+ assert.equal((await call(env,`/api/assignment-orders/${pub}/exec-ack`,'POST',{},2)).status,403,'ครูรับทราบไม่ได้');
+ assert.equal((await (await call(env,`/api/assignment-orders/${pub}/exec-ack`,'POST',{},5)).json()).remaining,0);
+ await call(env,`/api/assignment-orders/${pub}/exec-ack`,'POST',{},5);
+ assert.equal(env.raw.prepare('SELECT COUNT(*) n FROM assignment_order_exec_acks').get().n,1,'กดซ้ำไม่บันทึกซ้ำ');
+ assert.equal((await pending(5)).count,0);assert.equal((await pending(4)).count,2,'รอง ผอ. ยังไม่รับทราบ');
+ d=(await (await call(env,`/api/assignment-orders/${pub}`,'GET',undefined,5)).json()).order;
+ assert.equal(d.can_exec_ack,false);assert.ok(d.exec_acked_at);
+ // ผู้สร้างเห็นว่าผู้บริหารคนใดรับทราบแล้ว · สถานะคำสั่งไม่เปลี่ยน
+ const c=(await (await call(env,`/api/assignment-orders/${pub}`,'GET',undefined,2)).json()).order;
+ assert.deepEqual(c.exec_acks.map(k=>k.name),['ผอ ทดสอบ']);assert.equal(c.status,'acknowledged');
+ list=(await (await call(env,'/api/assignment-orders/executive','GET',undefined,5)).json()).orders;assert.ok(list.find(o=>o.id===pub).acked_at);
+ // เมนูในฝ่ายบริหาร (เฉพาะผู้มีสิทธิ์) และหน้าเว็บ
+ assert.match(fs.readFileSync('public/js/navigation-catalog.js','utf8'),/administration:\[[^\]]*\{label:'รับทราบคำสั่ง',url:'\/assignment-orders\.html\?exec=1',orderExecOnly:true,exactOnly:true\}/);
+ const dash=fs.readFileSync('public/dashboard.html','utf8');
+ assert(dash.includes("loadNavigationPermission('/api/assignment-orders/permissions'"));assert(dash.includes('!c.dataset.exactOnly'));
+ const page=fs.readFileSync('public/assignment-orders.html','utf8');
+ for(const k of ['id="execView"','data-act="exack"',"if(p.get('exec'))"])assert(page.includes(k),k);
 });
