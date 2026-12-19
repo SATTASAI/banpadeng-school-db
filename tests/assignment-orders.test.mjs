@@ -31,7 +31,7 @@ test('คำสั่งมอบหมายงาน: สร้าง → ร�
  const meta=await (await call(env,'/api/assignment-orders/meta','GET',undefined,2)).json();
  assert.equal(meta.departments.find(d=>d.key==='general').deputy,'รอง ทดสอบ');
  assert.equal(meta.director.name,'นายผอ ทดสอบ');
- assert.equal(meta.personnel.find(p=>p.id===ids.t3).order_position,'ครูคศ. ๓');
+ assert.equal(meta.personnel.find(p=>p.id===ids.t3).order_position,'ครู คศ.๓');
  // ร่าง: ผู้อื่นมองไม่เห็น
  let r=await call(env,'/api/assignment-orders','POST',body(ids),2);assert.equal(r.status,201);const {id,status}=await r.json();assert.equal(status,'draft');
  assert.equal((await call(env,`/api/assignment-orders/${id}`,'GET',undefined,3)).status,403);
@@ -76,7 +76,7 @@ test('ส่วนงานที่มีอยู่: รวมจากคำ
  const other=(await (await call(env,'/api/assignment-orders/sections','GET',undefined,3)).json()).sections;
  assert.deepEqual(other.map(x=>x.title),['คณะกรรมการฝ่ายอำนวยการ'],'ผู้อื่นไม่เห็นร่าง');
  const s=other[0];assert.equal(s.duty,'ให้คำปรึกษา');assert.equal(s.member_count,3);
- const m=s.groups[0].members;assert.equal(m[0].position,'ครูคศ. ๓','ตำแหน่งจากทะเบียนล่าสุด');assert.equal(m[0].role,'ประธาน/กรรมการ');assert.equal(m[2].personnel_id,null);
+ const m=s.groups[0].members;assert.equal(m[0].position,'ครู คศ.๓','ตำแหน่งจากทะเบียนล่าสุด');assert.equal(m[0].role,'ประธาน/กรรมการ');assert.equal(m[2].personnel_id,null);
  assert(draft.id);
 });
 
@@ -106,8 +106,12 @@ test('ส่งไม่ได้เมื่อยังไม่ได้ต�
 test('ตำแหน่งในคำสั่ง ลำดับขั้น และไฟล์ส่งออก (เลขไทย ฟอนต์ TH SarabunIT๙)',()=>{
  assert.equal(orderName('นาง สาว วริศรา  นวมนิ่ม'.replace('นาง สาว','นางสาว')),'นางสาววริศรา นวมนิ่ม');assert.equal(orderName('ว่าที่ร.ต.หญิง จิราพร สุขวงศ์'),'ว่าที่ร.ต.หญิงจิราพร สุขวงศ์');
  assert.equal(orderPosition({position:'รองผู้อำนวยการ'}),'รองผู้อำนวยการโรงเรียนบ้านป่าเด็ง');
- assert.equal(orderPosition({position:'ครู',academic_rank:'ชำนาญการ'}),'ครูคศ. ๒');
- assert.equal(orderPosition({position:'ครู',academic_rank:''}),'ครูคศ. ๑');
+ assert.equal(orderPosition({position:'ครู',academic_rank:'ชำนาญการ'}),'ครู คศ.๒');
+ assert.equal(orderPosition({position:'ครู',academic_rank:'ครูชำนาญการพิเศษ'}),'ครู คศ.๓');
+ assert.equal(orderPosition({position:'ครู',academic_rank:''}),'ครู คศ.๑');
+ for(const t of ['ครูธุรการ','ครูพี่เลี้ยง','นักการภารโรง'])assert.equal(orderPosition({position:t,personnel_type:'teacher'}),t,'ตำแหน่งขึ้นต้นด้วยครูที่ไม่ใช่ข้าราชการครู ไม่แปลงเป็น คศ.');
+ assert.equal(X.positionOrder({order_position:'ครูพี่เลี้ยง'})>X.positionOrder({order_position:'ครูพิเศษสอน'}),true);
+ assert.equal(X.positionOrder({order_position:'ครูธุรการ'})>X.positionOrder({order_position:'ครูพี่เลี้ยง'}),true);
  assert.equal(orderPosition({position:'ครูอัตราจ้าง',personnel_type:'contractor'}),'ครูอัตราจ้าง');
  assert.equal(orderPosition({position:'เจ้าหน้าที่ธุรการ',personnel_type:'education_staff'}),'เจ้าหน้าที่ธุรการ');
  const ms=[{name:'ก',position:'ครูอัตราจ้าง',role:'กรรมการ'},{name:'ข',position:'ครูคศ. ๑',role:'กรรมการ'},{name:'ค',position:'ครูคศ. ๓',role:'กรรมการ/เลขานุการ'},
@@ -123,7 +127,7 @@ test('ตำแหน่งในคำสั่ง ลำดับขั้น 
  const m=X.model({...c,announce_date:'2025-12-14'});
  assert.equal(m.sections[0].title,'๑. คณะกรรมการฝ่ายอำนวยการ');assert.equal(m.sections[0].duty,' มีหน้าที่ ให้คำปรึกษา ประกอบด้วย');
  assert.equal(m.subject,'แต่งตั้งคณะกรรมการเข้าค่ายลูกเสือ ปี ๒๕๖๙');assert.match(m.announce,/๑๔ ธันวาคม ๒๕๖๘/);
- assert.equal(m.sections[0].groups[0].rows[0].position,'ครูคศ. ๓');
+ assert.equal(m.sections[0].groups[0].rows[0].position,'ครูคศ. ๓','ตำแหน่งที่บันทึกไว้แสดงตามเดิม');
  const files=X.docxFiles(c,'AAAA');assert.match(files['word/document.xml'],/TH SarabunIT๙/);assert.match(files['word/document.xml'],/๑\. นายครูข ทดสอบ/);assert.doesNotMatch(files['word/document.xml'],/<w:t[^>]*>[^<]*[0-9]/);
  const pdf=X.pdfDefinition(c,'data:image/png;base64,AAAA');assert.equal(pdf.pageSize,'A4');
  const lines=X.wrapRuns([{text:'ก'.repeat(400)}],200,20).map(r=>r.text).join('');assert(lines.includes('\n'));

@@ -58,7 +58,8 @@ export async function ensureAssignmentOrders(env) {
 // ---------- บุคลากร: ชื่อ ตำแหน่งตามแบบคำสั่ง และลำดับขั้น ----------
 const digitsTh = (v) => String(v ?? "").replace(/\d/g, (d) => "๐๑๒๓๔๕๖๗๘๙"[d]);
 const compact = (v) => String(v || "").replace(/\s+/g, "");
-// ตำแหน่งในช่องกลางของคำสั่ง: ผอ./รอง ผอ. เต็มชื่อโรงเรียน · ครูตามวิทยฐานะเป็น "ครูคศ. ๑–๕" · อื่น ๆ ตามตำแหน่งในทะเบียน
+// ตำแหน่งในช่องกลางของคำสั่ง (รูปแบบตามคำสั่งของโรงเรียน 2569): ผอ./รอง ผอ. เต็มชื่อโรงเรียน · ข้าราชการครูตามวิทยฐานะ "ครู คศ.๑–๕"
+// ตำแหน่งที่ขึ้นต้นด้วย "ครู" แต่ไม่ใช่ข้าราชการครู (ครูผู้ช่วย ครูอัตราจ้าง ครูพิเศษสอน ครูพี่เลี้ยง ครูธุรการ) และอื่น ๆ ตามตำแหน่งในทะเบียน
 export function orderPosition(p) {
   const pos = compact(p.position), all = compact(`${p.position || ""} ${p.academic_rank || ""}`);
   if (/รองผู้อำนวยการ|รองผอ/.test(pos)) return "รองผู้อำนวยการโรงเรียนบ้านป่าเด็ง";
@@ -66,16 +67,16 @@ export function orderPosition(p) {
   if (/พิเศษสอน/.test(all)) return "ครูพิเศษสอน";
   if (/อัตราจ้าง/.test(all)) return /ครู/.test(all) || p.personnel_type === "contractor" ? "ครูอัตราจ้าง" : String(p.position || "").trim();
   if (/ครูผู้ช่วย/.test(all)) return "ครูผู้ช่วย";
-  const ks = all.match(/คศ\.?([0-9๐-๙])/);
-  if (ks) return "ครูคศ. " + digitsTh(ks[1]);
-  if (/ครู/.test(pos) || p.personnel_type === "teacher") {
-    if (/เชี่ยวชาญพิเศษ/.test(all)) return "ครูคศ. ๕";
-    if (/เชี่ยวชาญ/.test(all)) return "ครูคศ. ๔";
-    if (/ชำนาญการพิเศษ/.test(all)) return "ครูคศ. ๓";
-    if (/ชำนาญการ/.test(all)) return "ครูคศ. ๒";
-    return "ครูคศ. ๑";
-  }
-  return String(p.position || "").trim();
+  // ข้าราชการครู: ตำแหน่ง "ครู" (วิทยฐานะอยู่ใน academic_rank) หรือ "ครู" + วิทยฐานะ/คศ. ในช่องตำแหน่ง
+  const civil = pos === "ครู" || /^ครู(คศ|ค\.ศ|ชำนาญการ|เชี่ยวชาญ)/.test(pos) || (!pos && p.personnel_type === "teacher");
+  if (!civil) return String(p.position || "").trim();
+  const ks = all.replace(/ค\.ศ/g, "คศ").match(/คศ\.?([0-9๐-๙])/);
+  if (ks) return "ครู คศ." + digitsTh(ks[1]);
+  if (/เชี่ยวชาญพิเศษ/.test(all)) return "ครู คศ.๕";
+  if (/เชี่ยวชาญ/.test(all)) return "ครู คศ.๔";
+  if (/ชำนาญการพิเศษ/.test(all)) return "ครู คศ.๓";
+  if (/ชำนาญการ/.test(all)) return "ครู คศ.๒";
+  return "ครู คศ.๑";
 }
 
 // ชื่อตามแบบคำสั่ง: คำนำหน้าติดชื่อ ("นาง สาว" ในทะเบียนบางแถวมีช่องว่าง) · ช่องว่างซ้ำเหลือช่องเดียว
