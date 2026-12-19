@@ -89,7 +89,9 @@ async function personnelList(env) {
     ORDER BY p.full_name LIMIT 1000`).all().catch(() => ({ results: [] }));
   return results.map((p) => {
     const raw = String(p.full_name || "").trim(), prefix = String(p.prefix || "").trim();
-    const name = orderName(prefix && !raw.startsWith(prefix) ? prefix + raw : raw);
+    // เติมคำนำหน้าเฉพาะเมื่อชื่อในทะเบียนยังไม่มีคำนำหน้า (บางแถว prefix "ว่าที่ร.ต." แต่ชื่อขึ้นต้น "ว่าที่ร้อยตรี" อยู่แล้ว)
+    const hasTitle = /^(นาย|นาง|ว่าที่|ดร\.|เด็กชาย|เด็กหญิง|พระ|ร\.ต\.|จ\.ส\.)/.test(raw);
+    const name = orderName(prefix && !hasTitle && !raw.startsWith(prefix) ? prefix + raw : raw);
     return { id: Number(p.id), name, position: p.position || "", academic_rank: p.academic_rank || "",
       personnel_type: p.personnel_type || "", order_position: orderPosition(p), user_id: p.user_id ? Number(p.user_id) : null };
   });

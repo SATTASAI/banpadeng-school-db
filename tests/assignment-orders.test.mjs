@@ -31,6 +31,9 @@ test('คำสั่งมอบหมายงาน: สร้าง → ร�
  const meta=await (await call(env,'/api/assignment-orders/meta','GET',undefined,2)).json();
  assert.equal(meta.departments.find(d=>d.key==='general').deputy,'รอง ทดสอบ');
  assert.equal(meta.director.name,'นายผอ ทดสอบ');
+ env.raw.exec("UPDATE personnel_records SET prefix='ว่าที่ร.ต.', full_name='ว่าที่ร้อยตรีชรินทร์ คงชาติ' WHERE id="+ids.t2);
+ const meta2=await (await call(env,'/api/assignment-orders/meta','GET',undefined,2)).json();
+ assert.equal(meta2.personnel.find(p=>p.id===ids.t2).name,'ว่าที่ร้อยตรีชรินทร์ คงชาติ','ไม่เติมคำนำหน้าซ้ำ');
  assert.equal(meta.personnel.find(p=>p.id===ids.t3).order_position,'ครู คศ.๓');
  // ร่าง: ผู้อื่นมองไม่เห็น
  let r=await call(env,'/api/assignment-orders','POST',body(ids),2);assert.equal(r.status,201);const {id,status}=await r.json();assert.equal(status,'draft');
