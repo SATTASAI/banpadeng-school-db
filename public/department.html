@@ -315,16 +315,26 @@
     catch { orderArchive = []; }
   }
   const ordersOf = (projectId) => (orderArchive || []).filter((o) => Number(o.project_id) === Number(projectId));
-  function openOrderModal(project) {
-    const list = ordersOf(project.id);
+  // กรองตามหมวดหมู่คำสั่ง ('' = ทุกหมวด · '0' = ไม่ระบุหมวด)
+  let orderModalProject = null, orderModalCat = "";
+  function openOrderModal(project, cat) {
+    if (project !== orderModalProject) orderModalCat = "";
+    orderModalProject = project; if (cat !== undefined) orderModalCat = cat;
+    const all = ordersOf(project.id), catOf = (o) => String(o.category_id || 0);
+    const cats = [...new Map(all.map((o) => [catOf(o), { k: catOf(o), name: o.category_name || "ไม่ระบุหมวด", sort: o.category_id ? o.category_sort : 1e9 }])).values()].sort((a, b) => a.sort - b.sort);
+    if (orderModalCat && !cats.some((c) => c.k === orderModalCat)) orderModalCat = "";
+    const list = all.filter((o) => !orderModalCat || catOf(o) === orderModalCat);
+    const chips = cats.length > 1 || (cats[0] && cats[0].k !== "0") ? `<div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:4px;">` + [{ k: "", name: "ทุกหมวด" }, ...cats].map((c) =>
+      `<button class="btn ${orderModalCat === c.k ? "btn-primary" : "btn-ghost"}" type="button" data-order-cat="${c.k}" style="padding:4px 10px;font-size:13px;">${c.k ? "🗂 " : ""}${escapeHtml(c.name)} (${c.k ? all.filter((o) => catOf(o) === c.k).length : all.length})</button>`).join("") + `</div>` : "";
     const years = [...new Set(list.map((o) => o.academic_year || 0))].sort((a, b) => b - a);
     const thDate = (v) => { const d = new Date(String(v || "") + "T00:00:00Z"); return isNaN(d) ? "" : d.toLocaleDateString("th-TH", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }); };
     document.getElementById("orderModalTitle").textContent = "คำสั่งของโครงการ " + project.name;
-    document.getElementById("orderModalBody").innerHTML = years.map((y) => `<h3 style="margin:12px 0 6px;font-size:16px;">${y ? "ปีการศึกษา " + y : "ไม่ระบุปีการศึกษา"}</h3>` +
+    document.getElementById("orderModalBody").innerHTML = chips + (years.map((y) => `<h3 style="margin:12px 0 6px;font-size:16px;">${y ? "ปีการศึกษา " + y : "ไม่ระบุปีการศึกษา"}</h3>` +
       list.filter((o) => (o.academic_year || 0) === y).map((o) => `<a class="order-item" href="/assignment-orders.html?order=${o.id}&from=dept&dept=${encodeURIComponent(dept)}">
-        <b>${escapeHtml(o.title)}</b><small>${o.number ? "คำสั่งที่ " + escapeHtml(o.number) + " · " : ""}ประกาศ ${escapeHtml(thDate(o.announce_date))} · ${o.member_count} คน</small></a>`).join("")).join("") || `<div class="empty-state">ยังไม่มีคำสั่ง</div>`;
+        <b>${escapeHtml(o.title)}</b><small>${o.category_name ? "🗂 " + escapeHtml(o.category_name) + " · " : ""}${o.number ? "คำสั่งที่ " + escapeHtml(o.number) + " · " : ""}ประกาศ ${escapeHtml(thDate(o.announce_date))} · ${o.member_count} คน</small></a>`).join("")).join("") || `<div class="empty-state">ยังไม่มีคำสั่ง</div>`);
     document.getElementById("orderModal").style.display = "flex";
   }
+  document.getElementById("orderModalBody").addEventListener("click", (e) => { const b = e.target.closest("[data-order-cat]"); if (b && orderModalProject) openOrderModal(orderModalProject, b.dataset.orderCat); });
   document.getElementById("orderModalClose").addEventListener("click", () => { document.getElementById("orderModal").style.display = "none"; });
   document.getElementById("orderModal").addEventListener("click", (e) => { if (e.target.id === "orderModal") e.target.style.display = "none"; });
 

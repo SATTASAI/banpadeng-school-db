@@ -85,6 +85,7 @@ button.wd{width:100%;border:0;font:inherit;color:inherit;text-align:left;cursor:
 @media (prefers-reduced-motion:reduce){.calsheet .sheet,.calsheet .bg{transition:none}}
 /* ไอคอน */
 .grid{display:grid;grid-template-columns:repeat(4,1fr);gap:20px 0;margin-top:24px}
+.tile{position:relative}.tile-dot{position:absolute;top:-3px;right:-3px;width:14px;height:14px;border-radius:50%;background:#e5383b;box-shadow:0 0 0 2px #fff}
 .app{display:flex;flex-direction:column;align-items:center;gap:6px;text-decoration:none;color:var(--ink);font-size:11.5px;text-align:center;line-height:1.2;outline:none;
   opacity:0;transform:translateY(8px) scale(.96);animation:rise .5s var(--ease) forwards}
 .tile{width:62px;height:62px;border-radius:15px;display:grid;place-items:center;transition:transform .2s var(--ease)}
@@ -568,7 +569,9 @@ pa:'M24 6h16a3 3 0 0 1 3 3v3h7a4 4 0 0 1 4 4v38a4 4 0 0 1-4 4H14a4 4 0 0 1-4-4V1
   }
   window.addEventListener('pageshow',function(e){if(e.persisted)clearLaunch()});
 
-  function tileHtml(app,i){return '<a class="app" href="'+esc(app.url)+'" data-key="'+app.key+'" aria-label="'+esc(app.name)+'" title="'+esc(app.name)+'" style="animation-delay:'+(i*45)+'ms"><span class="tile glass">'+glyph(app.key)+'</span><span>'+esc(app.short)+'</span></a>'}
+  // จุดแดงไอคอน "คำสั่งของฉัน": มีคำสั่งที่ได้รับมอบหมาย/แก้ไขที่ยังไม่ได้เปิดดู (หายเมื่อเปิดดูคำสั่งนั้น)
+  var ordersUnseen=0;
+  function tileHtml(app,i){var dot=app.key==='orders'&&ordersUnseen>0;return '<a class="app" href="'+esc(app.url)+'" data-key="'+app.key+'" aria-label="'+esc(app.name)+(dot?' · มีคำสั่งใหม่ '+ordersUnseen+' ฉบับ':'')+'" title="'+esc(app.name)+'" style="animation-delay:'+(i*45)+'ms"><span class="tile glass">'+glyph(app.key)+(dot?'<i class="tile-dot" aria-hidden="true"></i>':'')+'</span><span>'+esc(app.short)+'</span></a>'}
   function bind(box){box.querySelectorAll('.app').forEach(function(a){a.addEventListener('click',function(e){if(e.metaKey||e.ctrlKey||e.shiftKey)return;e.preventDefault();launch(a,APPS.find(function(x){return x.key===a.dataset.key}))})})}
   var allowed=[];
   function render(){
@@ -759,7 +762,7 @@ pa:'M24 6h16a3 3 0 0 1 3 3v3h7a4 4 0 0 1 4 4v38a4 4 0 0 1-4 4H14a4 4 0 0 1-4-4V1
     if(d.review_admin)$('reviewLink').hidden=false;
     if(d.review_prompt)setTimeout(openReview,1200);
     startFestival(festPreview&&FX[festPreview]?{key:festPreview,name:'ตัวอย่างธีม'}:d.festival);
-    var apps=d.apps||{};
+    var apps=d.apps||{};ordersUnseen=Number(d.orders_unseen)||0;
     allowed=APPS.filter(function(a){return a.key!=='evaluate'&&apps[a.key]});render();
     if(u.role&&u.role!=='viewer'){loadToday();$('quick').hidden=false}else $('calBtn').disabled=true;
     startWeather();

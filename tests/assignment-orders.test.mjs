@@ -171,9 +171,12 @@ test('ตรวจคำผิด: เตือนก่อนส่ง ไม�
  assert.match(save,/catch\{/,'โหลดพจนานุกรมไม่ได้ก็ส่งได้');
 });
 
-test('เมนู คำสั่งมอบหมายงาน อยู่ในระบบสนับสนุน',()=>{
+test('เมนู สร้างคำสั่งปฏิบัติงาน อยู่ในระบบสนับสนุน',()=>{
  const html=fs.readFileSync('public/dashboard.html','utf8'),support=html.split('ระบบสนับสนุน</div>')[1].split('บริหารระบบ</div>')[0];
  assert(support.includes('data-page="assignment-orders"'));
+ assert.match(support,/data-page="assignment-orders"><span class="nav-number">คส\.<\/span>สร้างคำสั่งปฏิบัติงาน<\/a>/);
+ assert(!html.includes('>คำสั่งมอบหมายงาน</a>'));
+ assert.match(fs.readFileSync('public/js/navigation-catalog.js','utf8'),/labels\['assignment-orders'\]='สร้างคำสั่งปฏิบัติงาน'/);
  assert(fs.existsSync('public/assignment-orders.html'));
 });
 
@@ -201,4 +204,80 @@ test('คลังคำสั่ง: เก็บใต้โครงการ
  // ช่วงปีการศึกษาในระบบมาก่อนกติกา 16 พ.ค.
  env.raw.exec("INSERT INTO academic_years(year_be,label,start_date,end_date) VALUES(2569,'2569','2026-05-01','2027-03-31')");
  assert.equal((await (await call(env,'/api/assignment-orders/mine','GET',undefined,3)).json()).orders.find(o=>o.id===b).academic_year,2569);
+});
+
+test('หมวดหมู่คำสั่ง: แอดมินจัดการ ผู้สร้างเลือกได้ · กรองได้ทั้งรายการ คำสั่งของฉัน คลังฝ่าย · หมวดที่ซ่อนเลือกใหม่ไม่ได้',async()=>{
+ const {env,ids}=await seed();
+ const meta=await (await call(env,'/api/assignment-orders/meta','GET',undefined,2)).json();
+ assert.deepEqual(meta.categories.map(c=>c.name),['กิจกรรม/โครงการ','คณะกรรมการ','เวร','วิชาการ','อื่น ๆ'],'หมวดเริ่มต้น');
+ assert.equal(meta.can_manage_categories,false);
+ assert.equal((await call(env,'/api/assignment-orders/categories','POST',{name:'ลูกเสือ'},2)).status,403,'ครูจัดการหมวดไม่ได้');
+ let cats=(await (await call(env,'/api/assignment-orders/categories','POST',{name:'  ลูกเสือ  '},1)).json()).categories;
+ const scout=cats.find(c=>c.name==='ลูกเสือ');assert.ok(scout);assert.equal(scout.sort_order,6);
+ assert.equal((await call(env,'/api/assignment-orders/categories','POST',{name:'ลูกเสือ'},1)).status,400,'ชื่อซ้ำ');
+ cats=(await (await call(env,`/api/assignment-orders/categories/${scout.id}`,'PUT',{name:'ลูกเสือ/เนตรนารี',sort_order:0},1)).json()).categories;
+ assert.equal(cats[0].name,'ลูกเสือ/เนตรนารี','เรียงลำดับใหม่');
+ const id=(await (await call(env,'/api/assignment-orders','POST',{...body(ids,{category_id:scout.id}),submit:true},2)).json()).id;
+ const list=(await (await call(env,'/api/assignment-orders','GET',undefined,2)).json());
+ assert.equal(list.orders[0].category_name,'ลูกเสือ/เนตรนารี');assert.equal(list.can_manage_categories,false);
+ assert.equal((await (await call(env,'/api/assignment-orders','GET',undefined,1)).json()).can_manage_categories,true);
+ assert.equal((await (await call(env,'/api/assignment-orders/mine','GET',undefined,3)).json()).orders[0].category_name,'ลูกเสือ/เนตรนารี');
+ assert.equal((await (await call(env,'/api/assignment-orders/archive?department=general','GET',undefined,1)).json()).orders[0].category_id,scout.id);
+ // ซ่อนหมวด: ไม่อยู่ในตัวเลือก · คำสั่งเดิมบันทึกต่อได้ · คำสั่งใหม่เลือกไม่ได้
+ await call(env,`/api/assignment-orders/categories/${scout.id}`,'PUT',{active:false},1);
+ assert.ok(!(await (await call(env,'/api/assignment-orders/meta','GET',undefined,2)).json()).categories.some(c=>c.id===scout.id));
+ assert.equal((await (await call(env,'/api/assignment-orders/categories','GET',undefined,2)).json()).categories.length,5,'ครูเห็นเฉพาะหมวดที่เปิดใช้');
+ assert.equal((await (await call(env,'/api/assignment-orders/categories','GET',undefined,1)).json()).categories.find(c=>c.id===scout.id).order_count,1);
+ assert.equal((await call(env,`/api/assignment-orders/${id}`,'PUT',{...body(ids,{category_id:scout.id}),submit:true},2)).status,200);
+ const r=await call(env,'/api/assignment-orders','POST',body(ids,{category_id:scout.id}),2);assert.equal(r.status,400);assert.match((await r.json()).error,/หมวดหมู่/);
+ assert.equal((await call(env,'/api/assignment-orders','POST',body(ids,{category_id:9999}),2)).status,400);
+ // หน้าเว็บ: ช่องหมวด ชิปกรอง ปุ่มจัดการหมวด ปุ่มทำสำเนา · หน้าฝ่ายกรองตามหมวด
+ const page=fs.readFileSync('public/assignment-orders.html','utf8');
+ for(const k of ['id="fCategory"','id="catChips"','id="mineCats"','id="catModal"','data-act="dup"','function copyContent','data-pending-key="orders"'])assert(page.includes(k),k);
+ assert.match(fs.readFileSync('public/department.html','utf8'),/data-order-cat/);
+});
+
+test('ทำสำเนาคำสั่ง: ล้างเลขที่ วันที่ประกาศ และโครงการ เก็บรายชื่อ ปรับตำแหน่งตามทะเบียนล่าสุด',()=>{
+ const page=fs.readFileSync('public/assignment-orders.html','utf8');
+ const src=page.match(/function copyContent\(src\)\{[\s\S]*?\n\}/)[0];
+ const copyContent=new Function('people',src+';return copyContent;')(new Map([[7,{name:'นายใหม่ ทดสอบ',order_position:'ครู คศ.๓'}]]));
+ const orig={title:'ค่าย 2569',number:'12/2569',announce_date:'2026-06-20',project_id:5,category_id:2,department:'general',
+  sections:[{title:'อำนวยการ',groups:[{title:'',members:[{personnel_id:7,name:'นายเก่า',position:'ครู คศ.๒',role:'ประธานกรรมการ'},{personnel_id:null,name:'วิทยากร',position:'',role:'กรรมการ'}]}]}]};
+ const c=copyContent(orig);
+ assert.equal(c.number,'');assert.equal(c.announce_date,'');assert.equal(c.project_id,null);
+ assert.equal(c.title,'ค่าย 2569');assert.equal(c.category_id,2);assert.equal(c.department,'general');
+ assert.deepEqual(c.sections[0].groups[0].members.map(m=>[m.name,m.position,m.role]),[['นายใหม่ ทดสอบ','ครู คศ.๓','ประธานกรรมการ'],['วิทยากร','','กรรมการ']]);
+ assert.equal(orig.number,'12/2569','ต้นฉบับไม่เปลี่ยน');
+});
+
+test('จุดแดงคำสั่ง: มีคำสั่งได้รับมอบหมายที่ยังไม่เปิดดู → เมนูแดชบอร์ด + ไอคอน portal · หายเมื่อเปิดดู · แก้งานของตนแล้วกลับมา',async()=>{
+ const {env,ids}=await seed();
+ const pending=async(u)=>((await (await call(env,'/api/pending-work','GET',undefined,u)).json()).items.find(i=>i.key==='orders')||{count:0}).count;
+ const portal=async(u)=>(await (await call(env,'/api/portal/apps','GET',undefined,u)).json()).orders_unseen;
+ assert.equal(await pending(3),0);assert.equal(await portal(3),0);
+ const id=(await (await call(env,'/api/assignment-orders','POST',body(ids),2)).json()).id;
+ assert.equal(await pending(3),0,'ร่างยังไม่นับ');
+ await call(env,`/api/assignment-orders/${id}`,'PUT',{...body(ids),submit:true},2);
+ assert.equal(await pending(3),1);assert.equal(await portal(3),1);assert.equal(await pending(2),0,'ผู้สร้างที่ไม่มีชื่อ');
+ const item=(await (await call(env,'/api/pending-work','GET',undefined,3)).json()).items.find(i=>i.key==='orders');assert.equal(item.url,'/assignment-orders.html');
+ assert.equal((await (await call(env,'/api/assignment-orders/mine','GET',undefined,3)).json()).orders[0].unseen,true);
+ assert.equal((await (await call(env,`/api/assignment-orders/${id}`,'GET',undefined,3)).json()).order.unseen,true);
+ // เปิดดู → หาย (ผู้ไม่มีชื่อกด seen ไม่มีผล)
+ assert.equal((await (await call(env,`/api/assignment-orders/${id}/seen`,'POST',{},3)).json()).unseen,0);
+ assert.equal(await pending(3),0);assert.equal(await portal(3),0);
+ assert.equal((await (await call(env,'/api/assignment-orders/mine','GET',undefined,3)).json()).orders[0].unseen,false);
+ assert.equal((await (await call(env,`/api/assignment-orders/${id}/seen`,'POST',{},2)).json()).unseen,0);
+ assert.equal(env.raw.prepare('SELECT COUNT(*) n FROM assignment_order_seen WHERE user_id=2').get().n,0);
+ // แก้หน้าที่ของคนนี้แล้วส่งใหม่ → จุดแดงกลับมา (ต้องใหม่กว่าเวลาที่เปิดดู)
+ env.raw.exec(`UPDATE assignment_order_seen SET seen_at=datetime('now','-1 minute') WHERE user_id=3`);
+ const changed=body(ids);changed.sections[0].groups[0].members[0].role='กรรมการ';
+ await call(env,`/api/assignment-orders/${id}`,'PUT',{...changed,submit:true},2);
+ assert.equal(await pending(3),1,'แก้ไขงานของตน');
+ // นำชื่อออก → ไม่นับ
+ const removed=body(ids);removed.sections[0].groups[0].members.shift();
+ await call(env,`/api/assignment-orders/${id}`,'PUT',{...removed,submit:true},2);
+ assert.equal(await pending(3),0,'ถูกนำชื่อออกแล้ว');
+ // หน้าเว็บ: เปิดดูแล้วเรียก seen · portal มีจุดแดงไอคอนคำสั่ง
+ assert.match(fs.readFileSync('public/assignment-orders.html','utf8'),/if\(o\.unseen\)apiRequest\(`\/api\/assignment-orders\/\$\{o\.id\}\/seen`/);
+ assert.match(fs.readFileSync('public/portal.html','utf8'),/app\.key==='orders'&&ordersUnseen>0/);
 });
