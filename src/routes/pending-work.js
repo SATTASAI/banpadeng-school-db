@@ -7,7 +7,7 @@ import {budgetDirectorIds,canManageProjectFinance} from './project-workflow.js';
 import {supervisionPermissions} from './supervision.js';
 import {FINANCE_ROLE_SQL} from '../lib/finance-roles.js';
 import {GRADES_URL} from '../lib/grade-owned.js';
-import {unseenOrderCount} from './assignment-orders.js';
+import {unseenOrderCount,execUnackedCount} from './assignment-orders.js';
 
 const REVIEW_STEPS="('dept_head_review','dept_deputy_review','budget_head_review','budget_deputy_review')";
 
@@ -37,7 +37,9 @@ export async function pendingWorkFor(env,user){
   count(env,"SELECT COUNT(*) n FROM tasks t JOIN task_assignees a ON a.task_id=t.id WHERE a.user_id=? AND a.status<>'done' AND t.status='open'",uid));
 
  // คำสั่งปฏิบัติงาน: คำสั่งที่ได้รับมอบหมาย/แก้ไขงานของตนที่ยังไม่ได้เปิดดู (หายเมื่อเปิดดูคำสั่งนั้น)
- add('orders','คำสั่งที่ได้รับมอบหมาย (ยังไม่ได้เปิดดู)','/assignment-orders.html',unseenOrderCount(env,user));
+ add('orders','คำสั่งที่ได้รับมอบหมาย (ยังไม่ได้เปิดดู)','/assignment-orders.html?mine=1',unseenOrderCount(env,user));
+ // รับทราบคำสั่ง (ฝ่ายบริหาร): คำสั่งที่ประกาศแล้วที่ ผอ./รอง ผอ./แอดมิน ยังไม่รับทราบ
+ add('orders-exec','คำสั่งที่ยังไม่ได้รับทราบ (ฝ่ายบริหาร)','/assignment-orders.html?exec=1',execUnackedCount(env,user));
 
  // คำขอเบิกจ่าย (แบบใหม่): รอผู้ตรวจลงนาม / รอ ผอ. อนุมัติ / รอฝ่ายการเงินรับเรื่อง
  add('expense-review','คำขอเบิกจ่ายรอลงนาม','/project-documents.html',

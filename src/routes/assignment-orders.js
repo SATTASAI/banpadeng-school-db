@@ -13,6 +13,8 @@
 //   กรองตามหมวดได้ที่รายการของผู้สร้าง คำสั่งของฉัน และคลังคำสั่งในหน้าฝ่าย · ทำสำเนาคำสั่ง (duplicate) ทำในหน้าเว็บ ล้างเลขที่/วันที่/โครงการ
 // จุดแดง: คำสั่งที่ได้รับมอบหมาย/แก้ไขงานของตน (แจ้งเตือน assigned/edited) ที่ยังไม่ได้เปิดดู — หายเมื่อเปิดดูคำสั่งนั้น (assignment_order_seen)
 //   แสดงที่เมนูแดชบอร์ด (/api/pending-work key 'orders') + ไอคอน "คำสั่งของฉัน" บน portal
+// เมนู "รับทราบคำสั่ง" (ฝ่ายบริหาร, ผู้ใช้กำหนด 19 ธ.ค. 2569): ผอ. + รอง ผอ. + แอดมิน ดูคำสั่งที่ประกาศแล้วทั้งหมด และกดรับทราบได้
+//   (เพื่อทราบเท่านั้น ไม่ขวางการประกาศ · assignment_order_exec_acks) · คำสั่งที่ตนสร้างเองไม่ต้องรับทราบ · จุดแดงคำสั่งที่ยังไม่รับทราบ (pending-work 'orders-exec')
 // รอง ผอ.ฝ่าย = ตั้งค่าผู้อนุมัติ (budget_role_assignments role_key='deputy_director') ณ เวลาที่รับทราบ · ผอ. = บุคลากรตำแหน่งผู้อำนวยการ (executives)
 import { getCurrentUser, isAdmin, jsonResponse } from "../lib/auth.js";
 import { executives, isDirector } from "../lib/leave-data.js";
@@ -64,6 +66,10 @@ export async function ensureAssignmentOrders(env) {
     env.DB.prepare(`INSERT INTO assignment_order_categories (name, sort_order)
       SELECT name, so FROM (SELECT 'กิจกรรม/โครงการ' AS name, 1 AS so UNION ALL SELECT 'คณะกรรมการ', 2 UNION ALL SELECT 'เวร', 3 UNION ALL SELECT 'วิชาการ', 4 UNION ALL SELECT 'อื่น ๆ', 5)
       WHERE NOT EXISTS (SELECT 1 FROM assignment_order_categories)`),
+    env.DB.prepare(`CREATE TABLE IF NOT EXISTS assignment_order_exec_acks (
+      order_id INTEGER NOT NULL REFERENCES assignment_orders(id) ON DELETE CASCADE,
+      user_id INTEGER NOT NULL, acked_at TEXT NOT NULL DEFAULT (datetime('now')),
+      PRIMARY KEY (order_id, user_id))`),
     env.DB.prepare(`CREATE TABLE IF NOT EXISTS assignment_order_seen (
       order_id INTEGER NOT NULL REFERENCES assignment_orders(id) ON DELETE CASCADE,
       user_id INTEGER NOT NULL, seen_at TEXT NOT NULL DEFAULT (datetime('now')),
@@ -227,7 +233,7 @@ async function rights(env, user, row, ctx) {
   // รอง ผอ.ฝ่าย / ผอ. เห็นเฉพาะคำสั่งที่รอตนรับทราบอยู่
   const waiting = row.status === "pending_director" || row.status === "pending_deputy";
   // หน้ารายการคำสั่ง (listOnly) ยังแสดงเฉพาะคำสั่งที่ตนสร้าง — ผู้มีชื่อดูได้ที่ "คำสั่งของฉัน"
-  const view = own || admin || (waiting && isDir) || (!ctx.listOnly && row.status === "acknowledged" && (assigned || !!ctx.archive));
+  const view = own || admin || (waiting && isDir) || (!ctx.listOnly && row.status === "acknowledged" && (assigned || !!ctx.archive || !!ctx.exec));
   return {
     view,
     edit: (own || admin) && row.status !== "cancelled",
@@ -343,12 +349,19 @@ async function detail(env, user, id) {
   const row = await env.DB.prepare(`${SELECT} WHERE o.id = ? AND o.deleted_at IS NULL`).bind(id).first();
   if (!row) return fail("ไม่พบคำสั่งนี้", 404);
   const archive = row.status === "acknowledged" && await archiveAccess(env, user, row.department, row.project_id);
-  const r = await rights(env, user, row, { assigned: await assignedOrderIds(env, user), archive });
+  const exec = row.status === "acknowledged" && await isOrderExecutive(env, user);
+  const r = await rights(env, user, row, { assigned: await assignedOrderIds(env, user), archive, exec });
   if (!r.view) return fail("ไม่มีสิทธิ์ดูคำสั่งนี้", 403);
+  // ผู้บริหารที่รับทราบแล้ว (แสดงให้ทุกคนที่ดูคำสั่งได้)
+  const { results: acks } = await env.DB.prepare(`SELECT k.user_id, k.acked_at, u.full_name FROM assignment_order_exec_acks k LEFT JOIN users u ON u.id = k.user_id
+    WHERE k.order_id = ? ORDER BY k.acked_at`).bind(id).all();
+  const mineAck = acks.find((k) => Number(k.user_id) === Number(user.id));
   let content = {};
   try { content = JSON.parse(row.content); } catch { content = {}; }
   const unseen = r.assigned && row.status === "acknowledged" && (await unseenOrderIds(env, user)).has(Number(row.id));
-  return json({ order: rowOut(row, r, { content, unseen, member_count: Number(row.member_count || 0), academic_year: await academicYearOf(env, content.announce_date || row.director_at || row.submitted_at) }) });
+  return json({ order: rowOut(row, r, { content, unseen, exec,
+    exec_acks: acks.map((k) => ({ name: k.full_name || "", at: k.acked_at })), exec_acked_at: mineAck?.acked_at || null,
+    can_exec_ack: exec && !mineAck && Number(row.created_by) !== Number(user.id), member_count: Number(row.member_count || 0), academic_year: await academicYearOf(env, content.announce_date || row.director_at || row.submitted_at) }) });
 }
 
 // ---------- คลังคำสั่งตามฝ่าย/โครงการ และคำสั่งของฉัน ----------
@@ -612,6 +625,39 @@ async function markSeen(env, user, id) {
   return json({ ok: true, unseen: await unseenOrderCount(env, user) });
 }
 
+// ---------- รับทราบคำสั่ง (ฝ่ายบริหาร): ผอ. + รอง ผอ. + แอดมิน ----------
+export async function isOrderExecutive(env, user) {
+  if (!user?.id) return false;
+  if (isAdmin(user)) return true;
+  const uid = Number(user.id);
+  const [people, deps] = await Promise.all([executives(env).catch(() => []), deputies(env)]);
+  return people.some((p) => p.user_ids.map(Number).includes(uid)) || Object.values(deps).some((d) => d.user_id === uid);
+}
+// คำสั่งที่ประกาศแล้วที่ผู้บริหารคนนี้ยังไม่รับทราบ (ไม่นับคำสั่งที่ตนสร้าง)
+const EXEC_UNACKED_SQL = `SELECT COUNT(*) AS n FROM assignment_orders o WHERE o.deleted_at IS NULL AND o.status = 'acknowledged' AND o.created_by <> ?
+  AND NOT EXISTS (SELECT 1 FROM assignment_order_exec_acks k WHERE k.order_id = o.id AND k.user_id = ?)`;
+export async function execUnackedCount(env, user) {
+  if (!await isOrderExecutive(env, user)) return 0;
+  try { return Number((await env.DB.prepare(EXEC_UNACKED_SQL).bind(user.id, user.id).first())?.n || 0); }
+  catch (e) { if (/no such (table|column)/i.test(String(e?.message || e))) return 0; throw e; }
+}
+async function executiveOrders(env, user) {
+  if (!await isOrderExecutive(env, user)) return fail("เมนูนี้สำหรับ ผอ. รอง ผอ. และแอดมิน", 403);
+  const { results } = await env.DB.prepare(`${SELECT.replace("SELECT o.*,", "SELECT o.*, k.acked_at AS my_ack,")} LEFT JOIN assignment_order_exec_acks k ON k.order_id = o.id AND k.user_id = ?
+    WHERE o.deleted_at IS NULL AND o.status = 'acknowledged' ORDER BY COALESCE(o.director_at, o.submitted_at) DESC LIMIT 1000`).bind(user.id).all();
+  const years = await academicYears(env);
+  return json({ orders: results.map((r) => archiveItem(r, years, { creator_name: r.creator_name || "", submitted_at: r.submitted_at,
+    own: Number(r.created_by) === Number(user.id), acked_at: r.my_ack || null })).sort(byNewest) });
+}
+async function execAck(env, user, id) {
+  if (!await isOrderExecutive(env, user)) return fail("รับทราบได้เฉพาะ ผอ. รอง ผอ. และแอดมิน", 403);
+  const row = await env.DB.prepare("SELECT status, created_by FROM assignment_orders WHERE id = ? AND deleted_at IS NULL").bind(id).first();
+  if (!row) return fail("ไม่พบคำสั่งนี้", 404);
+  if (row.status !== "acknowledged") return fail("รับทราบได้เฉพาะคำสั่งที่ประกาศแล้ว");
+  await env.DB.prepare("INSERT OR IGNORE INTO assignment_order_exec_acks (order_id, user_id) VALUES (?, ?)").bind(id, user.id).run();
+  return json({ ok: true, remaining: await execUnackedCount(env, user) });
+}
+
 export async function handleAssignmentOrdersRoute(request, env, pathname, method) {
   if (!pathname.startsWith("/api/assignment-orders")) return null;
   const user = await getCurrentUser(request, env);
@@ -627,9 +673,11 @@ export async function handleAssignmentOrdersRoute(request, env, pathname, method
   if (pathname === "/api/assignment-orders/projects" && method === "GET") return projectChoices(env, new URL(request.url).searchParams.get("department") || "");
   if (pathname === "/api/assignment-orders/archive" && method === "GET") return departmentArchive(env, user, new URL(request.url).searchParams.get("department") || "");
   if (pathname === "/api/assignment-orders/mine" && method === "GET") return myOrders(env, user);
+  if (pathname === "/api/assignment-orders/executive" && method === "GET") return executiveOrders(env, user);
+  if (pathname === "/api/assignment-orders/permissions" && method === "GET") return json({ executive: await isOrderExecutive(env, user) });
   if (pathname === "/api/assignment-orders" && method === "GET") return list(env, user);
   if (pathname === "/api/assignment-orders" && method === "POST") return save(env, user, request, null);
-  const m = pathname.match(/^\/api\/assignment-orders\/(\d+)(?:\/(acknowledge|cancel|seen))?$/);
+  const m = pathname.match(/^\/api\/assignment-orders\/(\d+)(?:\/(acknowledge|cancel|seen|exec-ack))?$/);
   if (!m) return fail("ไม่พบ API", 404);
   const id = Number(m[1]);
   if (!m[2] && method === "GET") return detail(env, user, id);
@@ -638,5 +686,6 @@ export async function handleAssignmentOrdersRoute(request, env, pathname, method
   if (m[2] === "acknowledge" && method === "POST") return acknowledge(env, user, id);
   if (m[2] === "cancel" && method === "POST") return cancel(env, user, id);
   if (m[2] === "seen" && method === "POST") return markSeen(env, user, id);
+  if (m[2] === "exec-ack" && method === "POST") return execAck(env, user, id);
   return fail("ไม่รองรับคำขอนี้", 405);
 }

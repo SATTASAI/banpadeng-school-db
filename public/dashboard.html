@@ -766,6 +766,8 @@ html[data-theme="dark"] .sec-head.sec-dot::after{box-shadow:0 0 0 2px #162230}
         link.textContent = item.label;
         if (item.evaluationOnly) { link.dataset.evaluationOnly='true'; link.hidden=true; link.style.display='none'; }
         if (item.supervisionOnly) { link.dataset.supervisionOnly=item.supervisionOnly; link.hidden=true; link.style.display='none'; }
+        if (item.orderExecOnly) { link.dataset.orderExecOnly='true'; link.hidden=true; link.style.display='none'; }
+        if (item.exactOnly) link.dataset.exactOnly='true'; // จุดแดงเฉพาะลิงก์ที่ตรงทั้ง path และพารามิเตอร์ (ไม่รับจุดของหน้าเดียวกันที่พารามิเตอร์ต่าง)
         if (item.academicOnly) { link.dataset.academicOnly='true'; link.hidden=true; link.style.display='none'; }
         if (item.lessonPlanOnly) { link.dataset.lessonPlanOnly='true'; link.hidden=true; link.style.display='none'; }
         if (item.ebookOnly) { link.dataset.ebookOnly='true'; link.hidden=true; link.style.display='none'; }
@@ -792,6 +794,7 @@ html[data-theme="dark"] .sec-head.sec-dot::after{box-shadow:0 0 0 2px #162230}
   }
   buildSidebarSubmenus();
   loadNavigationPermission('/api/supervision/permissions',p=>document.querySelectorAll('[data-supervision-only]').forEach(link=>{const ok=link.dataset.supervisionOnly.split('|').some(k=>p[k]);link.hidden=!ok;link.style.display=ok?'':'none';}));
+  loadNavigationPermission('/api/assignment-orders/permissions',p=>document.querySelectorAll('[data-order-exec-only]').forEach(link=>{link.hidden=!p.executive;link.style.display=p.executive?'':'none';}));
   loadNavigationPermission('/api/timetable/permissions',p=>document.querySelectorAll('[data-timetable-view-only]').forEach(link=>{link.hidden=!p.view_all;link.style.display=p.view_all?'':'none';}));
   loadNavigationPermission('/api/lesson-plans/permissions',p=>document.querySelectorAll('[data-lesson-plan-only]').forEach(link=>{link.hidden=!p.view;link.style.display=p.view?'':'none';}));
   loadNavigationPermission('/api/ebooks/permissions',p=>document.querySelectorAll('[data-ebook-only]').forEach(link=>{link.hidden=!p.view;link.style.display=p.view?'':'none';}));
@@ -915,7 +918,7 @@ html[data-theme="dark"] .sec-head.sec-dot::after{box-shadow:0 0 0 2px #162230}
   function menuTargets(url){
     const key=SchoolNavigation.destinationKey(url),path=pathOf(url),children=[...document.querySelectorAll('.nav-child:not([data-external])')];
     let hit=children.filter(c=>SchoolNavigation.destinationKey(c.dataset.url)===key);
-    if(!hit.length){const same=children.filter(c=>pathOf(c.dataset.url)===path);hit=same.filter(c=>!c.dataset.url.includes('?'));if(!hit.length)hit=same.slice(0,1);}
+    if(!hit.length){const same=children.filter(c=>pathOf(c.dataset.url)===path&&!c.dataset.exactOnly);hit=same.filter(c=>!c.dataset.url.includes('?'));if(!hit.length)hit=same.slice(0,1);}
     const out=new Set(hit);
     hit.forEach(c=>{const p=document.querySelector(`.sidebar nav a[data-page="${c.dataset.parentPage}"]`);if(p)out.add(p);});
     if(!hit.length){
