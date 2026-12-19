@@ -42,6 +42,7 @@ test('คำสั่งมอบหมายงาน: สร้าง → ร�
  // ส่งได้โดยไม่ต้องเลือกฝ่าย · ส่งถึง ผอ. ทันที (ไม่ผ่าน รอง ผอ.)
  r=await call(env,`/api/assignment-orders/${id}`,'PUT',{...body(ids,{department:''}),submit:true},2);assert.equal((await r.json()).status,'pending_director');
  assert.equal((await feed(env,5)).length,1,'ผอ. ได้รับแจ้งทันที');
+ assert.equal((await feed(env,1)).length,1,'superadmin ได้รับแจ้งตอนส่ง');
  assert.equal((await feed(env,4)).length,0,'รอง ผอ. ไม่ได้รับแจ้ง');
  // รอง ผอ./ครูทั่วไปรับทราบไม่ได้
  assert.equal((await call(env,`/api/assignment-orders/${id}/acknowledge`,'POST',{},4)).status,403);
@@ -50,6 +51,7 @@ test('คำสั่งมอบหมายงาน: สร้าง → ร�
  r=await call(env,`/api/assignment-orders/${id}/acknowledge`,'POST',{},5);assert.equal((await r.json()).status,'acknowledged');
  const mine=await feed(env,3);assert.equal(mine.length,1);assert.match(mine[0].message,/คณะกรรมการฝ่ายอำนวยการ/);assert.equal(mine[0].url,'/assignment-orders.html');
  assert.equal((await feed(env,2)).length,1,'ผู้สร้างได้รับแจ้งเมื่อ ผอ. รับทราบ');
+ assert.equal((await feed(env,1)).length,2,'superadmin ได้รับแจ้งตอน ผอ. รับทราบ');
  // เห็นเฉพาะคำสั่งที่ตนสร้าง: ผู้มีชื่อในคำสั่งก็ไม่เห็น · ผู้สร้างและแอดมินเห็น
  assert.equal((await call(env,`/api/assignment-orders/${id}`,'GET',undefined,3)).status,403);
  assert.equal((await (await call(env,'/api/assignment-orders','GET',undefined,3)).json()).orders.length,0);
