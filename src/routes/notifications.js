@@ -108,7 +108,7 @@ function feed(env,user,personnelHead,director,tables=new Set(),forDelivery=false
  FROM student_tracking_notifications n WHERE n.user_id=? AND n.created_at>=datetime('now','-30 days')`);
  // คำสั่งมอบหมายงาน: รอ รอง ผอ./ผอ. รับทราบ · ผู้ได้รับมอบหมายเมื่อ ผอ. รับทราบ — CTE แยก ต่อท้าย messages แบบซ้อน (ไม่เพิ่มจำนวน term ของ compound เดิม)
  const orders=tables.has('assignment_order_notifications');
- const orderCte=orders?`, order_messages AS (SELECT 'order:'||n.id,'📜 คำสั่งมอบหมายงาน',n.message,n.created_at,CASE WHEN n.kind='assigned' THEN '/assignment-orders.html' ELSE '/assignment-orders.html?order='||n.order_id END,n.read_at,n.actor_id,1
+ const orderCte=orders?`, order_messages AS (SELECT 'order:'||n.id,'📜 คำสั่งมอบหมายงาน',n.message,n.created_at,CASE WHEN n.kind='removed' THEN '/assignment-orders.html?mine=1' ELSE '/assignment-orders.html?order='||n.order_id END,n.read_at,n.actor_id,1
  FROM assignment_order_notifications n WHERE n.user_id=? AND n.created_at>=datetime('now','-30 days'))`:'';
  const dutyCte=dutyTerms.length?`, duty_messages AS (
  ${dutyTerms.join('\n UNION ALL\n ')}

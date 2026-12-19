@@ -26,7 +26,7 @@
     .devices-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}.devices-actions .btn{width:auto}
     @media(max-width:700px){.devices-card{grid-column:auto}.device{grid-template-columns:auto 1fr}.device .btn{grid-column:1/-1;justify-self:start}}
     @media(max-width:700px){.account-grid{grid-template-columns:1fr}.danger-card{grid-column:auto}.account-page{padding:18px 14px}.profile-row{grid-template-columns:1fr;gap:2px}}
-    .rec-card{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}.rec-card h2{margin:0 0 4px}.rec-card p{margin:0}.rec-btns{display:flex;gap:8px;flex-wrap:wrap}.rec-btns .btn{width:auto;color:#fff;text-decoration:none}.rec-works{background:#B7791F;border-color:#B7791F}.rec-training{background:#0F8B8D;border-color:#0F8B8D}
+    .rec-card{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}.rec-card h2{margin:0 0 4px}.rec-card p{margin:0}.rec-btns{display:flex;gap:8px;flex-wrap:wrap}.rec-btns .btn{width:auto;color:#fff;text-decoration:none}.rec-works{background:#B7791F;border-color:#B7791F}.rec-training{background:#0F8B8D;border-color:#0F8B8D}.rec-orders{background:#3949AB;border-color:#3949AB}
     html.embedded .account-page>a[href="/dashboard.html"]{display:none}
     /* กันหน้าล้นจอมือถือ: ตารางสอน (min-width 640px) ต้องเลื่อนภายในกรอบของมันเอง */
     .account-page{min-width:0;overflow-x:hidden}.account-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.account-card{min-width:0;overflow-wrap:anywhere}.tt-wrap{max-width:100%;-webkit-overflow-scrolling:touch}
@@ -51,6 +51,10 @@
       <section class="account-card rec-card" id="myRecords">
         <div><h2>ผลงานและการอบรมของฉัน</h2><p class="muted">บันทึกผลงานและรายงานการอบรมพร้อมไฟล์หลักฐาน (เก็บใน Google Drive) ฝ่ายบุคคลดูและดาวน์โหลดได้</p></div>
         <div class="rec-btns"><a class="btn rec-works" href="/teacher-records.html?kind=works&amp;view=mine">🏆 ผลงานของฉัน</a><a class="btn rec-training" href="/teacher-records.html?kind=training&amp;view=mine">🎓 บันทึกการอบรม</a></div>
+      </section>
+      <section class="account-card rec-card" id="myOrders">
+        <div><h2>คำสั่งของฉัน</h2><p class="muted">คำสั่งมอบหมายงานที่ ผอ. รับทราบแล้วและมีชื่อของคุณ แยกตามปีการศึกษา ดาวน์โหลด Word/PDF ได้</p></div>
+        <div class="rec-btns"><a class="btn rec-orders" href="/assignment-orders.html?mine=1">📜 ดูคำสั่งของฉัน</a></div>
       </section>
       <section class="account-card tt-card" id="myTimetable">
         <div class="tt-head"><div><h2>ตารางสอนของฉัน</h2><p class="muted">คาบสอนของคุณจากตารางสอนที่ฝ่ายวิชาการเผยแพร่</p></div><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><select id="ttTerm" aria-label="ภาคเรียน"></select><button class="btn" id="ttPdf" type="button" hidden>ดาวน์โหลด PDF</button></div></div>

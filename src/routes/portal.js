@@ -224,7 +224,7 @@ async function handleApps(request, env) {
     user: { id: user.id, full_name: user.full_name, role: user.role, superadmin, avatar: await avatarUrl(env, user.id), own: !user.impersonator, effects },
     bank_requests: bankRequests,
     // ทะเบียนย้ายเข้า–ออก (/dmcreport/): superadmin + ผู้ได้รับมอบสิทธิ์ (student_transfer_access) — กติกาเดียวกับ API ทะเบียนย้าย
-    apps: { office: true, grades: true, publicservice: !viewer, activity: !viewer, bank: !viewer, notify: isAdmin(real), transfers: await mayUseTransfers(env, user).catch(() => false) },
+    apps: { office: true, grades: true, publicservice: !viewer, activity: !viewer, bank: !viewer, orders: !viewer, notify: isAdmin(real), transfers: await mayUseTransfers(env, user).catch(() => false) },
     festival: festivalOn(bangkokToday()), // ธีมเทศกาลของวันนี้ (เวลาไทย) หรือ null
     review_prompt: await reviewPrompt(env, user).catch(() => false), // ขึ้น popup รีวิวระบบไหม
     review_admin: isAdmin(user), // เมนู "ผลรีวิวระบบ"

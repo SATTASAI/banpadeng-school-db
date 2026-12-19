@@ -17,55 +17,59 @@ async function seed(){
  const ids={deputy:add(4,'นางสาวรอง ทดสอบ','รองผู้อำนวยการโรงเรียน',''),director:add(5,'นายผอ ทดสอบ','ผู้อำนวยการโรงเรียน',''),
   t3:add(3,'นายครูข ทดสอบ','ครู','ชำนาญการพิเศษ'),t2:add(2,'นางครูก ทดสอบ','ครู','ชำนาญการ'),outside:add(null,'นายไม่มีบัญชี','ครูอัตราจ้าง','')};
  env.raw.exec("INSERT INTO budget_role_assignments(role_key,department,user_id) VALUES('deputy_director','general',4)");
+ const proj=(dept,name)=>Number(env.raw.prepare("INSERT INTO projects(department,name,fiscal_year,created_by) VALUES(?,?,2570,1)").run(dept,name).lastInsertRowid);
+ ids.pg=proj('general','ค่ายลูกเสือ');ids.pa=proj('academic','วันวิชาการ');
  return {env,ids};
 }
-const body=(ids,extra={})=>({title:'แต่งตั้งคณะกรรมการเข้าค่ายลูกเสือ ปี 2569',department:'general',preamble:'ด้วยโรงเรียน…',
+const body=(ids,extra={})=>({title:'แต่งตั้งคณะกรรมการเข้าค่ายลูกเสือ ปี 2569',department:'general',project_id:ids.pg,number:'12/2569',announce_date:'2026-06-20',preamble:'ด้วยโรงเรียน…',
  sections:[{title:'คณะกรรมการฝ่ายอำนวยการ',duty:'ให้คำปรึกษา',groups:[{title:'',members:[
   {personnel_id:ids.t3,name:'นายครูข ทดสอบ',position:'ครูคศ. 3',role:'ประธาน/กรรมการ'},
   {personnel_id:ids.outside,name:'นายไม่มีบัญชี',position:'ครูอัตราจ้าง',role:'กรรมการ'},
   {personnel_id:null,name:'วิทยากรภายนอก',position:'',role:'กรรมการ'}]}]}],...extra});
 const feed=async(env,user)=>(await (await call(env,'/api/notifications','GET',undefined,user)).json()).notifications.filter(n=>n.message_key.startsWith('order:'));
 
-test('คำสั่งมอบหมายงาน: สร้าง → รอง ผอ.ฝ่าย → ผอ. รับทราบ → แจ้งผู้ได้รับมอบหมาย และสิทธิ์แก้ไข',async()=>{
+test('คำสั่งมอบหมายงาน: ส่ง = ประกาศทันที แจ้งทุกคนที่มีชื่อ · แก้แล้วส่งใหม่แจ้ง "แก้ไข" เฉพาะคนที่งานเปลี่ยน · บังคับเลขที่/วันที่ประกาศ',async()=>{
  const {env,ids}=await seed();
  const meta=await (await call(env,'/api/assignment-orders/meta','GET',undefined,2)).json();
- assert.equal(meta.departments.find(d=>d.key==='general').deputy,'รอง ทดสอบ');
  assert.equal(meta.director.name,'นายผอ ทดสอบ');
  env.raw.exec("UPDATE personnel_records SET prefix='ว่าที่ร.ต.', full_name='ว่าที่ร้อยตรีชรินทร์ คงชาติ' WHERE id="+ids.t2);
  const meta2=await (await call(env,'/api/assignment-orders/meta','GET',undefined,2)).json();
  assert.equal(meta2.personnel.find(p=>p.id===ids.t2).name,'ว่าที่ร้อยตรีชรินทร์ คงชาติ','ไม่เติมคำนำหน้าซ้ำ');
  assert.equal(meta.personnel.find(p=>p.id===ids.t3).order_position,'ครู คศ.๓');
- // ร่าง: ผู้อื่นมองไม่เห็น
+ // ร่าง: ผู้อื่นมองไม่เห็น ไม่แจ้งใคร
  let r=await call(env,'/api/assignment-orders','POST',body(ids),2);assert.equal(r.status,201);const {id,status}=await r.json();assert.equal(status,'draft');
  assert.equal((await call(env,`/api/assignment-orders/${id}`,'GET',undefined,3)).status,403);
  assert.equal((await call(env,`/api/assignment-orders/${id}`,'PUT',body(ids),3)).status,403);
- // ส่งได้โดยไม่ต้องเลือกฝ่าย · ส่งถึง ผอ. ทันที (ไม่ผ่าน รอง ผอ.)
- r=await call(env,`/api/assignment-orders/${id}`,'PUT',{...body(ids,{department:''}),submit:true},2);assert.equal((await r.json()).status,'pending_director');
- assert.equal((await feed(env,5)).length,1,'ผอ. ได้รับแจ้งทันที');
- assert.equal((await feed(env,1)).length,1,'superadmin ได้รับแจ้งตอนส่ง');
- assert.equal((await feed(env,4)).length,0,'รอง ผอ. ไม่ได้รับแจ้ง');
- // รอง ผอ./ครูทั่วไปรับทราบไม่ได้
- assert.equal((await call(env,`/api/assignment-orders/${id}/acknowledge`,'POST',{},4)).status,403);
- assert.equal((await call(env,`/api/assignment-orders/${id}/acknowledge`,'POST',{},3)).status,403);
- assert.equal((await feed(env,3)).length,0,'ยังไม่แจ้งผู้ได้รับมอบหมายก่อน ผอ. รับทราบ');
- r=await call(env,`/api/assignment-orders/${id}/acknowledge`,'POST',{},5);assert.equal((await r.json()).status,'acknowledged');
- const mine=await feed(env,3);assert.equal(mine.length,1);assert.match(mine[0].message,/คณะกรรมการฝ่ายอำนวยการ/);assert.equal(mine[0].url,'/assignment-orders.html');
- assert.equal((await feed(env,2)).length,1,'ผู้สร้างได้รับแจ้งเมื่อ ผอ. รับทราบ');
- assert.equal((await feed(env,1)).length,2,'superadmin ได้รับแจ้งตอน ผอ. รับทราบ');
- // เห็นเฉพาะคำสั่งที่ตนสร้าง: ผู้มีชื่อในคำสั่งก็ไม่เห็น · ผู้สร้างและแอดมินเห็น
- assert.equal((await call(env,`/api/assignment-orders/${id}`,'GET',undefined,3)).status,403);
+ assert.equal((await feed(env,3)).length,0);
+ // ส่งต้องมีเลขที่คำสั่ง วันที่ประกาศ ฝ่าย และโครงการ
+ for(const [extra,msg] of [[{number:''},/เลขที่คำสั่ง/],[{announce_date:''},/วันที่ประกาศ/],[{department:''},/เลือกฝ่าย/],[{project_id:null},/เลือกโครงการ/]]){
+  r=await call(env,`/api/assignment-orders/${id}`,'PUT',{...body(ids,extra),submit:true},2);assert.equal(r.status,400);assert.match((await r.json()).error,msg);
+ }
+ // ส่ง = ประกาศทันที แจ้งทุกคนที่มีชื่อ (ไม่รอ ผอ.) · ผอ. + superadmin ได้รับแจ้งว่าประกาศ · รอง ผอ. ไม่ได้รับ
+ r=await call(env,`/api/assignment-orders/${id}`,'PUT',{...body(ids),submit:true},2);assert.equal((await r.json()).status,'acknowledged');
+ let t3=await feed(env,3);assert.equal(t3.length,1);assert.match(t3[0].message,/ได้รับมอบหมายตามคำสั่ง ที่ 12\/2569/);assert.match(t3[0].message,/คณะกรรมการฝ่ายอำนวยการ/);assert.equal(t3[0].url,'/assignment-orders.html?order='+id);
+ assert.match((await feed(env,5))[0].message,/ประกาศคำสั่ง/);assert.equal((await feed(env,1)).length,1);assert.equal((await feed(env,4)).length,0);
+ const d0=await (await call(env,`/api/assignment-orders/${id}`,'GET',undefined,2)).json();assert.equal(d0.order.status_label,'ประกาศแล้ว');assert.equal(d0.order.can_acknowledge,false);
+ // ผู้มีชื่อดูได้ แต่หน้ารายการยังแสดงเฉพาะที่ตนสร้าง · ผู้สร้างแก้ได้ ลบไม่ได้
+ assert.equal((await call(env,`/api/assignment-orders/${id}`,'GET',undefined,3)).status,200);
  assert.equal((await (await call(env,'/api/assignment-orders','GET',undefined,3)).json()).orders.length,0);
- assert.equal((await call(env,`/api/assignment-orders/${id}`,'GET',undefined,4)).status,200,'รอง ผอ. (แอดมิน) ยังดูได้');
- const detail=await (await call(env,`/api/assignment-orders/${id}`,'GET',undefined,2)).json();
- assert.equal(detail.order.assigned,false);assert.equal(detail.order.can_edit,true);assert.equal(detail.order.can_delete,false,"ผู้สร้างที่ไม่ใช่แอดมินไม่มีปุ่มลบ");assert.match(detail.order.content.announce_date,/^\d{4}-\d{2}-\d{2}$/);
- assert.equal(detail.order.content.sections[0].groups[0].members[2].personnel_id,null);
- // แก้ไขหลัง ผอ. รับทราบ = เริ่มรับทราบใหม่ · แอดมินแก้ได้ · ยกเลิกได้เฉพาะผู้สร้าง/แอดมิน
- const before5=(await feed(env,5)).length;
- r=await call(env,`/api/assignment-orders/${id}`,'PUT',body(ids,{title:'แก้ชื่อเรื่อง'}),1);assert.equal((await r.json()).status,'draft','บันทึกร่างหลังส่ง = กลับเป็นร่าง');
- assert.equal((await feed(env,5)).length,before5,'บันทึกร่างไม่แจ้ง ผอ.');
- r=await call(env,`/api/assignment-orders/${id}`,'PUT',{...body(ids,{title:'แก้ชื่อเรื่อง'}),submit:true},1);assert.equal((await r.json()).status,'pending_director');
- assert.equal((await feed(env,5)).length,before5+1,'กดส่งใหม่ = แจ้ง ผอ.');
- assert.equal(env.raw.prepare('SELECT director_at FROM assignment_orders WHERE id=?').get(id).director_at,null);
+ assert.equal(d0.order.can_edit,true);assert.equal(d0.order.can_delete,false);assert.equal(d0.order.content.sections[0].groups[0].members[2].personnel_id,null);
+ // แก้เฉพาะข้อความ (ไม่แตะรายชื่อ/งาน) แล้วส่ง = ไม่แจ้งผู้มีชื่อซ้ำ
+ r=await call(env,`/api/assignment-orders/${id}`,'PUT',{...body(ids,{title:'แก้ชื่อเรื่อง'}),submit:true},2);assert.equal((await r.json()).notified,0);
+ assert.equal((await feed(env,3)).length,1);assert.ok((await feed(env,5)).some(n=>/แก้ไขคำสั่ง/.test(n.message)));
+ // เปลี่ยนหน้าที่ของครู ข + เพิ่มรอง ผอ. → แจ้ง "แก้ไข" เฉพาะสองคนนี้
+ const changed=body(ids);changed.sections[0].groups[0].members[0].role='กรรมการ';changed.sections[0].groups[0].members.push({personnel_id:ids.deputy,name:'นางสาวรอง ทดสอบ',position:'',role:'ที่ปรึกษา'});
+ r=await call(env,`/api/assignment-orders/${id}`,'PUT',{...changed,submit:true},2);assert.equal((await r.json()).notified,2);
+ t3=await feed(env,3);assert.equal(t3.length,2);assert.ok(t3.some(n=>/แก้ไข: งาน\/หน้าที่ของท่านเปลี่ยน/.test(n.message)));
+ assert.match((await feed(env,4))[0].message,/แก้ไข: ท่านได้รับมอบหมายเพิ่ม/);
+ // บันทึกร่างหลังประกาศ = กลับเป็นร่าง ไม่แจ้งใคร
+ r=await call(env,`/api/assignment-orders/${id}`,'PUT',body(ids,{title:'ร่างใหม่'}),2);assert.equal((await r.json()).status,'draft');assert.equal((await feed(env,3)).length,2);
+ // นำครู ข ออก แล้วส่ง → แจ้งว่าถูกนำออก (เทียบกับรายชื่อที่แจ้งครั้งก่อน) · ลิงก์ไปคำสั่งของฉัน
+ const removed=body(ids);removed.sections[0].groups[0].members.splice(0,1);removed.sections[0].groups[0].members.push({personnel_id:ids.deputy,name:'นางสาวรอง ทดสอบ',position:'',role:'ที่ปรึกษา'});
+ r=await call(env,`/api/assignment-orders/${id}`,'PUT',{...removed,submit:true},2);assert.equal((await r.json()).notified,1);
+ t3=await feed(env,3);assert.equal(t3.length,3);const out=t3.find(n=>/ชื่อของท่านถูกนำออก/.test(n.message));assert.ok(out);assert.equal(out.url,'/assignment-orders.html?mine=1');
+ assert.equal((await call(env,`/api/assignment-orders/${id}`,'GET',undefined,3)).status,403,'ถูกนำออกแล้วดูไม่ได้');
+ assert.equal((await feed(env,4)).length,1,'รอง ผอ. งานเดิม ไม่แจ้งซ้ำ');
  assert.equal((await call(env,`/api/assignment-orders/${id}/cancel`,'POST',{},3)).status,403);
  assert.equal((await call(env,`/api/assignment-orders/${id}/cancel`,'POST',{},2)).status,200);
  assert.equal(env.raw.prepare('SELECT status FROM assignment_orders WHERE id=?').get(id).status,'cancelled');
@@ -113,9 +117,10 @@ test('ลบคำสั่ง: เฉพาะ superadmin/แอดมิน �
  assert.equal((await call(env,`/api/assignment-orders/${a}/acknowledge`,'POST',{},4)).status,404);
 });
 
-test('ส่งได้แม้ยังไม่ได้ตั้ง รอง ผอ.ฝ่าย และหัวข้องานต้องมีรายชื่อ',async()=>{
+test('โครงการต้องอยู่ในฝ่ายของคำสั่ง และหัวข้องานต้องมีรายชื่อ',async()=>{
  const {env,ids}=await seed();
- let r=await call(env,'/api/assignment-orders','POST',{...body(ids,{department:'academic'}),submit:true},2);assert.equal(r.status,201);assert.equal((await r.json()).status,'pending_director');
+ let r=await call(env,'/api/assignment-orders','POST',{...body(ids,{department:'academic'}),submit:true},2);assert.equal(r.status,400,'โครงการต้องอยู่ในฝ่ายของคำสั่ง');
+ r=await call(env,'/api/assignment-orders','POST',{...body(ids,{department:'academic',project_id:ids.pa}),submit:true},2);assert.equal(r.status,201);assert.equal((await r.json()).status,'acknowledged');
  r=await call(env,'/api/assignment-orders','POST',{...body(ids,{sections:[{title:'ว่าง',groups:[{members:[]}]}]}),submit:true},2);assert.equal(r.status,400);
 });
 
@@ -170,4 +175,30 @@ test('เมนู คำสั่งมอบหมายงาน อยู่
  const html=fs.readFileSync('public/dashboard.html','utf8'),support=html.split('ระบบสนับสนุน</div>')[1].split('บริหารระบบ</div>')[0];
  assert(support.includes('data-page="assignment-orders"'));
  assert(fs.existsSync('public/assignment-orders.html'));
+});
+
+test('คลังคำสั่ง: เก็บใต้โครงการในฝ่าย แยกปีการศึกษาตามวันที่ประกาศ · คำสั่งของฉัน · โครงการให้เลือกตามฝ่าย',async()=>{
+ const {env,ids}=await seed();
+ env.raw.exec("PRAGMA foreign_keys=OFF;DELETE FROM academic_terms;DELETE FROM academic_years;PRAGMA foreign_keys=ON");
+ const pr=await (await call(env,'/api/assignment-orders/projects?department=general','GET',undefined,3)).json();
+ assert.deepEqual(pr.projects.map(p=>p.id),[ids.pg]);
+ const mk=async(extra)=>(await (await call(env,'/api/assignment-orders','POST',{...body(ids,extra),submit:true},2)).json()).id;
+ const a=await mk({title:'คำสั่ง ก',announce_date:'2026-05-20'}),b=await mk({title:'คำสั่ง ข',announce_date:'2026-05-10'});
+ const draft=(await (await call(env,'/api/assignment-orders','POST',body(ids,{title:'ร่าง'}),2)).json()).id;
+ // แอดมินเห็นคลังทั้งฝ่าย · ปีการศึกษาตามวันที่ประกาศ (ไม่มีช่วงในระบบ = เริ่ม 16 พ.ค.)
+ const adm=(await (await call(env,'/api/assignment-orders/archive?department=general','GET',undefined,4)).json()).orders;
+ assert.deepEqual(adm.map(o=>[o.id,o.academic_year,o.project_id]),[[a,2569,ids.pg],[b,2568,ids.pg]]);
+ assert.ok(!adm.some(o=>o.id===draft),'ไม่เอาร่าง');
+ // คนนอกฝ่าย: เห็นเฉพาะโครงการที่ตนรับผิดชอบ
+ assert.equal((await (await call(env,'/api/assignment-orders/archive?department=general','GET',undefined,2)).json()).orders.length,0);
+ env.raw.exec(`INSERT INTO project_owners(project_id,user_id) VALUES(${ids.pg},2)`);
+ assert.equal((await (await call(env,'/api/assignment-orders/archive?department=general','GET',undefined,2)).json()).orders.length,2);
+ // คำสั่งของฉัน: ผู้มีชื่อเห็นคำสั่งที่รับทราบแล้ว พร้อมหน้าที่ของตน
+ const mine=(await (await call(env,'/api/assignment-orders/mine','GET',undefined,3)).json()).orders;
+ assert.deepEqual(mine.map(o=>o.id),[a,b]);assert.deepEqual(mine[0].my_sections,['คณะกรรมการฝ่ายอำนวยการ']);assert.equal(mine[0].project_name,'ค่ายลูกเสือ');
+ assert.equal((await (await call(env,'/api/assignment-orders/mine','GET',undefined,2)).json()).orders.length,0,'ผู้สร้างที่ไม่มีชื่อ');
+ const d=await (await call(env,`/api/assignment-orders/${a}`,'GET',undefined,3)).json();assert.equal(d.order.academic_year,2569);assert.equal(d.order.can_edit,false);
+ // ช่วงปีการศึกษาในระบบมาก่อนกติกา 16 พ.ค.
+ env.raw.exec("INSERT INTO academic_years(year_be,label,start_date,end_date) VALUES(2569,'2569','2026-05-01','2027-03-31')");
+ assert.equal((await (await call(env,'/api/assignment-orders/mine','GET',undefined,3)).json()).orders.find(o=>o.id===b).academic_year,2569);
 });
