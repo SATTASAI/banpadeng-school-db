@@ -57,7 +57,7 @@ test('คำสั่งมอบหมายงาน: สร้าง → ร�
  assert.equal((await (await call(env,'/api/assignment-orders','GET',undefined,3)).json()).orders.length,0);
  assert.equal((await call(env,`/api/assignment-orders/${id}`,'GET',undefined,4)).status,200,'รอง ผอ. (แอดมิน) ยังดูได้');
  const detail=await (await call(env,`/api/assignment-orders/${id}`,'GET',undefined,2)).json();
- assert.equal(detail.order.assigned,false);assert.equal(detail.order.can_edit,true);assert.equal(detail.order.can_delete,true);assert.match(detail.order.content.announce_date,/^\d{4}-\d{2}-\d{2}$/);
+ assert.equal(detail.order.assigned,false);assert.equal(detail.order.can_edit,true);assert.equal(detail.order.can_delete,false,"ผู้สร้างที่ไม่ใช่แอดมินไม่มีปุ่มลบ");assert.match(detail.order.content.announce_date,/^\d{4}-\d{2}-\d{2}$/);
  assert.equal(detail.order.content.sections[0].groups[0].members[2].personnel_id,null);
  // แก้ไขหลัง ผอ. รับทราบ = เริ่มรับทราบใหม่ · แอดมินแก้ได้ · ยกเลิกได้เฉพาะผู้สร้าง/แอดมิน
  r=await call(env,`/api/assignment-orders/${id}`,'PUT',body(ids,{title:'แก้ชื่อเรื่อง'}),1);assert.equal((await r.json()).status,'pending_deputy');
@@ -83,14 +83,15 @@ test('ส่วนงานที่มีอยู่: รวมจากคำ
  assert(draft.id);
 });
 
-test('ลบคำสั่ง: ผู้สร้างหรือ superadmin ทุกสถานะ · ซ่อนจากทุกคน เก็บแถวไว้ และลบแจ้งเตือนของคำสั่ง',async()=>{
+test('ลบคำสั่ง: เฉพาะ superadmin/แอดมิน ทุกสถานะ · ซ่อนจากทุกคน เก็บแถวไว้ และลบแจ้งเตือนของคำสั่ง',async()=>{
  const {env,ids}=await seed();
  const a=(await (await call(env,'/api/assignment-orders','POST',{...body(ids),submit:true},2)).json()).id;
  const b=(await (await call(env,'/api/assignment-orders','POST',body(ids,{title:'ร่าง'}),2)).json()).id;
  assert.equal((await feed(env,4)).length,1);
  assert.equal((await call(env,`/api/assignment-orders/${a}`,'DELETE',undefined,3)).status,403);
- assert.equal((await call(env,`/api/assignment-orders/${a}`,'DELETE',undefined,4)).status,403,'ผู้บริหารที่ไม่ใช่ superadmin ลบไม่ได้');
- assert.equal((await call(env,`/api/assignment-orders/${a}`,'DELETE',undefined,2)).status,200);
+ assert.equal((await call(env,`/api/assignment-orders/${a}`,'DELETE',undefined,2)).status,403,'ผู้สร้างที่ไม่ใช่แอดมินลบไม่ได้');
+ assert.equal((await (await call(env,`/api/assignment-orders/${a}`,'GET',undefined,2)).json()).order.can_delete,false);
+ assert.equal((await call(env,`/api/assignment-orders/${a}`,'DELETE',undefined,4)).status,200,'แอดมิน (executive) ลบได้');
  assert.equal((await call(env,`/api/assignment-orders/${b}`,'DELETE',undefined,1)).status,200,'superadmin ลบได้');
  assert.equal((await feed(env,4)).length,0);
  assert.equal((await call(env,`/api/assignment-orders/${a}`,'GET',undefined,2)).status,404);

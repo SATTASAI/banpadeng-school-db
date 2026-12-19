@@ -2,7 +2,7 @@
 // เนื้อหา: หัวคำสั่ง เรื่อง ย่อหน้าเหตุผล/วัตถุประสงค์ หัวข้องาน (คณะกรรมการ…) → กลุ่มย่อย (เช่น ฐานที่ ๑) → รายชื่อ + ตำแหน่ง + หน้าที่ในคณะ
 // ขั้นตอน: ร่าง → ส่ง → รอง ผอ.ฝ่ายที่เลือกรับทราบ → ผอ.รับทราบ → แจ้งผู้ได้รับมอบหมายทุกคน (กระดิ่ง + มือถือ)
 // สิทธิ์: ครู/บุคลากรทุกคนสร้างได้ · เห็นเฉพาะคำสั่งที่ตนสร้าง (+ แอดมิน, รอง ผอ./ผอ. ขณะรอตนรับทราบ) · แก้ไข/ยกเลิกได้เฉพาะผู้สร้างและแอดมิน (isAdmin)
-// แก้หลังส่งแล้ว = เริ่มรับทราบใหม่จาก รอง ผอ. · ลบ (ซ่อน) ได้เฉพาะผู้สร้างและ superadmin
+// แก้หลังส่งแล้ว = เริ่มรับทราบใหม่จาก รอง ผอ. · ลบ (ซ่อน) ได้เฉพาะแอดมิน (superadmin + admin ตาม isAdmin)
 // รอง ผอ.ฝ่าย = ตั้งค่าผู้อนุมัติ (budget_role_assignments role_key='deputy_director') ณ เวลาที่รับทราบ · ผอ. = บุคลากรตำแหน่งผู้อำนวยการ (executives)
 import { getCurrentUser, isAdmin, jsonResponse } from "../lib/auth.js";
 import { executives, isDirector } from "../lib/leave-data.js";
@@ -181,7 +181,7 @@ async function rights(env, user, row, ctx) {
     view,
     edit: (own || admin) && row.status !== "cancelled",
     cancel: (own || admin) && row.status !== "cancelled",
-    remove: own || user.role === "superadmin",
+    remove: admin,
     acknowledge: (row.status === "pending_deputy" && isDeputy) || (row.status === "pending_director" && isDir),
     deputy, assigned,
   };
@@ -373,12 +373,12 @@ async function cancel(env, user, id) {
   return json({ ok: true });
 }
 
-// ลบคำสั่ง: ผู้สร้างหรือ superadmin · ทุกสถานะ · ซ่อนจากรายการ/ดู/คลังส่วนงาน และลบแจ้งเตือนของคำสั่งนี้ (แถวคำสั่งยังอยู่เป็นประวัติ)
+// ลบคำสั่ง: เฉพาะแอดมิน (isAdmin) ผู้สร้างที่ไม่ใช่แอดมินลบไม่ได้ · ทุกสถานะ · ซ่อนจากรายการ/ดู/คลังส่วนงาน และลบแจ้งเตือนของคำสั่งนี้ (แถวคำสั่งยังอยู่เป็นประวัติ)
 async function remove(env, user, id) {
   const row = await env.DB.prepare("SELECT * FROM assignment_orders WHERE id = ? AND deleted_at IS NULL").bind(id).first();
   if (!row) return fail("ไม่พบคำสั่งนี้", 404);
   const r = await rights(env, user, row, {});
-  if (!r.remove) return fail("ลบได้เฉพาะผู้สร้างคำสั่งและ superadmin", 403);
+  if (!r.remove) return fail("ลบคำสั่งได้เฉพาะซุปเปอร์แอดมินและแอดมิน", 403);
   await env.DB.batch([
     env.DB.prepare("UPDATE assignment_orders SET deleted_by = ?, deleted_at = datetime('now'), updated_at = datetime('now') WHERE id = ? AND deleted_at IS NULL").bind(user.id, id),
     env.DB.prepare("DELETE FROM assignment_order_notifications WHERE order_id = ?").bind(id),
