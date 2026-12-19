@@ -13,12 +13,13 @@
  // ---------- ลำดับขั้น ----------
  // หน้าที่ในคณะ: ที่ปรึกษา → ประธาน → รองประธาน → กรรมการ → เลขานุการ → ผู้ช่วยเลขานุการ
  function roleOrder(role){const r=compact(role);if(/ที่ปรึกษา/.test(r))return 0;if(/รองประธาน/.test(r))return 2;if(/ประธาน/.test(r))return 1;if(/ผู้ช่วยเลขา/.test(r))return 5;if(/เลขา/.test(r))return 4;return 3;}
- // ตำแหน่ง: ผอ. → รอง ผอ. → ครู (ตามวิทยฐานะ) → ครูผู้ช่วย → ครูอัตราจ้าง → ครูพิเศษสอน → บุคลากรทางการศึกษา/ธุรการ → อื่น ๆ (เหมือนหน้าข้อมูลบุคลากร)
+ // ตำแหน่ง: ผอ. → รอง ผอ. → ครู (ตามวิทยฐานะ) → ครูผู้ช่วย → ครูอัตราจ้าง → ครูพิเศษสอน → ครูพี่เลี้ยง → บุคลากรทางการศึกษา/ธุรการ → อื่น ๆ (นักการภารโรง ฯลฯ) ตามคำสั่งของโรงเรียน
  function positionOrder(p){
   const t=compact(`${p.order_position||''} ${p.position||''} ${p.academic_rank||''}`);
   if(/รอง(ผู้อำนวยการ|ผอ)/.test(t))return 1;
   if(/ผู้อำนวยการ|ผอ\./.test(t)||p.personnel_type==='executive')return 0;
   if(/พิเศษสอน/.test(t))return 4.5;
+  if(/พี่เลี้ยง/.test(t))return 4.7;
   if(p.personnel_type==='education_staff'||/บุคลากรทางการศึกษา|ธุรการ|เจ้าหน้าที่/.test(t))return 5;
   if(p.personnel_type==='contractor'||/อัตราจ้าง|พนักงานราชการ/.test(t))return 4;
   if(/ครูผู้ช่วย/.test(t))return 3;
