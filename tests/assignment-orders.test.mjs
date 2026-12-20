@@ -49,6 +49,7 @@ test('คำสั่งมอบหมายงาน: ส่ง = ประก
  r=await call(env,`/api/assignment-orders/${id}`,'PUT',{...body(ids),submit:true},2);assert.equal((await r.json()).status,'acknowledged');
  let t3=await feed(env,3);assert.equal(t3.length,1);assert.match(t3[0].message,/ได้รับมอบหมายตามคำสั่ง ที่ 12\/2569/);assert.match(t3[0].message,/คณะกรรมการฝ่ายอำนวยการ/);assert.equal(t3[0].url,'/assignment-orders.html?order='+id);
  assert.match((await feed(env,5))[0].message,/ประกาศคำสั่ง/);assert.equal((await feed(env,1)).length,1);assert.equal((await feed(env,4)).length,0);
+ let t2=await feed(env,2);assert.equal(t2.length,1,'ผู้สร้างได้รับแจ้งตอนประกาศครั้งแรก');assert.match(t2[0].message,/ของท่านแล้ว/);
  const d0=await (await call(env,`/api/assignment-orders/${id}`,'GET',undefined,2)).json();assert.equal(d0.order.status_label,'ประกาศแล้ว');assert.equal(d0.order.can_acknowledge,false);
  // ผู้มีชื่อดูได้ แต่หน้ารายการยังแสดงเฉพาะที่ตนสร้าง · ผู้สร้างแก้ได้ ลบไม่ได้
  assert.equal((await call(env,`/api/assignment-orders/${id}`,'GET',undefined,3)).status,200);
@@ -70,9 +71,19 @@ test('คำสั่งมอบหมายงาน: ส่ง = ประก
  t3=await feed(env,3);assert.equal(t3.length,3);const out=t3.find(n=>/ชื่อของท่านถูกนำออก/.test(n.message));assert.ok(out);assert.equal(out.url,'/assignment-orders.html?mine=1');
  assert.equal((await call(env,`/api/assignment-orders/${id}`,'GET',undefined,3)).status,403,'ถูกนำออกแล้วดูไม่ได้');
  assert.equal((await feed(env,4)).length,1,'รอง ผอ. งานเดิม ไม่แจ้งซ้ำ');
+ assert.equal((await feed(env,2)).length,1,'แก้ไขแล้วส่งใหม่ ไม่แจ้งผู้สร้างซ้ำ');
  assert.equal((await call(env,`/api/assignment-orders/${id}/cancel`,'POST',{},3)).status,403);
  assert.equal((await call(env,`/api/assignment-orders/${id}/cancel`,'POST',{},2)).status,200);
  assert.equal(env.raw.prepare('SELECT status FROM assignment_orders WHERE id=?').get(id).status,'cancelled');
+});
+
+test('ผู้สร้างที่มีชื่อในคำสั่งเองได้รับแจ้ง "ได้รับมอบหมาย" ครั้งเดียวตอนประกาศ',async()=>{
+ const {env,ids}=await seed();
+ const b=body(ids);b.sections[0].groups[0].members.push({personnel_id:ids.t2,name:'นางครูก ทดสอบ',position:'',role:'กรรมการ'});
+ const r=await call(env,'/api/assignment-orders','POST',{...b,submit:true},2);assert.equal(r.status,201);
+ const mine=await feed(env,2);assert.equal(mine.length,1);assert.match(mine[0].message,/ได้รับมอบหมายตามคำสั่ง/);
+ await call(env,`/api/assignment-orders/${(await r.json()).id}`,'PUT',{...b,title:'แก้',submit:true},2);
+ assert.equal((await feed(env,2)).length,1);
 });
 
 test('คำสั่งเก่าที่ค้างรอ รอง ผอ. — ผอ. รับทราบได้ทันที',async()=>{

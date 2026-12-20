@@ -500,6 +500,18 @@ async function save(env, user, request, id) {
       : `ท่านได้รับมอบหมายตามคำสั่ง${no} เรื่อง ${content.title}${where(pid) ? " · " + where(pid) : ""}`);
     for (const pid of diff.changed) send(pid, "edited", `คำสั่ง${no} แก้ไข: งาน/หน้าที่ของท่านเปลี่ยน เรื่อง ${content.title}${where(pid) ? " · " + where(pid) : ""}`);
     for (const pid of diff.removed) send(pid, "removed", `คำสั่ง${no} แก้ไข: ชื่อของท่านถูกนำออกจากคำสั่ง เรื่อง ${content.title}`);
+    // ผู้สร้างได้รับแจ้งด้วยเฉพาะตอนประกาศครั้งแรก (แม้เป็นคนกดส่งเอง) · แก้ไขภายหลังไม่แจ้งผู้สร้าง — ผู้ใช้กำหนด 20 ธ.ค. 2569
+    const creatorId = Number(row?.created_by || user.id);
+    if (!before && (await activeUserIds(env, [creatorId])).length) {
+      const mine = [...users.entries()].find(([, uid]) => uid === creatorId);
+      const already = creatorId !== Number(user.id) && mine; // ไม่ใช่ผู้กดส่งและมีชื่อ = ได้ข้อความ "ได้รับมอบหมาย" ไปแล้วด้านบน
+      if (!already) {
+        const msg = mine ? `ท่านได้รับมอบหมายตามคำสั่ง${no} เรื่อง ${content.title}${where(mine[0]) ? " · " + where(mine[0]) : ""}`
+          : `ประกาศคำสั่ง${no} ของท่านแล้ว เรื่อง ${content.title}`;
+        statements.push(env.DB.prepare("INSERT INTO assignment_order_notifications (order_id, user_id, kind, message, actor_id) VALUES (?,?,?,?,?)")
+          .bind(orderId, creatorId, mine ? "assigned" : "done", msg, user.id));
+      }
+    }
     const [director, admins] = await Promise.all([directorInfo(env), superadminIds(env)]);
     const told = new Set([...users.values()].filter((u) => active.has(u)));
     statements.push(...notifyStatements(env, orderId, [...new Set([...director.user_ids, ...admins])].filter((a) => !told.has(a)), "watch",
