@@ -98,7 +98,7 @@ button.wd{width:100%;border:0;font:inherit;color:inherit;text-align:left;cursor:
 /* ค้นหา + Dock */
 .search{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom) + 122px);padding:7px 16px;border-radius:20px;font:inherit;font-size:13px;color:var(--ink-2);display:flex;gap:6px;align-items:center;cursor:pointer;z-index:5}
 .search svg{width:14px;height:14px}
-.dock{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom) + 12px);width:min(456px,calc(100vw - 24px));height:96px;border-radius:38px;display:flex;justify-content:space-around;align-items:center;z-index:5}
+.dock{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom) + 12px);width:auto;max-width:calc(100vw - 24px);padding:0 16px;gap:14px;height:96px;border-radius:38px;display:flex;justify-content:center;align-items:center;z-index:5}
 .dock .app{gap:0}.dock .app span:last-child{display:none}
 /* หน้าค้นหา */
 .find{position:fixed;inset:0;z-index:30;display:none;flex-direction:column;padding:calc(env(safe-area-inset-top) + 18px) 20px 20px;background:rgba(236,238,246,.72);-webkit-backdrop-filter:blur(24px);backdrop-filter:blur(24px)}
