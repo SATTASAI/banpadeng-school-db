@@ -163,6 +163,7 @@ input:focus,textarea:focus,select:focus{outline:2px solid var(--ao-line);border-
   </section>
 
   <section id="mineView" hidden>
+    <div class="tw-actions" style="margin:0 0 10px"><button class="btn btn-ghost ao-btn" type="button" id="mineBack">‹ กลับหน้าสร้างคำสั่ง</button></div>
     <p class="tw-note" style="margin:0 0 10px">คำสั่งที่ประกาศแล้วและมีชื่อของท่าน แยกตามปีการศึกษา</p>
     <div class="ao-chips" id="mineYears"></div>
     <div class="ao-chips cats" id="mineCats"></div>
@@ -335,6 +336,7 @@ function renderMine(years){
   <h3>${esc(o.title)}</h3><small>${o.number?'คำสั่งที่ '+esc(o.number)+' · ':''}ประกาศ ${esc(thDate(o.announce_date))}${o.my_sections&&o.my_sections.length?' · หน้าที่: '+esc(o.my_sections.join(', ')):''}</small></button>`).join(''):'<div class="ao-empty">ยังไม่มีคำสั่งที่มีชื่อของท่าน</div>';
 }
 $('mineYears').addEventListener('click',e=>{const b=e.target.closest('[data-y]');if(!b)return;mineYear=b.dataset.y;renderMine([...new Set(mineOrders.map(o=>o.academic_year||0))].sort((a,b)=>b-a));});
+$('mineBack').addEventListener('click',()=>go({}));
 $('mineCats').addEventListener('click',e=>{const b=e.target.closest('[data-cat]');if(!b)return;mineCat=b.dataset.cat;renderMine([...new Set(mineOrders.map(o=>o.academic_year||0))].sort((a,b)=>b-a));});
 $('mineList').addEventListener('click',e=>{const b=e.target.closest('[data-id]');if(b)go({order:b.dataset.id,from:'mine'});});
 $('q').addEventListener('input',renderList);
