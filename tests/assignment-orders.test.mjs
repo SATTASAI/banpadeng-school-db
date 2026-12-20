@@ -233,6 +233,7 @@ test('หมวดหมู่คำสั่ง: แอดมินจัดก
  assert.equal((await call(env,'/api/assignment-orders','POST',body(ids,{category_id:9999}),2)).status,400);
  // หน้าเว็บ: ช่องหมวด ชิปกรอง ปุ่มจัดการหมวด ปุ่มทำสำเนา · หน้าฝ่ายกรองตามหมวด
  const page=fs.readFileSync('public/assignment-orders.html','utf8');
+ assert.match(page,/\$\('mineBack'\)\.addEventListener\('click',\(\)=>go\(\{\}\)\)/,'หน้าคำสั่งของฉันมีปุ่มกลับหน้าสร้างคำสั่ง');
  for(const k of ['id="fCategory"','id="catChips"','id="mineCats"','id="catModal"','data-act="dup"','function copyContent','data-pending-key="orders"'])assert(page.includes(k),k);
  assert.match(fs.readFileSync('public/department.html','utf8'),/data-order-cat/);
 });
