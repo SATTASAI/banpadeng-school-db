@@ -427,8 +427,10 @@
     else if (home) home.style.display = "none";
   }
   var going = false;
-  // แยกองค์ประกอบบนจอทีละชิ้น ยืดเป็นเส้น (spaghettification) แล้วหมุนวนเข้าหลุมดำ · ชิ้นที่ใกล้ถูกดูดก่อน
+  // แยกองค์ประกอบบนจอ แล้วแตกแต่ละชิ้นเป็นเศษเล็ก ๆ (สำเนาที่ตัดด้วย clip-path) ยืดเป็นเส้น (spaghettification) หมุนวนเข้าหลุมดำ
+  // เศษที่ใกล้ถูกดูดก่อน · ชิ้นใหญ่แตกละเอียดกว่า (คำสั่งผู้ใช้ 20 ธ.ค. 2569)
   var SEL = "img,svg,video,canvas,button,input,select,textarea,h1,h2,h3,h4,h5,h6,p,li,td,th,label,a,[class*=card],[class*=btn],[class*=chip],[class*=badge],[class*=icon]";
+  var shards = [], hidden = [];
   function shatter(T) {
     var vw = innerWidth, vh = innerHeight, all = document.body.querySelectorAll(SEL), picked = [], anims = [];
     for (var i = 0; i < all.length && i < 2000 && picked.length < (desk.matches ? 90 : 40); i++) {
@@ -441,20 +443,59 @@
       picked.push({ el: el, r: r });
     }
     var far = Math.hypot(Math.max(cx, vw - cx), Math.max(cy, vh - cy)) || 1, dir = cx < vw / 2 ? -1 : 1;
-    picked.forEach(function (p) {
-      var ex = p.r.left + p.r.width / 2, ey = p.r.top + p.r.height / 2, vx = ex - cx, vy = ey - cy, d = Math.hypot(vx, vy), kf = [];
+    // จำนวนเศษทั้งหมด: มือถือจำกัดน้อยกว่า (หนักเครื่อง)
+    var budget = desk.matches ? 900 : 360, TILE = desk.matches ? 26 : 30, MAXG = desk.matches ? 8 : 6;
+    function fly(node, x0, y0, w, h, ox, oy, jit) {
+      // x0,y0 = มุมซ้ายบนของเศษบนจอ · ox,oy = ตำแหน่งเศษในชิ้นเดิม (ใช้กับ transform-origin)
+      var ex = x0 + w / 2, ey = y0 + h / 2, vx = ex - cx, vy = ey - cy, d = Math.hypot(vx, vy), kf = [];
+      var spin = (Math.random() * 2 - 1) * 240, kx = (Math.random() * 2 - 1) * jit, ky = (Math.random() * 2 - 1) * jit;
       for (var k = 0; k <= 8; k++) {
         var f = k / 8, rad = 1 - Math.pow(f, 1.6), th = dir * f * f * 2.6, c = Math.cos(th), s = Math.sin(th);
-        var px = cx + (vx * c - vy * s) * rad, py = cy + (vx * s + vy * c) * rad, phi = Math.atan2(py - cy, px - cx) * 180 / Math.PI;
+        // ช่วงต้น: เศษกระเด็นแยกออกจากกันเล็กน้อยก่อนถูกดูด
+        var burst = Math.sin(Math.min(1, f * 2.2) * Math.PI) * (1 - f);
+        var px = cx + (vx * c - vy * s) * rad + kx * burst, py = cy + (vx * s + vy * c) * rad + ky * burst, phi = Math.atan2(py - cy, px - cx) * 180 / Math.PI;
         var sc = Math.max(0.02, 1 - Math.pow(f, 1.3)), st = 1 + 2.4 * f * f;
         kf.push({
-          transform: "translate(" + (px - ex).toFixed(1) + "px," + (py - ey).toFixed(1) + "px) rotate(" + phi.toFixed(1) + "deg) scale(" + (sc * st).toFixed(3) + "," + (sc / st).toFixed(3) + ") rotate(" + (-phi + dir * f * 120).toFixed(1) + "deg)",
+          transform: "translate(" + (px - ex).toFixed(1) + "px," + (py - ey).toFixed(1) + "px) rotate(" + phi.toFixed(1) + "deg) scale(" + (sc * st).toFixed(3) + "," + (sc / st).toFixed(3) + ") rotate(" + (-phi + dir * f * 120 + spin * f).toFixed(1) + "deg)",
           opacity: f < 0.75 ? 1 : (1 - f) * 4,
-          filter: "brightness(" + (1 + f * 0.8).toFixed(2) + ") blur(" + (f * 1.5).toFixed(2) + "px)"
+          filter: "brightness(" + (1 + f * 0.8).toFixed(2) + ")"
         });
       }
-      var delay = Math.min(1, d / far) * T * 0.4;
-      try { anims.push(p.el.animate(kf, { duration: T - delay, delay: delay, easing: "cubic-bezier(.45,0,.85,.35)", fill: "forwards" })); } catch (e) {}
+      if (ox != null) node.style.transformOrigin = (ox + w / 2).toFixed(1) + "px " + (oy + h / 2).toFixed(1) + "px";
+      var delay = Math.min(1, d / far) * T * 0.4 + Math.random() * T * 0.06;
+      try { anims.push(node.animate(kf, { duration: Math.max(80, T - delay), delay: delay, easing: "cubic-bezier(.45,0,.85,.35)", fill: "forwards" })); } catch (e) {}
+    }
+    picked.forEach(function (p, idx) {
+      var r = p.r, el = p.el, tag = el.tagName;
+      var cols = Math.max(1, Math.min(MAXG, Math.round(r.width / TILE))), rows = Math.max(1, Math.min(MAXG, Math.round(r.height / TILE)));
+      // ยังเหลือชิ้นให้แตกต่อ: แบ่งงบที่เหลือให้ชิ้นที่ยังไม่ทำ
+      var left = picked.length - idx, share = Math.max(1, Math.floor(budget / left));
+      while (cols * rows > share && (cols > 1 || rows > 1)) { if (cols >= rows) cols--; else rows--; }
+      // canvas/video สำเนาไม่มีภาพ · ชิ้นเล็กมาก = ดูดทั้งชิ้นแบบเดิม
+      if (cols * rows < 2 || tag === "CANVAS" || tag === "VIDEO" || !el.parentNode) { fly(el, r.left, r.top, r.width, r.height, null, null, 0); return; }
+      budget -= cols * rows;
+      var cw = r.width / cols, ch = r.height / rows, made = 0;
+      for (var y = 0; y < rows; y++) for (var x = 0; x < cols; x++) {
+        var c;
+        try { c = el.cloneNode(true); } catch (e) { continue; }
+        if (c.removeAttribute) { c.removeAttribute("id"); c.setAttribute("aria-hidden", "true"); }
+        if (c.querySelectorAll) c.querySelectorAll("[id]").forEach(function (n) { n.removeAttribute("id"); });
+        var cs = c.style;
+        cs.position = "absolute"; cs.left = "0px"; cs.top = "0px"; cs.margin = "0"; cs.boxSizing = "border-box";
+        cs.width = r.width + "px"; cs.height = r.height + "px"; cs.pointerEvents = "none"; cs.transition = "none"; cs.animation = "none";
+        // ขอบเศษซ้อนกัน 0.5px กันเส้นรอยต่อ
+        var t = y * ch - 0.5, l = x * cw - 0.5, bt = r.height - (y + 1) * ch - 0.5, rt = r.width - (x + 1) * cw - 0.5;
+        cs.clipPath = cs.webkitClipPath = "inset(" + Math.max(0, t).toFixed(1) + "px " + Math.max(0, rt).toFixed(1) + "px " + Math.max(0, bt).toFixed(1) + "px " + Math.max(0, l).toFixed(1) + "px)";
+        el.parentNode.insertBefore(c, el);
+        shards.push(c);
+        // วางให้ตรงตำแหน่งเดิมบนจอ ไม่ว่ากล่องอ้างอิงตำแหน่งจะเป็นอะไร
+        var m = c.getBoundingClientRect();
+        cs.left = (r.left - m.left).toFixed(1) + "px"; cs.top = (r.top - m.top).toFixed(1) + "px";
+        fly(c, r.left + x * cw, r.top + y * ch, cw, ch, x * cw, y * ch, Math.min(26, 6 + Math.max(cw, ch) * 0.6));
+        made++;
+      }
+      if (made) { hidden.push([el, el.style.visibility]); el.style.visibility = "hidden"; }
+      else fly(el, r.left, r.top, r.width, r.height, null, null, 0);
     });
     return anims;
   }
@@ -515,6 +556,8 @@
     document.body.style.transform = document.body.style.filter = document.body.style.transition = "";
     document.body.style.transformOrigin = "";
     try { document.getAnimations().forEach(function (a) { if (a.effect && a.effect.target && a.effect.target.nodeType === 1 && a.effect.getKeyframes().length === 9) a.cancel(); }); } catch (err) {}
+    shards.forEach(function (c) { if (c.parentNode) c.parentNode.removeChild(c); }); shards = [];
+    hidden.forEach(function (h) { h[0].style.visibility = h[1]; }); hidden = [];
     var lf = document.getElementById("bpdWarpLens");
     if (lf && lf.ownerSVGElement) lf.ownerSVGElement.remove();
     document.documentElement.style.overflow = "";
