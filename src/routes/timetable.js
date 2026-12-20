@@ -325,17 +325,17 @@ async function coverage(env,date,teacherId,special=false){
   const {results:termRows}=await env.DB.prepare(`SELECT substitute_teacher_id AS id,COUNT(*) AS term_count,MAX(absence_date) AS last_date,
     SUM(CASE WHEN absence_date=? THEN 1 ELSE 0 END) AS day_count FROM substitute_assignments WHERE absence_date BETWEEN ? AND ? GROUP BY substitute_teacher_id`)
     .bind(date,term.start_date,term.end_date).all();
-  const termById=new Map(termRows.map(r=>[r.id,r]));
+  const termById=new Map(termRows.map(r=>[r.id,r]));const missed=await missedByTeacher(env,term);
   const withLoad=teachers.filter(t=>special||bands.has(t.id)||lessons.some(l=>gradeBand(l.grade_level)==='kindergarten')).map(t=>({...t,bands:[...(bands.get(t.id)||[])],week_count:loadById.get(t.id)?.week||0,month_count:loadById.get(t.id)?.month||0,
-    term_count:termById.get(t.id)?.term_count||0,day_count:termById.get(t.id)?.day_count||0,last_date:termById.get(t.id)?.last_date||null}))
-    .sort((a,b)=>a.term_count-b.term_count||a.month_count-b.month_count||a.week_count-b.week_count||String(a.full_name).localeCompare(String(b.full_name),'th'));
+    term_count:termById.get(t.id)?.term_count||0,day_count:termById.get(t.id)?.day_count||0,last_date:termById.get(t.id)?.last_date||null,missed_count:missed.get(t.id)||0}))
+    .sort((a,b)=>weightedTermLoad(a)-weightedTermLoad(b)||a.month_count-b.month_count||a.week_count-b.week_count||String(a.full_name).localeCompare(String(b.full_name),'th'));
   const result=lessons.map(l=>{const band=gradeBand(l.grade_level);return {...l,band,available_teachers:withLoad.filter(t=>special||((t.bands.includes(band)||band==='kindergarten'&&!t.bands.length)&&!unavailable.has(t.id)&&!busy.some(b=>b.id===t.id&&b.period===l.period))).map(t=>({...t,warning:[unavailable.has(t.id)?"มีใบลาหรือไม่ว่าง":"",busy.some(b=>b.id===t.id&&b.period===l.period)?"มีคาบสอนหรือสอนแทนแล้ว":""].filter(Boolean).join(" · ")}))};});
   // ข้อเสนอของระบบ: ทีละคาบ เลือกครูที่ (1) ถูกจัดในวันนั้นน้อยสุด รวมข้อเสนอก่อนหน้า (2) สอนแทนทั้งภาคเรียนน้อยสุด
   // (3) เดือน/สัปดาห์น้อยสุด (4) ไม่ได้สอนแทนนานสุด — ค่าเฉลี่ยจึงใกล้กันและไม่จัดคนเดิมซ้ำ ผู้จัดยอมรับหรือเลือกเองได้
   const extra=new Map();
   for(const l of result){
     if(special||l.assignment_id||!l.available_teachers.length){l.proposed_teacher_id=null;continue;}
-    const score=t=>[(t.day_count||0)+(extra.get(t.id)||0),t.term_count+(extra.get(t.id)||0),t.month_count,t.week_count];
+    const score=t=>[(t.day_count||0)+(extra.get(t.id)||0),weightedTermLoad(t,extra.get(t.id)||0),t.month_count,t.week_count];
     const pick=[...l.available_teachers].sort((a,b)=>{const x=score(a),y=score(b);for(let i=0;i<x.length;i++)if(x[i]!==y[i])return x[i]-y[i];
       return String(a.last_date||'').localeCompare(String(b.last_date||''))||String(a.full_name).localeCompare(String(b.full_name),'th');})[0];
     l.proposed_teacher_id=pick.id;extra.set(pick.id,(extra.get(pick.id)||0)+1);
@@ -343,6 +343,13 @@ async function coverage(env,date,teacherId,special=false){
   return reply({term,date,teacher_id:teacherId,load:{week:load.week,month:load.month},time_slots:(await loadStructure(env,term.id)).structure.times,lessons:result});
 }
 // ช่วงชั้น: อนุบาล / ป.1-3 / ป.4-6
+// ครูที่ไม่อยู่บ่อย (ลาจริง/ลาอนุโลม/ไปราชการ — นับจากคาบที่คนอื่นสอนแทนให้ในภาคเรียนนี้) มีอัตราถูกจัดสอนแทนมากขึ้น
+// ไม่ใช่ชดใช้คาบจนครบ: ทุก 10 คาบที่ขาด = ถูกจัดเร็วขึ้นอีก 1 เท่า สูงสุด 3 เท่า
+export function substituteWeight(missed){const n=Math.max(0,Number(missed)||0);return Math.min(3,1+n/10);}
+export function weightedTermLoad(t,extra=0){return ((t.term_count||0)+extra)/substituteWeight(t.missed_count);}
+async function missedByTeacher(env,term){const {results}=await env.DB.prepare(`SELECT ab.teacher_id AS id,COUNT(*) AS n FROM substitute_assignments a
+  JOIN substitute_absences ab ON ab.id=a.absence_id WHERE a.absence_date BETWEEN ? AND ? GROUP BY ab.teacher_id`).bind(term.start_date,term.end_date).all();
+  return new Map(results.map(r=>[r.id,Number(r.n)||0]));}
 function gradeBand(grade){const s=String(grade||'');if(/^อ|อนุบาล/.test(s))return 'kindergarten';const n=Number((s.match(/\d+/)||[])[0]);
   return n>=1&&n<=3?'p1-3':n>=4&&n<=6?'p4-6':s;}
 async function assign(request,env,user){
@@ -410,15 +417,15 @@ async function dayContext(env,date,extras){
   const {results:termRows}=await env.DB.prepare(`SELECT substitute_teacher_id AS id,COUNT(*) AS term_count,MAX(absence_date) AS last_date,
     SUM(CASE WHEN absence_date=? THEN 1 ELSE 0 END) AS day_count FROM substitute_assignments WHERE absence_date BETWEEN ? AND ? GROUP BY substitute_teacher_id`)
     .bind(date,term.start_date,term.end_date).all();
-  const termById=new Map(termRows.map(r=>[r.id,r]));
+  const termById=new Map(termRows.map(r=>[r.id,r]));const missed=await missedByTeacher(env,term);
   // ครูที่จัดสอนแทนได้: ครู/เจ้าหน้าที่ที่มีคาบในตารางสอน และไม่ได้อยู่ในรายชื่อครูที่ไม่อยู่
   const pool=people.filter(p=>bands.has(p.id)&&(p.role==null||p.role==='teacher'||p.role==='staff'||(p.role==='superadmin'&&p.personnel_type!=='executive'))&&!absent.has(p.id)).map(p=>({id:p.id,full_name:p.full_name,bands:[...bands.get(p.id)],
-    week_count:loadById.get(p.id)?.week||0,month_count:loadById.get(p.id)?.month||0,term_count:termById.get(p.id)?.term_count||0,day_count:termById.get(p.id)?.day_count||0,last_date:termById.get(p.id)?.last_date||null}));
+    week_count:loadById.get(p.id)?.week||0,month_count:loadById.get(p.id)?.month||0,term_count:termById.get(p.id)?.term_count||0,day_count:termById.get(p.id)?.day_count||0,last_date:termById.get(p.id)?.last_date||null,missed_count:missed.get(p.id)||0}));
   return {date,term,entries,absent,busy,pool};
 }
 function freeTeachers(ctx,lesson,taken){const band=gradeBand(lesson.grade_level);
   return ctx.pool.filter(t=>!ctx.busy.has(t.id+':'+lesson.period)&&!taken.has(t.id+':'+lesson.period)).map(t=>({...t,same_band:t.bands.includes(band)}))
-    .sort((a,b)=>Number(b.same_band)-Number(a.same_band)||a.term_count-b.term_count||a.month_count-b.month_count||a.week_count-b.week_count||String(a.full_name).localeCompare(String(b.full_name),'th'));}
+    .sort((a,b)=>Number(b.same_band)-Number(a.same_band)||weightedTermLoad(a)-weightedTermLoad(b)||a.month_count-b.month_count||a.week_count-b.week_count||String(a.full_name).localeCompare(String(b.full_name),'th'));}
 async function dayPlan(request,env){
   const body=await request.json().catch(()=>null);
   const ctx=await dayContext(env,body?.date,cleanExtras(body?.extras));if(ctx.error)return ctx.error;
@@ -431,7 +438,7 @@ async function dayPlan(request,env){
     if(l.assignment_id)continue;
     const free=freeTeachers(ctx,l,taken);
     const pickFrom=free.some(t=>t.same_band)?free.filter(t=>t.same_band):free;
-    const score=t=>[t.day_count+(extra.get(t.id)||0),t.term_count+(extra.get(t.id)||0),t.month_count,t.week_count];
+    const score=t=>[t.day_count+(extra.get(t.id)||0),weightedTermLoad(t,extra.get(t.id)||0),t.month_count,t.week_count];
     const pick=[...pickFrom].sort((a,b)=>{const x=score(a),y=score(b);for(let i=0;i<x.length;i++)if(x[i]!==y[i])return x[i]-y[i];
       return String(a.last_date||'').localeCompare(String(b.last_date||''))||String(a.full_name).localeCompare(String(b.full_name),'th');})[0];
     proposals.set(l.id,pick||null);
