@@ -29,6 +29,9 @@ body{--ao:#3949AB;--ao-deep:#25307a;--ao-soft:#eceefb;--ao-line:#c5cbef;--ao-gra
 .st-draft{background:#eceff3;color:#546170}.st-pending_deputy,.st-pending_director{background:#fff3d6;color:#8a5a00}.st-acknowledged{background:#e0f4ec;color:#187a55}.st-cancelled{background:#fdecec;color:#a33a3a}
 .ao-tag{display:inline-block;padding:2px 9px;border-radius:99px;font-size:12px;background:var(--ao-soft);color:var(--ao-deep);font-weight:600}
 .ao-tag.me{background:#e3f2fd;color:#0d5aa7}.ao-tag.todo{background:#ffebee;color:#b3261e}
+.ao-card.approved{position:relative;padding-right:118px}
+.ao-stamp{position:absolute;top:50%;right:12px;width:96px;height:96px;transform:translateY(-50%) rotate(-14deg);pointer-events:none;opacity:.88}
+@media (max-width:560px){.ao-card.approved{padding-right:16px;padding-top:56px}.ao-stamp{top:6px;right:8px;width:72px;height:72px;transform:rotate(-14deg)}}
 .ao-tag.cat{background:#f3e8ff;color:#6b21a8}.ao-tag.new{background:#e5383b;color:#fff}
 .ao-chips.cats{margin-top:-4px}.ao-chips.cats .ao-chip{font-size:12.5px}
 .ao-catrow{display:flex;gap:6px;align-items:center;margin-bottom:6px}.ao-catrow input{flex:1;min-width:0}.ao-catrow.off input{color:#999;text-decoration:line-through}.ao-catrow .btn{width:auto;padding:6px 10px}
@@ -273,6 +276,18 @@ const DEFAULTS={heading:'คำสั่งแต่งตั้งโรงเ�
  closing:'ให้ผู้ที่ได้รับการแต่งตั้งตามคำสั่งนี้ ปฏิบัติหน้าที่ที่ได้รับมอบหมายอย่างเต็มความสามารถให้บรรลุวัตถุประสงค์ของงาน และบังเกิดผลดีต่อทางราชการต่อไป หากมีภารกิจใดไม่สามารถปฏิบัติได้ให้ปรึกษาประธานกรรมการอำนวยการด่วน',
  effective:'ทั้งนี้ ตั้งแต่บัดนี้เป็นต้นไป',announce_label:'ประกาศ ณ วันที่'};
 let meta=null,people=new Map(),byName=new Map(),orders=[],filter='all',me=null,doc=null,current=null,dirty=false,catFilter='';
+// ตรา APPROVED (วาดเอง) บนการ์ดคำสั่งของฉันเมื่อ ผอ. รับทราบแล้ว · ขอบหยาบแบบหมึกปั๊มด้วย feTurbulence
+const APPROVED_STAMP=`<svg class="ao-stamp" viewBox="0 0 200 200" role="img" aria-label="APPROVED · ผอ. รับทราบแล้ว"><title>ผอ. รับทราบแล้ว</title>
+ <defs><filter id="aoInk" x="-10%" y="-10%" width="120%" height="120%"><feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="2" seed="7" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="2.5"/>
+ <feComponentTransfer><feFuncA type="discrete" tableValues="0 1 1 1 1 1 1 1 1 0.7"/></feComponentTransfer></filter>
+ <path id="aoArcTop" d="M30,100 A70,70 0 0 1 170,100"/><path id="aoArcBot" d="M40,100 A60,60 0 0 0 160,100"/></defs>
+ <g filter="url(#aoInk)" fill="#c62828" stroke="#c62828">
+  <circle cx="100" cy="100" r="92" fill="none" stroke-width="7"/><circle cx="100" cy="100" r="62" fill="none" stroke-width="4"/>
+  <text font-family="Arial Black,Arial,sans-serif" font-weight="900" font-size="18" letter-spacing="2" stroke="none"><textPath href="#aoArcTop" startOffset="50%" text-anchor="middle">★ APPROVED ★</textPath></text>
+  <text font-family="Tahoma,Sarabun,sans-serif" font-weight="700" font-size="16" stroke="none" dy="15"><textPath href="#aoArcBot" startOffset="50%" text-anchor="middle">ผอ. รับทราบแล้ว</textPath></text>
+  <rect x="8" y="80" width="184" height="40" rx="3" stroke="none"/><rect x="13" y="85" width="174" height="30" rx="2" fill="none" stroke="#fff" stroke-width="2"/>
+  <text x="100" y="109" text-anchor="middle" font-family="Arial Black,Arial,sans-serif" font-weight="900" font-size="25" letter-spacing="1.5" fill="#fff" stroke="none">APPROVED</text>
+ </g></svg>`;
 // หมวดหมู่: ชิปกรองจากคำสั่งที่มีอยู่ (เรียงตามลำดับหมวด) · '' = ทุกหมวด · '0' = ไม่ระบุหมวด
 const catKey=o=>String(o.category_id||0);
 function catChipsHtml(list,active){
@@ -332,7 +347,7 @@ function renderMine(years){
  if(mineCat&&!inYear.some(o=>catKey(o)===mineCat))mineCat='';
  $('mineCats').innerHTML=catChipsHtml(inYear,mineCat);
  const list=inYear.filter(o=>!mineCat||catKey(o)===mineCat);
- $('mineList').innerHTML=list.length?list.map(o=>`<button class="ao-card" type="button" data-id="${o.id}"><div class="ao-tags">${o.waiting?'<span class="ao-tag todo">รอประกาศ</span>':''}${o.unseen?'<span class="ao-tag new">ใหม่ · ยังไม่ได้เปิดดู</span>':''}${catTag(o)}${o.department_label?`<span class="ao-tag">${esc(o.department_label)}</span>`:''}${o.project_name?`<span class="ao-tag">โครงการ: ${esc(o.project_name)}</span>`:''}</div>
+ $('mineList').innerHTML=list.length?list.map(o=>`<button class="ao-card${o.director_approved?' approved':''}" type="button" data-id="${o.id}">${o.director_approved?APPROVED_STAMP:''}<div class="ao-tags">${o.waiting?'<span class="ao-tag todo">รอประกาศ</span>':''}${o.unseen?'<span class="ao-tag new">ใหม่ · ยังไม่ได้เปิดดู</span>':''}${catTag(o)}${o.department_label?`<span class="ao-tag">${esc(o.department_label)}</span>`:''}${o.project_name?`<span class="ao-tag">โครงการ: ${esc(o.project_name)}</span>`:''}</div>
   <h3>${esc(o.title)}</h3><small>${o.number?'คำสั่งที่ '+esc(o.number)+' · ':''}${o.waiting?'ส่งเมื่อ '+esc(thDate(String(o.submitted_at||'').slice(0,10))):'ประกาศ '+esc(thDate(o.announce_date))}${o.my_sections&&o.my_sections.length?' · หน้าที่: '+esc(o.my_sections.join(', ')):''}</small></button>`).join(''):'<div class="ao-empty">ยังไม่มีคำสั่งที่มีชื่อของท่าน</div>';
 }
 $('mineYears').addEventListener('click',e=>{const b=e.target.closest('[data-y]');if(!b)return;mineYear=b.dataset.y;renderMine([...new Set(mineOrders.map(o=>o.academic_year||0))].sort((a,b)=>b-a));});
