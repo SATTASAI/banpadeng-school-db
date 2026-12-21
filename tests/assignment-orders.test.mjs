@@ -348,3 +348,19 @@ test('คำสั่งของฉัน: แสดงคำสั่งขั
  assert.equal((await (await call(env,'/api/assignment-orders/archive?department=general','GET',undefined,1)).json()).orders.length,0,'คลังฝ่ายยังแสดงเฉพาะที่ประกาศแล้ว');
  assert.match(fs.readFileSync('public/assignment-orders.html','utf8'),/o\.waiting\?'<span class="ao-tag todo">รอประกาศ<\/span>'/);
 });
+
+test('ตรา APPROVED บนการ์ดคำสั่งของฉัน: เมื่อ ผอ. รับทราบ (รอง ผอ./แอดมินรับทราบไม่นับ) · คำสั่งขั้นตอนเดิมที่ ผอ. รับทราบแล้วนับด้วย',async()=>{
+ const {env,ids}=await seed();
+ const a=(await (await call(env,'/api/assignment-orders','POST',{...body(ids,{title:'ก'}),submit:true},2)).json()).id;
+ const b=(await (await call(env,'/api/assignment-orders','POST',{...body(ids,{title:'ข'}),submit:true},2)).json()).id;
+ const legacy=(await (await call(env,'/api/assignment-orders','POST',{...body(ids,{title:'ค'}),submit:true},2)).json()).id;
+ env.raw.prepare(`UPDATE assignment_orders SET director_by=5, director_at='2026-12-18 09:00:00' WHERE id=?`).run(legacy);
+ const flags=async()=>Object.fromEntries((await (await call(env,'/api/assignment-orders/mine','GET',undefined,3)).json()).orders.map(o=>[o.id,o.director_approved]));
+ assert.deepEqual(await flags(),{[a]:false,[b]:false,[legacy]:true});
+ await call(env,`/api/assignment-orders/${a}/exec-ack`,'POST',{},4);await call(env,`/api/assignment-orders/${b}/exec-ack`,'POST',{},1);
+ assert.deepEqual(await flags(),{[a]:false,[b]:false,[legacy]:true},'รอง ผอ./แอดมินรับทราบยังไม่ติดตรา');
+ await call(env,`/api/assignment-orders/${a}/exec-ack`,'POST',{},5);
+ assert.deepEqual(await flags(),{[a]:true,[b]:false,[legacy]:true});
+ const page=fs.readFileSync('public/assignment-orders.html','utf8');
+ assert.match(page,/o\.director_approved\?APPROVED_STAMP:''/);assert.match(page,/const APPROVED_STAMP=`<svg class="ao-stamp"/);
+});

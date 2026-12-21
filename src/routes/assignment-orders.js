@@ -421,6 +421,10 @@ async function myOrders(env, user) {
   const ids = await myPersonnelIds(env, user);
   if (!ids.length) return json({ orders: [] });
   const unseen = await unseenOrderIds(env, user);
+  // ตรา APPROVED บนการ์ด: ผอ. กดรับทราบในเมนูรับทราบคำสั่งแล้ว หรือคำสั่งขั้นตอนเดิมที่ ผอ. รับทราบแล้ว (director_at) — ผู้ใช้กำหนด 21 ธ.ค. 2569
+  const dirIds = (await directorInfo(env)).user_ids;
+  const approved = new Set(dirIds.length ? (await env.DB.prepare(`SELECT DISTINCT order_id FROM assignment_order_exec_acks WHERE user_id IN (${dirIds.map(() => "?").join(",")})`)
+    .bind(...dirIds).all().catch(() => ({ results: [] }))).results.map((r) => Number(r.order_id)) : []);
   const { results } = await env.DB.prepare(`${SELECT.replace("SELECT o.*,", "SELECT o.*, mine.my_sections,")} JOIN (SELECT order_id, GROUP_CONCAT(sections, '|') AS my_sections FROM assignment_order_members
       WHERE personnel_id IN (${ids.map(() => "?").join(",")}) GROUP BY order_id) mine ON mine.order_id = o.id
     WHERE o.deleted_at IS NULL AND o.status IN ('acknowledged','pending_director','pending_deputy') ORDER BY COALESCE(o.director_at, o.submitted_at) DESC LIMIT 500`).bind(...ids).all();
@@ -429,7 +433,8 @@ async function myOrders(env, user) {
     const secs = [];
     for (const part of String(r.my_sections || "").split("|")) { try { for (const s of JSON.parse(part || "[]")) if (!secs.includes(s)) secs.push(s); } catch { /* ข้าม */ } }
     // คำสั่งที่ส่งตามขั้นตอนเดิม (รอ ผอ./รอง ผอ. รับทราบ) ยังไม่ประกาศ → แสดงพร้อมป้าย "รอประกาศ" (ผู้ใช้กำหนด 21 ธ.ค. 2569)
-    return archiveItem(r, years, { my_sections: secs, unseen: unseen.has(Number(r.id)), waiting: r.status !== "acknowledged", submitted_at: r.submitted_at });
+    return archiveItem(r, years, { my_sections: secs, unseen: unseen.has(Number(r.id)), waiting: r.status !== "acknowledged", submitted_at: r.submitted_at,
+      director_approved: r.status === "acknowledged" && (approved.has(Number(r.id)) || !!r.director_at) });
   }).sort(byNewest) });
 }
 
