@@ -229,11 +229,11 @@ async function rights(env, user, row, ctx) {
   const own = Number(row.created_by) === Number(user.id), admin = isAdmin(user);
   const isDir = director.user_ids.includes(Number(user.id));
   const assigned = !!ctx.assigned?.has(Number(row.id));
-  // เห็นเฉพาะคำสั่งที่ตนสร้าง (ผู้มีชื่อในคำสั่งเห็นเมื่อ ผอ. รับทราบแล้ว · คลังฝ่าย/โครงการเห็นเมื่อรับทราบแล้ว) · แอดมินเห็นทั้งหมด (แก้ไข/ดูแลได้)
+  // เห็นเฉพาะคำสั่งที่ตนสร้าง (ผู้มีชื่อในคำสั่งเห็นเมื่อประกาศแล้ว หรือคำสั่งขั้นตอนเดิมที่รอ ผอ./รอง ผอ. รับทราบ · คลังฝ่าย/โครงการเห็นเมื่อรับทราบแล้ว) · แอดมินเห็นทั้งหมด (แก้ไข/ดูแลได้)
   // รอง ผอ.ฝ่าย / ผอ. เห็นเฉพาะคำสั่งที่รอตนรับทราบอยู่
   const waiting = row.status === "pending_director" || row.status === "pending_deputy";
   // หน้ารายการคำสั่ง (listOnly) ยังแสดงเฉพาะคำสั่งที่ตนสร้าง — ผู้มีชื่อดูได้ที่ "คำสั่งของฉัน"
-  const view = own || admin || (waiting && isDir) || (!ctx.listOnly && row.status === "acknowledged" && (assigned || !!ctx.archive || !!ctx.exec));
+  const view = own || admin || (waiting && isDir) || (!ctx.listOnly && ((row.status === "acknowledged" && (assigned || !!ctx.archive || !!ctx.exec)) || (waiting && assigned)));
   return {
     view,
     edit: (own || admin) && row.status !== "cancelled",
@@ -423,12 +423,13 @@ async function myOrders(env, user) {
   const unseen = await unseenOrderIds(env, user);
   const { results } = await env.DB.prepare(`${SELECT.replace("SELECT o.*,", "SELECT o.*, mine.my_sections,")} JOIN (SELECT order_id, GROUP_CONCAT(sections, '|') AS my_sections FROM assignment_order_members
       WHERE personnel_id IN (${ids.map(() => "?").join(",")}) GROUP BY order_id) mine ON mine.order_id = o.id
-    WHERE o.deleted_at IS NULL AND o.status = 'acknowledged' ORDER BY COALESCE(o.director_at, o.submitted_at) DESC LIMIT 500`).bind(...ids).all();
+    WHERE o.deleted_at IS NULL AND o.status IN ('acknowledged','pending_director','pending_deputy') ORDER BY COALESCE(o.director_at, o.submitted_at) DESC LIMIT 500`).bind(...ids).all();
   const years = await academicYears(env);
   return json({ orders: results.map((r) => {
     const secs = [];
     for (const part of String(r.my_sections || "").split("|")) { try { for (const s of JSON.parse(part || "[]")) if (!secs.includes(s)) secs.push(s); } catch { /* ข้าม */ } }
-    return archiveItem(r, years, { my_sections: secs, unseen: unseen.has(Number(r.id)) });
+    // คำสั่งที่ส่งตามขั้นตอนเดิม (รอ ผอ./รอง ผอ. รับทราบ) ยังไม่ประกาศ → แสดงพร้อมป้าย "รอประกาศ" (ผู้ใช้กำหนด 21 ธ.ค. 2569)
+    return archiveItem(r, years, { my_sections: secs, unseen: unseen.has(Number(r.id)), waiting: r.status !== "acknowledged", submitted_at: r.submitted_at });
   }).sort(byNewest) });
 }
 

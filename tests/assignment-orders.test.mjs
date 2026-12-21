@@ -331,3 +331,20 @@ test('รับทราบคำสั่ง (ฝ่ายบริหาร): 
  const page=fs.readFileSync('public/assignment-orders.html','utf8');
  for(const k of ['id="execView"','data-act="exack"',"if(p.get('exec'))"])assert(page.includes(k),k);
 });
+
+test('คำสั่งของฉัน: แสดงคำสั่งขั้นตอนเดิมที่รอ ผอ./รอง ผอ. รับทราบ พร้อมป้ายรอประกาศ · ร่างและยกเลิกไม่แสดง',async()=>{
+ const {env,ids}=await seed();
+ const wait=(await (await call(env,'/api/assignment-orders','POST',body(ids,{title:'รอประกาศ'}),2)).json()).id;
+ const draft=(await (await call(env,'/api/assignment-orders','POST',body(ids,{title:'ร่าง'}),2)).json()).id;
+ const cancelled=(await (await call(env,'/api/assignment-orders','POST',body(ids,{title:'ยกเลิก'}),2)).json()).id;
+ env.raw.prepare(`UPDATE assignment_orders SET status='pending_director', submitted_at='2026-12-19 01:34:09' WHERE id=?`).run(wait);
+ env.raw.prepare(`UPDATE assignment_orders SET status='cancelled' WHERE id=?`).run(cancelled);
+ const mine=(await (await call(env,'/api/assignment-orders/mine','GET',undefined,3)).json()).orders;
+ assert.deepEqual(mine.map(o=>o.id),[wait]);assert.equal(mine[0].waiting,true);assert.equal(mine[0].submitted_at,'2026-12-19 01:34:09');
+ const d=await call(env,`/api/assignment-orders/${wait}`,'GET',undefined,3);assert.equal(d.status,200,'ผู้มีชื่อเปิดดูคำสั่งที่รอประกาศได้');
+ assert.equal((await d.json()).order.can_edit,false);
+ assert.equal((await call(env,`/api/assignment-orders/${draft}`,'GET',undefined,3)).status,403,'ร่างยังดูไม่ได้');
+ assert.equal((await (await call(env,'/api/pending-work','GET',undefined,3)).json()).items.find(i=>i.key==='orders')?.count||0,0,'ยังไม่ขึ้นจุดแดงจนกว่าจะประกาศ');
+ assert.equal((await (await call(env,'/api/assignment-orders/archive?department=general','GET',undefined,1)).json()).orders.length,0,'คลังฝ่ายยังแสดงเฉพาะที่ประกาศแล้ว');
+ assert.match(fs.readFileSync('public/assignment-orders.html','utf8'),/o\.waiting\?'<span class="ao-tag todo">รอประกาศ<\/span>'/);
+});
