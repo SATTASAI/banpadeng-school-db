@@ -362,5 +362,6 @@ test('ตรา APPROVED บนการ์ดคำสั่งของฉั�
  await call(env,`/api/assignment-orders/${a}/exec-ack`,'POST',{},5);
  assert.deepEqual(await flags(),{[a]:true,[b]:false,[legacy]:true});
  const page=fs.readFileSync('public/assignment-orders.html','utf8');
- assert.match(page,/o\.director_approved\?APPROVED_STAMP:PENDING_STAMP/);assert.match(page,/const APPROVED_STAMP=stampSvg\(/);assert.match(page,/const PENDING_STAMP=stampSvg\('P','#e07b00','★ PENDING ★','รอรับทราบ'/);
+ assert.match(page,/o\.director_approved\?APPROVED_STAMP:PENDING_STAMP/);assert.match(page,/const APPROVED_STAMP='<img class="ao-stamp" src="\/images\/stamp-approved\.webp"/);assert.match(page,/const PENDING_STAMP='<img class="ao-stamp" src="\/images\/stamp-pending\.webp"/);
+ for(const f of ['stamp-approved','stamp-pending'])assert(fs.statSync(`public/images/${f}.webp`).size>1000,f);
 });
