@@ -276,18 +276,20 @@ const DEFAULTS={heading:'คำสั่งแต่งตั้งโรงเ�
  closing:'ให้ผู้ที่ได้รับการแต่งตั้งตามคำสั่งนี้ ปฏิบัติหน้าที่ที่ได้รับมอบหมายอย่างเต็มความสามารถให้บรรลุวัตถุประสงค์ของงาน และบังเกิดผลดีต่อทางราชการต่อไป หากมีภารกิจใดไม่สามารถปฏิบัติได้ให้ปรึกษาประธานกรรมการอำนวยการด่วน',
  effective:'ทั้งนี้ ตั้งแต่บัดนี้เป็นต้นไป',announce_label:'ประกาศ ณ วันที่'};
 let meta=null,people=new Map(),byName=new Map(),orders=[],filter='all',me=null,doc=null,current=null,dirty=false,catFilter='';
-// ตรา APPROVED (วาดเอง) บนการ์ดคำสั่งของฉันเมื่อ ผอ. รับทราบแล้ว · ขอบหยาบแบบหมึกปั๊มด้วย feTurbulence
-const APPROVED_STAMP=`<svg class="ao-stamp" viewBox="0 0 200 200" role="img" aria-label="APPROVED · ผอ. รับทราบแล้ว"><title>ผอ. รับทราบแล้ว</title>
- <defs><filter id="aoInk" x="-10%" y="-10%" width="120%" height="120%"><feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="2" seed="7" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="2.5"/>
+// ตราบนการ์ดคำสั่งของฉัน (วาดเอง): APPROVED สีแดงเมื่อ ผอ. รับทราบแล้ว · รอรับทราบ สีส้มเมื่อ ผอ. ยังไม่รับทราบ · ขอบหยาบแบบหมึกปั๊มด้วย feTurbulence
+function stampSvg(id,color,arcTop,band,bandSize,arcBottom,label){return `<svg class="ao-stamp" viewBox="0 0 200 200" role="img" aria-label="${label}"><title>${label}</title>
+ <defs><filter id="aoInk${id}" x="-10%" y="-10%" width="120%" height="120%"><feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="2" seed="7" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="2.5"/>
  <feComponentTransfer><feFuncA type="discrete" tableValues="0 1 1 1 1 1 1 1 1 0.7"/></feComponentTransfer></filter>
- <path id="aoArcTop" d="M30,100 A70,70 0 0 1 170,100"/><path id="aoArcBot" d="M40,100 A60,60 0 0 0 160,100"/></defs>
- <g filter="url(#aoInk)" fill="#c62828" stroke="#c62828">
+ <path id="aoArcTop${id}" d="M30,100 A70,70 0 0 1 170,100"/><path id="aoArcBot${id}" d="M40,100 A60,60 0 0 0 160,100"/></defs>
+ <g filter="url(#aoInk${id})" fill="${color}" stroke="${color}">
   <circle cx="100" cy="100" r="92" fill="none" stroke-width="7"/><circle cx="100" cy="100" r="62" fill="none" stroke-width="4"/>
-  <text font-family="Arial Black,Arial,sans-serif" font-weight="900" font-size="18" letter-spacing="2" stroke="none"><textPath href="#aoArcTop" startOffset="50%" text-anchor="middle">★ APPROVED ★</textPath></text>
-  <text font-family="Tahoma,Sarabun,sans-serif" font-weight="700" font-size="16" stroke="none" dy="15"><textPath href="#aoArcBot" startOffset="50%" text-anchor="middle">ผอ. รับทราบแล้ว</textPath></text>
+  <text font-family="Arial Black,Arial,sans-serif" font-weight="900" font-size="18" letter-spacing="2" stroke="none"><textPath href="#aoArcTop${id}" startOffset="50%" text-anchor="middle">${arcTop}</textPath></text>
+  <text font-family="Tahoma,Sarabun,sans-serif" font-weight="700" font-size="16" stroke="none" dy="15"><textPath href="#aoArcBot${id}" startOffset="50%" text-anchor="middle">${arcBottom}</textPath></text>
   <rect x="8" y="80" width="184" height="40" rx="3" stroke="none"/><rect x="13" y="85" width="174" height="30" rx="2" fill="none" stroke="#fff" stroke-width="2"/>
-  <text x="100" y="109" text-anchor="middle" font-family="Arial Black,Arial,sans-serif" font-weight="900" font-size="25" letter-spacing="1.5" fill="#fff" stroke="none">APPROVED</text>
- </g></svg>`;
+  <text x="100" y="${bandSize>24?109:108}" text-anchor="middle" font-family="Arial Black,Tahoma,Sarabun,sans-serif" font-weight="900" font-size="${bandSize}" letter-spacing="1.5" fill="#fff" stroke="none">${band}</text>
+ </g></svg>`;}
+const APPROVED_STAMP=stampSvg('A','#c62828','★ APPROVED ★','APPROVED',25,'ผอ. รับทราบแล้ว','APPROVED · ผอ. รับทราบแล้ว');
+const PENDING_STAMP=stampSvg('P','#e07b00','★ PENDING ★','รอรับทราบ',24,'รอ ผอ. รับทราบ','รอรับทราบ · ผอ. ยังไม่รับทราบ');
 // หมวดหมู่: ชิปกรองจากคำสั่งที่มีอยู่ (เรียงตามลำดับหมวด) · '' = ทุกหมวด · '0' = ไม่ระบุหมวด
 const catKey=o=>String(o.category_id||0);
 function catChipsHtml(list,active){
@@ -347,7 +349,7 @@ function renderMine(years){
  if(mineCat&&!inYear.some(o=>catKey(o)===mineCat))mineCat='';
  $('mineCats').innerHTML=catChipsHtml(inYear,mineCat);
  const list=inYear.filter(o=>!mineCat||catKey(o)===mineCat);
- $('mineList').innerHTML=list.length?list.map(o=>`<button class="ao-card${o.director_approved?' approved':''}" type="button" data-id="${o.id}">${o.director_approved?APPROVED_STAMP:''}<div class="ao-tags">${o.waiting?'<span class="ao-tag todo">รอประกาศ</span>':''}${o.unseen?'<span class="ao-tag new">ใหม่ · ยังไม่ได้เปิดดู</span>':''}${catTag(o)}${o.department_label?`<span class="ao-tag">${esc(o.department_label)}</span>`:''}${o.project_name?`<span class="ao-tag">โครงการ: ${esc(o.project_name)}</span>`:''}</div>
+ $('mineList').innerHTML=list.length?list.map(o=>`<button class="ao-card approved" type="button" data-id="${o.id}">${o.director_approved?APPROVED_STAMP:PENDING_STAMP}<div class="ao-tags">${o.waiting?'<span class="ao-tag todo">รอประกาศ</span>':''}${o.unseen?'<span class="ao-tag new">ใหม่ · ยังไม่ได้เปิดดู</span>':''}${catTag(o)}${o.department_label?`<span class="ao-tag">${esc(o.department_label)}</span>`:''}${o.project_name?`<span class="ao-tag">โครงการ: ${esc(o.project_name)}</span>`:''}</div>
   <h3>${esc(o.title)}</h3><small>${o.number?'คำสั่งที่ '+esc(o.number)+' · ':''}${o.waiting?'ส่งเมื่อ '+esc(thDate(String(o.submitted_at||'').slice(0,10))):'ประกาศ '+esc(thDate(o.announce_date))}${o.my_sections&&o.my_sections.length?' · หน้าที่: '+esc(o.my_sections.join(', ')):''}</small></button>`).join(''):'<div class="ao-empty">ยังไม่มีคำสั่งที่มีชื่อของท่าน</div>';
 }
 $('mineYears').addEventListener('click',e=>{const b=e.target.closest('[data-y]');if(!b)return;mineYear=b.dataset.y;renderMine([...new Set(mineOrders.map(o=>o.academic_year||0))].sort((a,b)=>b-a));});
