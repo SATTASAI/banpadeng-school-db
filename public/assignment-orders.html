@@ -30,8 +30,8 @@ body{--ao:#3949AB;--ao-deep:#25307a;--ao-soft:#eceefb;--ao-line:#c5cbef;--ao-gra
 .ao-tag{display:inline-block;padding:2px 9px;border-radius:99px;font-size:12px;background:var(--ao-soft);color:var(--ao-deep);font-weight:600}
 .ao-tag.me{background:#e3f2fd;color:#0d5aa7}.ao-tag.todo{background:#ffebee;color:#b3261e}
 .ao-card.approved{position:relative;padding-right:118px}
-.ao-stamp{position:absolute;top:50%;right:12px;width:96px;height:96px;transform:translateY(-50%) rotate(-14deg);pointer-events:none;opacity:.88}
-@media (max-width:560px){.ao-card.approved{padding-right:16px;padding-top:56px}.ao-stamp{top:6px;right:8px;width:72px;height:72px;transform:rotate(-14deg)}}
+.ao-stamp{position:absolute;top:50%;right:12px;width:96px;height:96px;transform:translateY(-50%);pointer-events:none;opacity:.92}
+@media (max-width:560px){.ao-card.approved{padding-right:16px;padding-top:56px}.ao-stamp{top:6px;right:8px;width:72px;height:72px;transform:none}}
 .ao-tag.cat{background:#f3e8ff;color:#6b21a8}.ao-tag.new{background:#e5383b;color:#fff}
 .ao-chips.cats{margin-top:-4px}.ao-chips.cats .ao-chip{font-size:12.5px}
 .ao-catrow{display:flex;gap:6px;align-items:center;margin-bottom:6px}.ao-catrow input{flex:1;min-width:0}.ao-catrow.off input{color:#999;text-decoration:line-through}.ao-catrow .btn{width:auto;padding:6px 10px}
@@ -276,20 +276,9 @@ const DEFAULTS={heading:'คำสั่งแต่งตั้งโรงเ�
  closing:'ให้ผู้ที่ได้รับการแต่งตั้งตามคำสั่งนี้ ปฏิบัติหน้าที่ที่ได้รับมอบหมายอย่างเต็มความสามารถให้บรรลุวัตถุประสงค์ของงาน และบังเกิดผลดีต่อทางราชการต่อไป หากมีภารกิจใดไม่สามารถปฏิบัติได้ให้ปรึกษาประธานกรรมการอำนวยการด่วน',
  effective:'ทั้งนี้ ตั้งแต่บัดนี้เป็นต้นไป',announce_label:'ประกาศ ณ วันที่'};
 let meta=null,people=new Map(),byName=new Map(),orders=[],filter='all',me=null,doc=null,current=null,dirty=false,catFilter='';
-// ตราบนการ์ดคำสั่งของฉัน (วาดเอง): APPROVED สีแดงเมื่อ ผอ. รับทราบแล้ว · รอรับทราบ สีส้มเมื่อ ผอ. ยังไม่รับทราบ · ขอบหยาบแบบหมึกปั๊มด้วย feTurbulence
-function stampSvg(id,color,arcTop,band,bandSize,arcBottom,label){return `<svg class="ao-stamp" viewBox="0 0 200 200" role="img" aria-label="${label}"><title>${label}</title>
- <defs><filter id="aoInk${id}" x="-10%" y="-10%" width="120%" height="120%"><feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="2" seed="7" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="2.5"/>
- <feComponentTransfer><feFuncA type="discrete" tableValues="0 1 1 1 1 1 1 1 1 0.7"/></feComponentTransfer></filter>
- <path id="aoArcTop${id}" d="M30,100 A70,70 0 0 1 170,100"/><path id="aoArcBot${id}" d="M40,100 A60,60 0 0 0 160,100"/></defs>
- <g filter="url(#aoInk${id})" fill="${color}" stroke="${color}">
-  <circle cx="100" cy="100" r="92" fill="none" stroke-width="7"/><circle cx="100" cy="100" r="62" fill="none" stroke-width="4"/>
-  <text font-family="Arial Black,Arial,sans-serif" font-weight="900" font-size="18" letter-spacing="2" stroke="none"><textPath href="#aoArcTop${id}" startOffset="50%" text-anchor="middle">${arcTop}</textPath></text>
-  <text font-family="Tahoma,Sarabun,sans-serif" font-weight="700" font-size="16" stroke="none" dy="15"><textPath href="#aoArcBot${id}" startOffset="50%" text-anchor="middle">${arcBottom}</textPath></text>
-  <rect x="8" y="80" width="184" height="40" rx="3" stroke="none"/><rect x="13" y="85" width="174" height="30" rx="2" fill="none" stroke="#fff" stroke-width="2"/>
-  <text x="100" y="${bandSize>24?109:108}" text-anchor="middle" font-family="Arial Black,Tahoma,Sarabun,sans-serif" font-weight="900" font-size="${bandSize}" letter-spacing="1.5" fill="#fff" stroke="none">${band}</text>
- </g></svg>`;}
-const APPROVED_STAMP=stampSvg('A','#c62828','★ APPROVED ★','APPROVED',25,'ผอ. รับทราบแล้ว','APPROVED · ผอ. รับทราบแล้ว');
-const PENDING_STAMP=stampSvg('P','#e07b00','★ PENDING ★','รอรับทราบ',24,'รอ ผอ. รับทราบ','รอรับทราบ · ผอ. ยังไม่รับทราบ');
+// ตราบนการ์ดคำสั่งของฉัน (ไฟล์ภาพจากผู้ใช้ 21 ธ.ค. 2569): APPROVED สีแดงเมื่อ ผอ. รับทราบแล้ว · PENDING สีทองเมื่อ ผอ. ยังไม่รับทราบ
+const APPROVED_STAMP='<img class="ao-stamp" src="/images/stamp-approved.webp" alt="APPROVED · ผอ. รับทราบแล้ว" title="ผอ. รับทราบแล้ว" width="96" height="96" decoding="async">';
+const PENDING_STAMP='<img class="ao-stamp" src="/images/stamp-pending.webp" alt="PENDING · รอ ผอ. รับทราบ" title="รอ ผอ. รับทราบ" width="96" height="96" decoding="async">';
 // หมวดหมู่: ชิปกรองจากคำสั่งที่มีอยู่ (เรียงตามลำดับหมวด) · '' = ทุกหมวด · '0' = ไม่ระบุหมวด
 const catKey=o=>String(o.category_id||0);
 function catChipsHtml(list,active){
