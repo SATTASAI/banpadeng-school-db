@@ -23,6 +23,7 @@ import {handleLessonPlansRoute} from './routes/lesson-plans.js';
 import {handleEbooksRoute} from './routes/ebooks.js';
 import {handleProjectFilesRoute} from './routes/project-files.js';
 import {handleActivitySsoRoute} from './routes/activity-sso.js';
+import {handleSurveyRoute,surveyMailQueue} from './survey/routes.js';
 import {handleTeachingMediaSsoRoute} from './routes/teachingmedia-sso.js';
 import {handlePublicServiceSsoRoute} from './routes/publicservice-sso.js';
 import {handleGradesSsoRoute} from './routes/grades-sso.js';
@@ -4246,6 +4247,10 @@ const app = {
       if (vendorResponse) return vendorResponse;
       if (pathname === "/api/admin/view-as" || pathname === "/api/admin/view-as/candidates") return await handleViewAsRoute(request, env, pathname, method);
 
+      // แบบประเมินและเกียรติบัตร (src/survey) — /f/<ลิงก์> และ /c/<รหัส> เปิดได้โดยไม่ต้องล็อกอิน
+      const surveyResponse = await handleSurveyRoute(request, env, context, pathname, method);
+      if (surveyResponse) return surveyResponse;
+
       // The independent evaluatesystem Worker owns evaluation screens and mutations.
       if (["/evaluate","/evaluate.html"].includes(pathname)) return Response.redirect(EVALUATION_ORIGIN+"/evaluate",302);
       if (["/evaluation-connect","/evaluation-connect.html","/api/evaluation-link/authorize"].includes(pathname)) {
@@ -4659,7 +4664,7 @@ const app = {
 
 // หลังมีการบันทึกข้อมูลสำเร็จ ส่งแจ้งเตือนมือถือ (Web Push) ที่เกิดใหม่ทันทีโดยไม่ทำให้คำขอช้าลง
 // (Cron ทุก 2 นาทีเก็บตกที่เหลือ)
-const PUSH_FEED_SKIP = /^\/api\/(auth\/|evaluation\/|evaluation-link\/|notifications\/read)/;
+const PUSH_FEED_SKIP = /^\/api\/(auth\/|survey\/|evaluation\/|evaluation-link\/|notifications\/read)/;
 // ประตูมิติกลับ portal (เฉพาะ PC): ใส่ /js/portal-warp.js ท้าย <body> ของทุกหน้า HTML (office + ทะเบียนย้าย /dmcreport/)
 // ตัวสคริปต์ตัดสินเองว่าแสดงไหม (จอกว้าง+เมาส์, ไม่อยู่ในกรอบ, ไม่ใช่หน้า portal/ล็อกอิน/ฟอร์มสาธารณะ) · คำสั่งผู้ใช้ 8 ธ.ค. 2569
 // Cloudflare เสิร์ฟหน้า .html แบบไม่มีนามสกุล (/portal.html → /portal) จึงต้องรับทั้งสองแบบ
@@ -4667,7 +4672,7 @@ const WARP_SKIP = /^\/(?:(?:portal|login|logout|transfer-notice|privacy)(?:\.htm
 export function withPortalWarp(request, response) {
   if (typeof HTMLRewriter === "undefined" || request.method !== "GET") return response;
   const { pathname } = new URL(request.url);
-  if (pathname.startsWith("/api/") || WARP_SKIP.test(pathname)) return response;
+  if (pathname.startsWith("/api/") || WARP_SKIP.test(pathname) || /^\/(f\/|c\/|survey\/)/.test(pathname)) return response;
   if (!(response.headers.get("Content-Type") || "").includes("text/html")) return response;
   return new HTMLRewriter().on("body", { element(el) { el.append('<script src="/js/portal-warp.js" defer></script>', { html: true }); } }).transform(response);
 }
@@ -4696,5 +4701,7 @@ export default {
     context.waitUntil(trackingReminders(env).catch((error) => console.error("student tracking reminders", error?.message)));
     // ทุกวันอาทิตย์ 18:00: แจ้งกิจกรรม/วันหยุดของสัปดาห์ถัดไปให้ครู
     context.waitUntil(weeklyCalendarPush(env).catch((error) => console.error("weekly calendar push", error?.message)));
+    // แบบประเมิน: ส่งเกียรติบัตรทางอีเมลที่ค้างในคิว
+    context.waitUntil(surveyMailQueue(env).catch((error) => console.error("survey mail", error?.message)));
   },
 };
