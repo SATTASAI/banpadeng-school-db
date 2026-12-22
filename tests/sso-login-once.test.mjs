@@ -17,7 +17,7 @@ test("grades-sso ตอบเฉพาะ GET /api/grades-sso", async () => {
 });
 
 test("SSO ทุกระบบส่งผู้ที่ยังไม่ล็อกอินไปหน้า login (ไม่ใช่หน้าแรกของระบบปลายทาง)", () => {
-  for (const f of ["activity-sso", "teachingmedia-sso", "publicservice-sso", "grades-sso"]) {
+  for (const f of ["activity-sso", "teachingmedia-sso", "publicservice-sso", "grades-sso", "forms-sso"]) {
     const src = readFileSync(new URL(`../src/routes/${f}.js`, import.meta.url), "utf8");
     assert.match(src, /if \(!user\) return ssoLoginRedirect\(request\)/, f);
   }
@@ -25,7 +25,7 @@ test("SSO ทุกระบบส่งผู้ที่ยังไม่ล�
 
 test("หน้า login รับ next เฉพาะเส้นทาง SSO ที่กำหนด และหน้าแรกมีหน้ารวมระบบ", () => {
   const login = readFileSync(new URL("../public/login.html", import.meta.url), "utf8");
-  for (const p of ["/api/grades-sso", "/api/publicservice-sso", "/api/activity-sso", "/api/teachingmedia-sso"]) assert.ok(login.includes(`'${p}'`), p);
+  for (const p of ["/api/grades-sso", "/api/publicservice-sso", "/api/activity-sso", "/api/teachingmedia-sso", "/api/forms-sso"]) assert.ok(login.includes(`'${p}'`), p);
   const dash = readFileSync(new URL("../public/dashboard.html", import.meta.url), "utf8");
   assert.doesNotMatch(dash, /id="appHub"/); // การ์ดระบบย้ายไปหน้า portal แล้ว
   // ปุ่มระบบแยก 4 ปุ่ม (ผลการเรียน/ภาพกิจกรรม/ธนาคาร/ศิลปหัตถกรรม) เอาออกจากเมนูข้างแล้ว — เปิดจากหน้า portal แทน

@@ -23,6 +23,7 @@ import {handleLessonPlansRoute} from './routes/lesson-plans.js';
 import {handleEbooksRoute} from './routes/ebooks.js';
 import {handleProjectFilesRoute} from './routes/project-files.js';
 import {handleActivitySsoRoute} from './routes/activity-sso.js';
+import {handleFormsSsoRoute} from './routes/forms-sso.js';
 import {handleTeachingMediaSsoRoute} from './routes/teachingmedia-sso.js';
 import {handlePublicServiceSsoRoute} from './routes/publicservice-sso.js';
 import {handleGradesSsoRoute} from './routes/grades-sso.js';
@@ -4554,6 +4555,8 @@ const app = {
       if(leaveResponse)return leaveResponse;
       const activitySsoResponse=await handleActivitySsoRoute(request,env,pathname,method);
       if(activitySsoResponse)return activitySsoResponse;
+      const formsSsoResponse=await handleFormsSsoRoute(request,env,pathname,method);
+      if(formsSsoResponse)return formsSsoResponse;
       const tmSsoResponse=await handleTeachingMediaSsoRoute(request,env,pathname,method);
       if(tmSsoResponse)return tmSsoResponse;
       const psSsoResponse=await handlePublicServiceSsoRoute(request,env,pathname,method);
