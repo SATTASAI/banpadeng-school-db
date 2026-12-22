@@ -22,7 +22,9 @@
   "triggers": { "crons": ["*/2 * * * *"] },
   // ไฟล์ R2 เดิม (อ่านอย่างเดียว; ไฟล์ใหม่เก็บใน Google Drive) — ต้องประกาศในไฟล์นี้ ไม่งั้น binding หายทุกครั้งที่ deploy
   "r2_buckets": [
-    { "binding": "FILES", "bucket_name": "banpadeng-school-files" }
+    { "binding": "FILES", "bucket_name": "banpadeng-school-files" },
+    // พื้นหลังเกียรติบัตร (src/survey)
+    { "binding": "SURVEY_FILES", "bucket_name": "school-forms-files" }
   ],
   "d1_databases": [
     {
@@ -35,6 +37,12 @@
       "binding": "BANK_DB",
       "database_name": "banpadeng-school-bank-db",
       "database_id": "899e0c19-96c0-48f6-ada8-b06c7b628aca"
+    },
+    // แบบประเมินและเกียรติบัตร (src/survey) — แยกจากฐานกลาง
+    {
+      "binding": "SURVEY_DB",
+      "database_name": "school-forms-db",
+      "database_id": "24d0b025-7259-4aba-a130-bfc6c6042209"
     }
   ],
   // ระบบทดสอบ (staging): push สาขา staging → .github/workflows/deploy-staging.yml deploy ด้วย `wrangler deploy --env staging`

@@ -1,0 +1,75 @@
+// สร้าง PDF เกียรติบัตร: จัดเรียงอักษรไทยด้วย fontkit (GSUB/GPOS) แล้ววาดเป็นเส้น — วรรณยุกต์ไม่ลอย/ไม่ทับ
+import fontkit from "@pdf-lib/fontkit";
+import { PDFDocument, rgb } from "pdf-lib";
+import qrcode from "qrcode-generator";
+import { fail, thaiDate, thaiDigits } from "./lib.js";
+const fonts = new Map();
+async function font(env, name, bold) {
+  const file = `${name}-${bold ? "Bold" : "Regular"}.ttf`;
+  if (!fonts.has(file)) {
+    const res = await env.ASSETS.fetch(new Request(`https://assets.local/survey/fonts/${file}`));
+    if (!res.ok) throw new Error(`font ${file} ${res.status}`);
+    fonts.set(file, fontkit.create(new Uint8Array(await res.arrayBuffer())));
+  }
+  return fonts.get(file);
+}
+export function fillText(tpl, v, digits) {
+  const map = { "{ชื่อ}": v.name, "{เลขที่}": v.serial, "{วันที่}": v.date, "{กิจกรรม}": v.title, "{คะแนน}": v.score, "{ร้อยละ}": v.percent, "{ห้อง}": v.classroom };
+  const out = tpl.replace(/\{[^{}]+\}/g, (k) => (k in map ? String(map[k] ?? "") : k));
+  return digits ? thaiDigits(out) : out;
+}
+export function certValues(form, cert, resp) {
+  return { name: cert.name, serial: cert.serial || "", title: form.title, classroom: resp?.classroom || "",
+    date: thaiDate(form.settings.event_date || cert.issued_at),
+    score: resp?.max_score ? `${resp.score}/${resp.max_score}` : "", percent: resp?.max_score ? String(Math.round((resp.score / resp.max_score) * 100)) : "" };
+}
+function drawLine(page, f, str, { left, width, center, size, color, align }) {
+  const run = f.layout(str);
+  let adv = run.positions.reduce((a, p) => a + p.xAdvance, 0) / f.unitsPerEm;
+  if (adv * size > width) size = width / adv; // ชื่อยาวเกินกรอบ → ย่อให้พอดี
+  const k = size / f.unitsPerEm;
+  const total = adv * size;
+  let x = align === "left" ? left : align === "right" ? left + width - total : left + (width - total) / 2;
+  const base = center - ((f.ascent + f.descent) / 2) * k;
+  run.glyphs.forEach((g, i) => {
+    const p = run.positions[i];
+    const d = g.path.toSVG();
+    // drawSvgPath กลับแกน y ให้ (SVG ลงล่าง) จึงกลับพิกัดของฟอนต์ก่อน
+    if (d) page.drawSvgPath(g.path.scale(1, -1).toSVG(), { x: x + p.xOffset * k, y: base + p.yOffset * k, scale: k, color });
+    x += p.xAdvance * k;
+  });
+}
+const hexColor = (c) => rgb(...[1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16) / 255));
+
+export async function certPdf(env, spec, values, verifyUrl) {
+  if (!spec.bg) fail(400, "ยังไม่ได้อัปโหลดพื้นหลังเกียรติบัตร");
+  const obj = await env.SURVEY_FILES.get(spec.bg.key);
+  if (!obj) fail(404, "ไม่พบไฟล์พื้นหลังเกียรติบัตร");
+  const bytes = new Uint8Array(await obj.arrayBuffer());
+  const pdf = await PDFDocument.create();
+  const img = spec.bg.type === "image/png" ? await pdf.embedPng(bytes) : await pdf.embedJpg(bytes);
+  const long = 842, ratio = img.width / img.height; // ด้านยาว = A4
+  const W = ratio >= 1 ? long : long * ratio, H = ratio >= 1 ? long / ratio : long;
+  const page = pdf.addPage([W, H]);
+  page.drawImage(img, { x: 0, y: 0, width: W, height: H });
+  for (const f of spec.fields) {
+    const cx = f.x * W, cy = H - f.y * H;
+    if (f.type === "qr") {
+      const qr = qrcode(0, "M"); qr.addData(verifyUrl); qr.make();
+      const n = qr.getModuleCount(), m = f.size / (n + 4), x0 = cx - f.size / 2, y0 = cy + f.size / 2;
+      page.drawRectangle({ x: x0, y: y0 - f.size, width: f.size, height: f.size, color: rgb(1, 1, 1) });
+      let d = "";
+      for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (qr.isDark(r, c)) d += `M${c + 2} ${r + 2}h1v1h-1z`;
+      page.drawSvgPath(d, { x: x0, y: y0, scale: m, color: rgb(0, 0, 0) });
+      continue;
+    }
+    const lines = fillText(f.text, values, spec.thai_digits).split("\n"), lh = f.size * 1.5;
+    const face = await font(env, f.font, f.bold);
+    lines.forEach((line, i) => {
+      if (line.trim()) drawLine(page, face, line, { left: cx - (f.w * W) / 2, width: f.w * W, center: cy + ((lines.length - 1) / 2 - i) * lh, size: f.size, color: hexColor(f.color), align: f.align });
+    });
+  }
+  pdf.setTitle(`${values.title} - ${values.name}`);
+  pdf.setProducer("โรงเรียนบ้านป่าเด็ง");
+  return pdf.save();
+}
