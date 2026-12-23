@@ -24,10 +24,12 @@ export function certValues(form, cert, resp) {
     score: resp?.max_score ? `${resp.score}/${resp.max_score}` : "", percent: resp?.max_score ? String(Math.round((resp.score / resp.max_score) * 100)) : "" };
 }
 // "น้ำ": แยกสระอำเป็นนิคหิต+อา โดยให้วรรณยุกต์อยู่เหนือนิคหิต (บางฟอนต์ไม่มีกฎนี้ในตัว วรรณยุกต์จึงซ้อนทับ)
-const shapeAm = (s) => s.replace(/([\u0e48-\u0e4b])\u0e33/g, "\u0e4d$1\u0e32");
-function drawLine(page, f, str, { left, width, center, size, color, align }) {
+const shapeAm = (s) => s.replace(/([\u0e48-\u0e4b]?)\u0e33/g, "\u0e4d$1\u0e32");
+function drawLine(page, f, str, { left, width, center, size, color, align, ls = 0 }) {
   const run = f.layout(shapeAm(str));
-  let adv = run.positions.reduce((a, p) => a + p.xAdvance, 0) / f.unitsPerEm;
+  // เพิ่มช่องไฟก่อนตัวอักษรที่กินที่เท่านั้น สระบน/ล่างและวรรณยุกต์จึงไม่หลุดจากพยัญชนะ
+  const gap = run.positions.map((p, i) => (i && p.xAdvance > 0 ? ls : 0));
+  const adv = run.positions.reduce((a, p, i) => a + p.xAdvance / f.unitsPerEm + gap[i], 0);
   if (adv * size > width) size = width / adv; // ชื่อยาวเกินกรอบ → ย่อให้พอดี
   const k = size / f.unitsPerEm;
   const total = adv * size;
@@ -35,6 +37,7 @@ function drawLine(page, f, str, { left, width, center, size, color, align }) {
   const base = center - ((f.ascent + f.descent) / 2) * k;
   run.glyphs.forEach((g, i) => {
     const p = run.positions[i];
+    x += gap[i] * size;
     const d = g.path.toSVG();
     // drawSvgPath กลับแกน y ให้ (SVG ลงล่าง) จึงกลับพิกัดของฟอนต์ก่อน
     if (d) page.drawSvgPath(g.path.scale(1, -1).toSVG(), { x: x + p.xOffset * k, y: base + p.yOffset * k, scale: k, color });
@@ -43,17 +46,19 @@ function drawLine(page, f, str, { left, width, center, size, color, align }) {
 }
 const hexColor = (c) => rgb(...[1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16) / 255));
 
-export async function certPdf(env, spec, values, verifyUrl) {
+// drawBg=false: ตัวอย่างสด — หน้าเว็บวางพื้นหลังเอง ไฟล์จึงเล็กและเร็ว
+export async function certPdf(env, spec, values, verifyUrl, drawBg = true) {
   if (!spec.bg) fail(400, "ยังไม่ได้อัปโหลดพื้นหลังเกียรติบัตร");
   const obj = await env.SURVEY_FILES.get(spec.bg.key);
   if (!obj) fail(404, "ไม่พบไฟล์พื้นหลังเกียรติบัตร");
   const bytes = new Uint8Array(await obj.arrayBuffer());
   const pdf = await PDFDocument.create();
-  const img = spec.bg.type === "image/png" ? await pdf.embedPng(bytes) : await pdf.embedJpg(bytes);
+  const holder = drawBg ? pdf : await PDFDocument.create();
+  const img = spec.bg.type === "image/png" ? await holder.embedPng(bytes) : await holder.embedJpg(bytes);
   const long = 842, ratio = img.width / img.height; // ด้านยาว = A4
   const W = ratio >= 1 ? long : long * ratio, H = ratio >= 1 ? long / ratio : long;
   const page = pdf.addPage([W, H]);
-  page.drawImage(img, { x: 0, y: 0, width: W, height: H });
+  if (drawBg) page.drawImage(img, { x: 0, y: 0, width: W, height: H });
   for (const f of spec.fields) {
     const cx = f.x * W, cy = H - f.y * H;
     if (f.type === "qr") {
@@ -72,10 +77,10 @@ export async function certPdf(env, spec, values, verifyUrl) {
       page.drawImage(pic, { x: cx - f.size / 2, y: cy - h / 2, width: f.size, height: h });
       continue;
     }
-    const lines = fillText(f.text, values, spec.thai_digits).split("\n"), lh = f.size * 1.5;
+    const lines = fillText(f.text, values, spec.thai_digits).split("\n"), lh = f.size * (f.lh ?? 1.5);
     const face = await font(env, f.font, f.bold);
     lines.forEach((line, i) => {
-      if (line.trim()) drawLine(page, face, line, { left: cx - (f.w * W) / 2, width: f.w * W, center: cy + ((lines.length - 1) / 2 - i) * lh, size: f.size, color: hexColor(f.color), align: f.align });
+      if (line.trim()) drawLine(page, face, line, { left: cx - (f.w * W) / 2, width: f.w * W, center: cy + ((lines.length - 1) / 2 - i) * lh, size: f.size, color: hexColor(f.color), align: f.align, ls: f.ls ?? 0 });
     });
   }
   pdf.setTitle(`${values.title} - ${values.name}`);

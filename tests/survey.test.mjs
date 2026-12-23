@@ -115,3 +115,7 @@ test("ฟอนต์ทุกแบบมีไฟล์ครบ พร้อ�
   const f = (font) => cleanCert({ fields: [{ type: "text", text: "x", font, bold: true }] }).fields[0];
   assert.equal(f("Itim").bold, false); assert.equal(f("Kanit").bold, true); assert.equal(f("../x").font, "Sarabun");
 });
+test("ระยะบรรทัด/ช่องไฟ: ฟอร์มเดิมได้ค่าเริ่มต้น และจำกัดช่วงค่า", async () => {
+  const { cleanCert } = await import("../src/survey/model.js"), f = (x) => { const { lh, ls } = cleanCert({ fields: [{ type: "text", text: "x", ...x }] }).fields[0]; return [lh, ls]; };
+  assert.deepEqual(f({}), [1.5, 0]); assert.deepEqual(f({ lh: 2, ls: 0.05 }), [2, 0.05]); assert.deepEqual(f({ lh: 99, ls: -9 }), [4, -0.1]); assert.deepEqual(f({ lh: "x", ls: null }), [1.5, 0]);
+});

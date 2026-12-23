@@ -49,6 +49,7 @@ export function cleanCert(c = {}, keepBg = null, keepSign = null) {
     if (base.type === "qr") return { ...base, size: num(f.size, 30, 300, 60) };
     if (base.type === "sign") return { ...base, size: num(f.size, 30, 400, 130) };
     return { ...base, text: text(f.text, 500), w: num(f.w, 0.05, 1, 0.8), size: num(f.size, 6, 150, 24),
+      lh: num(f.lh ?? 1.5, 0.7, 4, 1.5), ls: num(f.ls ?? 0, -0.1, 1, 0), // ระยะบรรทัด (เท่าของขนาดอักษร) · ช่องไฟ (สัดส่วนของขนาดอักษร)
       font: fontOf(f), bold: !!f.bold && hasBold(fontOf(f)),
       color: /^#[0-9a-f]{6}$/i.test(f.color || "") ? f.color : "#1a1a1a", align: ["left", "center", "right"].includes(f.align) ? f.align : "center" };
   });
