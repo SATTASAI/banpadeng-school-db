@@ -1,4 +1,5 @@
 import { api, esc, SCALE } from "/survey/common.js";
+import { FONT_GROUPS, hasBold } from "/survey/fonts.js";
 const app = document.getElementById("app"), dlg = document.getElementById("dlg"), $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const STATE = { draft: "ฉบับร่าง", open: "เปิดรับ", early: "รอเวลาเปิด", closed: "ปิดแล้ว" };
 const TYPE = { rating: "ให้คะแนน 5 ระดับ", choice: "เลือก 1 คำตอบ", multi: "เลือกหลายคำตอบ", short: "ข้อความสั้น", long: "ข้อความยาว", section: "หัวข้อ/ด้าน" };
@@ -140,6 +141,17 @@ function settingsTab() {
 }
 
 /* ---------- เกียรติบัตร ---------- */
+const FONT_LIST = FONT_GROUPS.flatMap(([, l]) => l), fontName = (id) => FONT_LIST.find((x) => x[0] === id)?.[1] || id;
+// เบราว์เซอร์โหลดเฉพาะฟอนต์ที่ใช้จริง (Sarabun อยู่ใน style.css แล้ว)
+document.head.append(Object.assign(document.createElement("style"), { textContent: FONT_LIST.filter(([id]) => id !== "Sarabun").flatMap(([id, , bold]) => [[400, "Regular"], ...(bold ? [[700, "Bold"]] : [])].map(([w, n]) => `@font-face{font-family:${id};font-weight:${w};src:url(/survey/fonts/${id}-${n}.ttf);font-display:swap}`)).join("") }));
+// รอฟอนต์ก่อนวาง เพราะต้องวัดความกว้างเพื่อย่อข้อความให้พอดีกรอบ
+const fontsReady = (list) => Promise.all(list.filter((f) => f.type === "text").map((f) => document.fonts.load(`${f.bold && hasBold(f.font) ? 700 : 400} 20px ${f.font}`, "ก").catch(() => {})));
+function pickFont(f) {
+  const sample = esc(fill(f.text).split("\n").find((x) => x.trim()) || "เกียรติบัตร").slice(0, 60);
+  ask(`<h2>เลือกแบบอักษร</h2>${FONT_GROUPS.map(([g, l]) => `<b>${g}</b><div class="fontgrid">${l.map(([id, name]) => `<button data-f="${id}" aria-pressed="${id === f.font}"><small class="mute">${name} · ${id}</small><span style="font-family:${id}">${sample}</span></button>`).join("")}</div>`).join("")}`);
+  dlg.classList.add("fonts"); dlg.scrollTop = 0; dlg.addEventListener("close", () => dlg.classList.remove("fonts"), { once: true });
+  $$("[data-f]", dlg).forEach((b) => { b.onclick = async () => { f.font = b.dataset.f; if (!hasBold(f.font)) f.bold = false; dlg.close(); mark(); await fontsReady([f]); stage(); panel(); }; });
+}
 const SAMPLE = () => ({ "{ชื่อ}": "เด็กชายปิ่นเพชร น้ำใจกว้างขวาง", "{เลขที่}": `${F.settings.serial_prefix ? F.settings.serial_prefix + " " : ""}001/${new Date().getFullYear() + 543}`, "{วันที่}": new Date(F.settings.event_date || Date.now()).toLocaleDateString("th-TH-u-nu-latn", { day: "numeric", month: "long", year: "numeric" }), "{กิจกรรม}": F.title, "{คะแนน}": "9/10", "{ร้อยละ}": "90", "{ห้อง}": "ป.6/1", "{ผอ.}": F.director?.name || "ชื่อ ผอ." });
 const fill = (t) => { const m = SAMPLE(); t = t.replace(/\{[^{}]+\}/g, (k) => m[k] ?? k); return F.cert.thai_digits ? t.replace(/\d/g, (d) => "๐๑๒๓๔๕๖๗๘๙"[d]) : t; };
 async function loadBg() {
@@ -181,15 +193,15 @@ async function certTab() {
   };
   $("#aq").onclick = () => { F.cert.fields.push({ type: "qr", x: 0.07, y: 0.9, size: 56 }); sel = F.cert.fields.length - 1; mark(); stage(); panel(); };
   if (sel >= F.cert.fields.length) sel = 0;
-  await document.fonts.ready; stage(); panel();
+  await fontsReady(F.cert.fields); stage(); panel();
 }
 function place(el, f) {
   const st = $("#stage"), W = st.clientWidth, k = W / (ratio >= 1 ? 842 : 842 * ratio);
   el.style.left = `${f.x * 100}%`; el.style.top = `${f.y * 100}%`;
   if (f.type === "sign") { Object.assign(el.style, { width: `${f.size * k}px`, height: `${f.size * k / (F.director?.ratio || 3)}px`, fontSize: `${Math.max(9, 13 * k)}px` }); el.textContent = "ลายเซ็น ผอ."; return; }
   if (f.type === "qr") { el.style.width = el.style.height = `${f.size * k}px`; return; }
-  Object.assign(el.style, { width: `${f.w * 100}%`, fontSize: `${f.size * k}px`, fontFamily: f.font, fontWeight: f.bold ? 700 : 400, color: f.color, textAlign: f.align });
-  el.innerHTML = fill(f.text).split("\n").map((l) => `<div><span>${esc(l) || "&nbsp;"}</span></div>`).join("");
+  Object.assign(el.style, { width: `${f.w * 100}%`, fontSize: `${f.size * k}px`, fontFamily: f.font, fontWeight: f.bold && hasBold(f.font) ? 700 : 400, color: f.color, textAlign: f.align });
+  el.innerHTML = fill(f.text).split("\n").map((l) => `<div><span>${esc(l.replace(/([\u0e48-\u0e4b])\u0e33/g, "\u0e4d$1\u0e32")) || "&nbsp;"}</span></div>`).join("");
   // ย่อบรรทัดที่ยาวเกินกรอบ ให้ตรงกับที่ PDF ทำ
   for (const d of el.children) { const w = d.firstChild.getBoundingClientRect().width, max = f.w * W; d.style.height = "1.5em"; if (w > max) { d.style.height = `${f.size * k * 1.5}px`; d.style.lineHeight = d.style.height; d.style.fontSize = `${f.size * k * (max / w)}px`; } }
 }
@@ -211,11 +223,12 @@ function panel() {
   const f = F.cert.fields[sel], box = $("#fe"); if (!f) { box.innerHTML = ""; return; }
   box.innerHTML = `<div class="card"><div class="row"><h2 class="grow" style="margin:0">${{ qr: "QR ตรวจสอบ", sign: "ลายเซ็น ผอ." }[f.type] || "ข้อความที่เลือก"}</h2><button class="small danger" id="fd">ลบช่องนี้</button></div>
     ${f.type === "text" ? `<label class="f" style="margin-top:8px"><span>ข้อความ</span><textarea data-p="text" style="min-height:60px">${esc(f.text)}</textarea></label><div class="row" style="margin:-4px 0 12px">${Object.keys(SAMPLE()).map((k) => `<button class="small" data-ins="${k}">${k}</button>`).join("")}</div>
-    <div class="grid"><label class="f"><span>ขนาดอักษร</span><input type="number" min="6" max="150" data-p="size" value="${f.size}"></label><label class="f"><span>ความกว้างกรอบ (%)</span><input type="number" min="5" max="100" data-p="w" value="${Math.round(f.w * 100)}"></label><label class="f"><span>แบบอักษร</span><select data-p="font">${["Sarabun", "Prompt", "Charm"].map((x) => `<option ${x === f.font ? "selected" : ""}>${x}</option>`).join("")}</select></label><label class="f"><span>จัดแนว</span><select data-p="align">${[["left", "ซ้าย"], ["center", "กลาง"], ["right", "ขวา"]].map(([v, t]) => `<option value="${v}" ${v === f.align ? "selected" : ""}>${t}</option>`).join("")}</select></label></div>
-    <div class="row"><label class="c"><input type="checkbox" data-p="bold" ${f.bold ? "checked" : ""}>ตัวหนา</label><label class="c">สี <input type="color" data-p="color" value="${f.color}"></label></div>` : `<label class="f" style="margin-top:8px"><span>ขนาด</span><input type="number" min="30" max="400" data-p="size" value="${f.size}"></label>${f.type === "sign" ? '<p class="mute" style="margin:0">ดึงจากคลังลายเซ็นของโรงเรียน กด “ดูตัวอย่าง PDF” เพื่อดูลายเซ็นจริง</p>' : ""}`}</div>`;
+    <div class="grid"><label class="f"><span>ขนาดอักษร</span><input type="number" min="6" max="150" data-p="size" value="${f.size}"></label><label class="f"><span>ความกว้างกรอบ (%)</span><input type="number" min="5" max="100" data-p="w" value="${Math.round(f.w * 100)}"></label><div class="f" style="margin-bottom:12px"><span style="display:block;font-weight:700;font-size:.95rem;margin-bottom:3px">แบบอักษร</span><button class="fontbtn" id="ff" style="font-family:${f.font}">${fontName(f.font)} <span aria-hidden="true">▾</span></button></div><label class="f"><span>จัดแนว</span><select data-p="align">${[["left", "ซ้าย"], ["center", "กลาง"], ["right", "ขวา"]].map(([v, t]) => `<option value="${v}" ${v === f.align ? "selected" : ""}>${t}</option>`).join("")}</select></label></div>
+    <div class="row"><label class="c"><input type="checkbox" data-p="bold" ${f.bold && hasBold(f.font) ? "checked" : ""} ${hasBold(f.font) ? "" : "disabled"}>ตัวหนา${hasBold(f.font) ? "" : " (ฟอนต์นี้มีน้ำหนักเดียว)"}</label><label class="c">สี <input type="color" data-p="color" value="${f.color}"></label></div>` : `<label class="f" style="margin-top:8px"><span>ขนาด</span><input type="number" min="30" max="400" data-p="size" value="${f.size}"></label>${f.type === "sign" ? '<p class="mute" style="margin:0">ดึงจากคลังลายเซ็นของโรงเรียน กด “ดูตัวอย่าง PDF” เพื่อดูลายเซ็นจริง</p>' : ""}`}</div>`;
   const upd = () => { mark(); place($$(".fld")[sel], f); };
-  $$("[data-p]", box).forEach((x) => { x.oninput = () => { const p = x.dataset.p; if (p === "bold") f.bold = x.checked; else if (p === "size" || p === "w") { const n = Number(x.value); if (!(n > 0)) return; f[p] = p === "w" ? Math.min(1, n / 100) : n; } else f[p] = x.value; upd(); }; });
+  $$("[data-p]", box).forEach((x) => { x.oninput = () => { const p = x.dataset.p; if (p === "bold") { f.bold = x.checked; fontsReady([f]).then(() => stage()); } else if (p === "size" || p === "w") { const n = Number(x.value); if (!(n > 0)) return; f[p] = p === "w" ? Math.min(1, n / 100) : n; } else f[p] = x.value; upd(); }; });
   $$("[data-ins]", box).forEach((b) => { b.onclick = () => { const t = $("[data-p=text]", box); t.setRangeText(b.dataset.ins, t.selectionStart, t.selectionEnd, "end"); f.text = t.value; upd(); t.focus(); }; });
+  if ($("#ff")) $("#ff").onclick = () => pickFont(f);
   $("#fd").onclick = () => { F.cert.fields.splice(sel, 1); sel = 0; mark(); stage(); panel(); };
 }
 let rz; addEventListener("resize", () => { clearTimeout(rz); rz = setTimeout(stage, 150); });
