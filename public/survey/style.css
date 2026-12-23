@@ -47,6 +47,7 @@ nav.tabs a[aria-current]{color:var(--red-d);border-color:var(--red)}
 .stage{position:relative;width:100%;background:#fff center/100% 100% no-repeat;border:1px solid var(--line);overflow:hidden;touch-action:pan-y;user-select:none;-webkit-user-select:none}
 .fld{position:absolute;transform:translate(-50%,-50%);cursor:move;touch-action:none;white-space:pre;line-height:1.5;outline:1px dashed #b52a4080}
 .fld.sel{outline:2px solid var(--red);background:#b52a4014}
+.fld.sign{display:flex;align-items:center;justify-content:center;background:#1c4f9c14;color:#1c4f9c}
 .fld.qr{background:repeating-conic-gradient(#222 0 25%,#fff 0 50%) 0 0/25% 25%;outline-offset:0}
 .tw{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:.95rem}th,td{padding:7px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 tr.sec td{background:var(--soft);font-weight:700}
@@ -54,8 +55,9 @@ tr.sec td{background:var(--soft);font-weight:700}
 .meter{height:8px;border-radius:4px;background:#eee9e7;overflow:hidden}.meter i{display:block;height:100%;background:var(--red)}
 dialog{border:0;border-radius:14px;padding:20px;width:min(440px,calc(100% - 32px));color:inherit}dialog::backdrop{background:#0007}
 dialog .qrimg{width:min(280px,100%);display:block;margin:0 auto 10px}
-#toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:9px 18px;border-radius:10px;z-index:20;max-width:92vw}
+#toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:9px 18px;border-radius:10px;z-index:20;width:max-content;max-width:92vw}
 .cert-page dl{display:grid;grid-template-columns:auto 1fr;gap:4px 14px}.cert-page dt{color:var(--mute)}.cert-page dd{margin:0}
 .print-only{display:none}
 @media print{header.top,nav.tabs,.bar,.noprint,#toast{display:none!important}.print-only{display:block}body{background:#fff;font-size:14pt}main{padding:0;max-width:none}.card{border:0;padding:0;break-inside:auto}tr{break-inside:avoid}}
 @media(max-width:480px){nav.tabs{gap:0;justify-content:space-between}nav.tabs a{padding:9px 6px;font-size:.95rem}.bar .row{flex-wrap:nowrap}.bar button{padding:8px 12px;white-space:nowrap}.bar .state{min-width:0;font-size:.82rem;line-height:1.25}}
+.adder{margin:-2px 0 18px}.adder button{border-style:dashed;color:var(--red-d)}.q select[data-type]{min-height:36px;padding:4px 8px;flex:1 1 130px;width:auto}

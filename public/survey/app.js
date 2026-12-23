@@ -65,29 +65,53 @@ function frame(tab, inner) {
 }
 function editTab() {
   frame("edit", `<div class="card"><label class="f"><span>ชื่อแบบฟอร์ม/กิจกรรม</span><input id="title" maxlength="200" value="${esc(F.title)}"></label><label class="f" style="margin:0"><span>คำชี้แจง</span><textarea id="desc" maxlength="3000">${esc(F.description)}</textarea></label></div>
-    ${F.locked ? '<p class="mute">มีผู้ตอบแล้ว: แก้ถ้อยคำได้ แต่เพิ่ม ลบ สลับข้อ หรือแก้เฉลยไม่ได้</p>' : ""}<div id="qs"></div>
-    ${F.locked ? "" : `<div class="card"><b>เพิ่มข้อ</b><div class="row" style="margin-top:8px">${Object.entries(TYPE).map(([k, t]) => `<button class="small" data-add="${k}">${t}</button>`).join("")}</div></div>`}`);
+    ${F.locked ? '<p class="mute">มีผู้ตอบแล้ว: แก้ถ้อยคำได้ แต่เพิ่ม ลบ สลับข้อ หรือแก้เฉลยไม่ได้</p>' : ""}<div id="qs"></div>`);
   $("#title").oninput = (e) => { F.title = e.target.value; $("#ttl").textContent = F.title; mark(); };
   $("#desc").oninput = (e) => { F.description = e.target.value; mark(); };
-  $$("[data-add]").forEach((b) => { b.onclick = () => {
-    const type = b.dataset.add, q = { id: nid(), type, text: "" };
-    if (type !== "section") q.required = !["short", "long"].includes(type);
-    if (["choice", "multi"].includes(type)) q.options = ["", ""];
-    F.questions.push(q); mark(); drawQs(); $("#qs").lastElementChild.querySelector("textarea").focus();
-  }; });
   drawQs();
 }
+// เพิ่มข้อแบบ Google Forms: แทรกที่ตำแหน่ง at แล้วพิมพ์ต่อได้ทันที
+const newQ = (type, text = "") => ({ id: nid(), type, text, ...(type === "section" ? {} : { required: !["short", "long"].includes(type) }), ...(["choice", "multi"].includes(type) ? { options: ["", ""] } : {}) });
+function insertQ(at, ...list) {
+  for (const [k, make] of list.entries()) F.questions.splice(at + k, 0, make());
+  mark(); drawQs();
+  const el = $(`#qs .q[data-i="${at + list.length - 1}"]`); el.scrollIntoView({ block: "center" }); $("[data-text]", el).focus({ preventScroll: true });
+}
+// ข้อใหม่ใช้ชนิดเดียวกับข้อก่อนหน้า (ใต้หัวข้อใช้ข้อแรกของหัวข้อนั้น)
+const typeNear = (i) => { const a = F.questions[i], b = F.questions[i + 1]; return a && a.type !== "section" ? a.type : b && b.type !== "section" ? b.type : "rating"; };
+function setType(q, type) {
+  q.type = type;
+  if (["choice", "multi"].includes(type)) q.options ??= ["", ""]; else delete q.options;
+  if (type !== "choice") { delete q.correct; delete q.points; }
+}
 function drawQs() {
-  let no = 0; const L = F.locked;
-  $("#qs").innerHTML = F.questions.map((q, i) => `<div class="card q ${q.type}" data-i="${i}"><div class="row"><b class="grow">${q.type === "section" ? "" : `${++no}. `}${TYPE[q.type]}</b>${L ? "" : `<button class="small" data-up aria-label="เลื่อนขึ้น" ${i ? "" : "disabled"}>↑</button><button class="small" data-down aria-label="เลื่อนลง" ${i < F.questions.length - 1 ? "" : "disabled"}>↓</button><button class="small danger" data-del>ลบ</button>`}</div>
+  let no = 0; const L = F.locked, Q = F.questions;
+  const adder = (at, inSec) => (L ? "" : `<div class="row adder"><button class="small" data-new="${at}">＋ เพิ่มข้อ${inSec ? "ในหัวข้อนี้" : ""}</button><button class="small" data-sec="${at}">＋ เพิ่มหัวข้อ</button></div>`);
+  let inSec = false;
+  $("#qs").innerHTML = (Q.length ? "" : adder(0)) + Q.map((q, i) => { if (q.type === "section") inSec = true; return `<div class="card q ${q.type === "section" ? "section" : ""}" data-i="${i}"><div class="row">${q.type === "section" ? `<b class="grow">${TYPE.section}</b>` : `<b>${++no}.</b><select data-type class="grow" aria-label="ชนิดคำถาม" ${L ? "disabled" : ""}>${Object.entries(TYPE).filter(([k]) => k !== "section").map(([k, t]) => `<option value="${k}" ${k === q.type ? "selected" : ""}>${t}</option>`).join("")}</select>`}${L ? "" : `<button class="small" data-up aria-label="เลื่อนขึ้น" ${i ? "" : "disabled"}>↑</button><button class="small" data-down aria-label="เลื่อนลง" ${i < F.questions.length - 1 ? "" : "disabled"}>↓</button>${q.type === "section" ? '<button class="small danger" data-del>ลบ</button>' : ""}`}</div>
     <textarea data-text style="min-height:48px;margin-top:8px" rows="1" placeholder="${q.type === "section" ? "ชื่อด้าน เช่น ด้านวิทยากร" : "พิมพ์คำถาม"}" aria-label="ข้อความ">${esc(q.text)}</textarea>
     ${q.options ? `<div style="margin-top:8px">${q.options.map((o, k) => `<div class="opt">${q.type === "choice" ? `<input type="radio" name="ok-${q.id}" data-ok="${k}" ${q.correct === k ? "checked" : ""} ${L ? "disabled" : ""} aria-label="เป็นคำตอบที่ถูก">` : ""}<input data-o="${k}" value="${esc(o)}" placeholder="ตัวเลือก ${k + 1}">${L || q.options.length < 3 ? "" : `<button class="small" data-od="${k}" aria-label="ลบตัวเลือก">✕</button>`}</div>`).join("")}${L ? "" : '<button class="small" data-oa>เพิ่มตัวเลือก</button>'}</div>` : ""}
     ${q.type === "choice" ? `<div class="row mute" style="margin-top:8px">${q.correct != null ? `ข้อนี้คิดคะแนน <input data-pt type="number" min="0.5" step="0.5" value="${q.points ?? 1}" style="width:84px" ${L ? "disabled" : ""} aria-label="คะแนน"> คะแนน ${L ? "" : '<button class="small" data-nok>ไม่คิดคะแนน</button>'}` : "แตะวงกลมหน้าตัวเลือกเพื่อตั้งเฉลย (เฉพาะแบบทดสอบ)"}</div>` : ""}
-    ${q.type === "section" ? "" : `<label class="c"><input type="checkbox" data-req ${q.required ? "checked" : ""}>จำเป็นต้องตอบ</label>`}</div>`).join("");
+    ${q.type === "section" ? "" : `<div class="row" style="margin-top:4px"><label class="c grow"><input type="checkbox" data-req ${q.required ? "checked" : ""}>จำเป็นต้องตอบ</label>${L ? "" : '<button class="small" data-dup>ทำซ้ำ</button><button class="small danger" data-del>ลบ</button>'}</div>`}${q.type === "section" && !L ? `<div class="row" style="margin-top:8px"><button class="small" data-new="${i + 1}">＋ เพิ่มข้อใต้หัวข้อนี้</button></div>` : ""}</div>${(i === Q.length - 1 || Q[i + 1].type === "section") && q.type !== "section" ? adder(i + 1, inSec) : i === Q.length - 1 ? adder(i + 1, false).replace(/<button class="small" data-new.*?<\/button>/, "") : ""}`; }).join("");
+  $$("[data-new]").forEach((b) => { b.onclick = () => { const at = Number(b.dataset.new); insertQ(at, () => newQ(typeNear(at - 1))); }; });
+  $$("[data-sec]").forEach((b) => { b.onclick = () => insertQ(Number(b.dataset.sec), () => newQ("section")); });
   $$("#qs .q").forEach((el) => {
     const i = Number(el.dataset.i), q = F.questions[i], on = (s, ev, fn) => $$(s, el).forEach((x) => x.addEventListener(ev, (e) => { fn(e, x); mark(); }));
     const move = (d) => { F.questions.splice(i, 1); F.questions.splice(i + d, 0, q); drawQs(); };
     on("[data-text]", "input", (e) => { q.text = e.target.value; });
+    if (!L) $("[data-text]", el).onkeydown = (e) => { // Enter = เพิ่มข้อถัดไป · Shift+Enter = ขึ้นบรรทัดใหม่
+      if (e.key !== "Enter" || e.shiftKey || e.isComposing) return;
+      e.preventDefault(); if (q.text.trim()) insertQ(i + 1, () => newQ(typeNear(i)));
+    };
+    if (!L) $("[data-text]", el).onpaste = (e) => { // วางหลายบรรทัด = แยกเป็นหลายข้อ
+      const lines = (e.clipboardData?.getData("text") || "").split(/\r?\n/).map((x) => x.replace(/^\s*(?:[\d๐-๙]+(?:[.][\d๐-๙]+)*[.)]\s*|[-•]\s*)/, "").trim()).filter(Boolean);
+      if (lines.length < 2) return;
+      e.preventDefault(); const type = typeNear(i);
+      if (!q.text.trim()) q.text = lines.shift().slice(0, 1000);
+      insertQ(i + 1, ...lines.slice(0, Math.max(0, 150 - F.questions.length)).map((x) => () => newQ(type, x.slice(0, 1000))));
+    };
+    on("[data-type]", "change", (e, x) => { setType(q, x.value); drawQs(); });
+    on("[data-dup]", "click", () => insertQ(i + 1, () => ({ ...structuredClone(q), id: nid() })));
     on("[data-o]", "input", (e, x) => { q.options[x.dataset.o] = x.value; });
     on("[data-req]", "change", (e, x) => { q.required = x.checked; });
     on("[data-pt]", "input", (e, x) => { q.points = Number(x.value) || 1; });
@@ -116,7 +140,7 @@ function settingsTab() {
 }
 
 /* ---------- เกียรติบัตร ---------- */
-const SAMPLE = () => ({ "{ชื่อ}": "เด็กชายปิ่นเพชร น้ำใจกว้างขวาง", "{เลขที่}": `${F.settings.serial_prefix ? F.settings.serial_prefix + " " : ""}001/${new Date().getFullYear() + 543}`, "{วันที่}": new Date(F.settings.event_date || Date.now()).toLocaleDateString("th-TH-u-nu-latn", { day: "numeric", month: "long", year: "numeric" }), "{กิจกรรม}": F.title, "{คะแนน}": "9/10", "{ร้อยละ}": "90", "{ห้อง}": "ป.6/1" });
+const SAMPLE = () => ({ "{ชื่อ}": "เด็กชายปิ่นเพชร น้ำใจกว้างขวาง", "{เลขที่}": `${F.settings.serial_prefix ? F.settings.serial_prefix + " " : ""}001/${new Date().getFullYear() + 543}`, "{วันที่}": new Date(F.settings.event_date || Date.now()).toLocaleDateString("th-TH-u-nu-latn", { day: "numeric", month: "long", year: "numeric" }), "{กิจกรรม}": F.title, "{คะแนน}": "9/10", "{ร้อยละ}": "90", "{ห้อง}": "ป.6/1", "{ผอ.}": F.director?.name || "ชื่อ ผอ." });
 const fill = (t) => { const m = SAMPLE(); t = t.replace(/\{[^{}]+\}/g, (k) => m[k] ?? k); return F.cert.thai_digits ? t.replace(/\d/g, (d) => "๐๑๒๓๔๕๖๗๘๙"[d]) : t; };
 async function loadBg() {
   if (bgUrl) URL.revokeObjectURL(bgUrl);
@@ -141,7 +165,7 @@ async function certTab() {
   if (F?.id !== id || !location.hash.endsWith("/cert")) return;
   $("#pane").innerHTML = `<div class="card"><div class="row" style="margin-bottom:10px"><label class="btn ${bgUrl ? "" : "primary"}">${bgUrl ? "เปลี่ยนพื้นหลัง" : "อัปโหลดพื้นหลัง"}<input type="file" id="bg" accept="image/jpeg,image/png" hidden></label><button id="pv" ${bgUrl ? "" : "disabled"}>ดูตัวอย่าง PDF</button></div>
       <div class="stage" id="stage"></div><p class="mute" style="margin:8px 0 0">${bgUrl ? "ลากข้อความเพื่อย้าย แตะเพื่อแก้ไขด้านล่าง" : "ใช้ภาพ A4 (JPG/PNG) ที่ออกแบบไว้ โดยเว้นที่ว่างสำหรับชื่อ เลขที่ และวันที่ หรือใส่ข้อความเหล่านั้นที่นี่"}</p></div>
-    <div class="card"><div class="row"><button class="small" id="at">เพิ่มข้อความ</button><button class="small" id="aq">เพิ่ม QR ตรวจสอบ</button></div><label class="c"><input type="checkbox" id="td" ${F.cert.thai_digits ? "checked" : ""}>ใช้เลขไทย</label></div><div id="fe"></div>`;
+    <div class="card"><div class="row"><button class="small" id="at">เพิ่มข้อความ</button><button class="small" id="as">เพิ่มลายเซ็น ผอ.</button><button class="small" id="aq">เพิ่ม QR ตรวจสอบ</button></div><label class="c"><input type="checkbox" id="td" ${F.cert.thai_digits ? "checked" : ""}>ใช้เลขไทย</label></div><div id="fe"></div>`;
   $("#bg").onchange = async (e) => { const f = e.target.files[0]; if (!f) return; toast("กำลังอัปโหลด…"); try { F.cert.bg = (await api(`/api/survey/forms/${F.id}/bg`, "PUT", await shrink(f))).bg; await certTab(); toast("อัปโหลดแล้ว"); } catch (x) { toast(x.message); } };
   $("#pv").onclick = guard(async () => {
     const w = window.open("", "_blank");
@@ -149,6 +173,12 @@ async function certTab() {
   });
   $("#td").onchange = (e) => { F.cert.thai_digits = e.target.checked; mark(); stage(); };
   $("#at").onclick = () => { F.cert.fields.push({ type: "text", text: "ข้อความ", x: 0.5, y: 0.6, w: 0.7, size: 20, font: "Sarabun", bold: false, color: "#1a1a1a", align: "center" }); sel = F.cert.fields.length - 1; mark(); stage(); panel(); };
+  $("#as").onclick = () => {
+    if (!F.director) return toast("ยังไม่มีลายเซ็น ผอ. ในระบบ แจ้งผู้ดูแลให้อัปโหลดที่หน้าตั้งค่าผู้อนุมัติ");
+    if (F.cert.fields.some((f) => f.type === "sign")) return toast("มีลายเซ็น ผอ. อยู่แล้ว");
+    F.cert.fields.push({ type: "text", text: "({ผอ.})\nผู้อำนวยการโรงเรียนบ้านป่าเด็ง", x: 0.5, y: 0.89, w: 0.5, size: 16, font: "Sarabun", bold: false, color: "#1a1a1a", align: "center" }, { type: "sign", x: 0.5, y: 0.79, size: 130 });
+    sel = F.cert.fields.length - 1; mark(); stage(); panel();
+  };
   $("#aq").onclick = () => { F.cert.fields.push({ type: "qr", x: 0.07, y: 0.9, size: 56 }); sel = F.cert.fields.length - 1; mark(); stage(); panel(); };
   if (sel >= F.cert.fields.length) sel = 0;
   await document.fonts.ready; stage(); panel();
@@ -156,6 +186,7 @@ async function certTab() {
 function place(el, f) {
   const st = $("#stage"), W = st.clientWidth, k = W / (ratio >= 1 ? 842 : 842 * ratio);
   el.style.left = `${f.x * 100}%`; el.style.top = `${f.y * 100}%`;
+  if (f.type === "sign") { Object.assign(el.style, { width: `${f.size * k}px`, height: `${f.size * k / (F.director?.ratio || 3)}px`, fontSize: `${Math.max(9, 13 * k)}px` }); el.textContent = "ลายเซ็น ผอ."; return; }
   if (f.type === "qr") { el.style.width = el.style.height = `${f.size * k}px`; return; }
   Object.assign(el.style, { width: `${f.w * 100}%`, fontSize: `${f.size * k}px`, fontFamily: f.font, fontWeight: f.bold ? 700 : 400, color: f.color, textAlign: f.align });
   el.innerHTML = fill(f.text).split("\n").map((l) => `<div><span>${esc(l) || "&nbsp;"}</span></div>`).join("");
@@ -178,10 +209,10 @@ function stage() {
 }
 function panel() {
   const f = F.cert.fields[sel], box = $("#fe"); if (!f) { box.innerHTML = ""; return; }
-  box.innerHTML = `<div class="card"><div class="row"><h2 class="grow" style="margin:0">${f.type === "qr" ? "QR ตรวจสอบ" : "ข้อความที่เลือก"}</h2><button class="small danger" id="fd">ลบช่องนี้</button></div>
+  box.innerHTML = `<div class="card"><div class="row"><h2 class="grow" style="margin:0">${{ qr: "QR ตรวจสอบ", sign: "ลายเซ็น ผอ." }[f.type] || "ข้อความที่เลือก"}</h2><button class="small danger" id="fd">ลบช่องนี้</button></div>
     ${f.type === "text" ? `<label class="f" style="margin-top:8px"><span>ข้อความ</span><textarea data-p="text" style="min-height:60px">${esc(f.text)}</textarea></label><div class="row" style="margin:-4px 0 12px">${Object.keys(SAMPLE()).map((k) => `<button class="small" data-ins="${k}">${k}</button>`).join("")}</div>
     <div class="grid"><label class="f"><span>ขนาดอักษร</span><input type="number" min="6" max="150" data-p="size" value="${f.size}"></label><label class="f"><span>ความกว้างกรอบ (%)</span><input type="number" min="5" max="100" data-p="w" value="${Math.round(f.w * 100)}"></label><label class="f"><span>แบบอักษร</span><select data-p="font">${["Sarabun", "Prompt", "Charm"].map((x) => `<option ${x === f.font ? "selected" : ""}>${x}</option>`).join("")}</select></label><label class="f"><span>จัดแนว</span><select data-p="align">${[["left", "ซ้าย"], ["center", "กลาง"], ["right", "ขวา"]].map(([v, t]) => `<option value="${v}" ${v === f.align ? "selected" : ""}>${t}</option>`).join("")}</select></label></div>
-    <div class="row"><label class="c"><input type="checkbox" data-p="bold" ${f.bold ? "checked" : ""}>ตัวหนา</label><label class="c">สี <input type="color" data-p="color" value="${f.color}"></label></div>` : `<label class="f" style="margin-top:8px"><span>ขนาด</span><input type="number" min="30" max="300" data-p="size" value="${f.size}"></label>`}</div>`;
+    <div class="row"><label class="c"><input type="checkbox" data-p="bold" ${f.bold ? "checked" : ""}>ตัวหนา</label><label class="c">สี <input type="color" data-p="color" value="${f.color}"></label></div>` : `<label class="f" style="margin-top:8px"><span>ขนาด</span><input type="number" min="30" max="400" data-p="size" value="${f.size}"></label>${f.type === "sign" ? '<p class="mute" style="margin:0">ดึงจากคลังลายเซ็นของโรงเรียน กด “ดูตัวอย่าง PDF” เพื่อดูลายเซ็นจริง</p>' : ""}`}</div>`;
   const upd = () => { mark(); place($$(".fld")[sel], f); };
   $$("[data-p]", box).forEach((x) => { x.oninput = () => { const p = x.dataset.p; if (p === "bold") f.bold = x.checked; else if (p === "size" || p === "w") { const n = Number(x.value); if (!(n > 0)) return; f[p] = p === "w" ? Math.min(1, n / 100) : n; } else f[p] = x.value; upd(); }; });
   $$("[data-ins]", box).forEach((b) => { b.onclick = () => { const t = $("[data-p=text]", box); t.setRangeText(b.dataset.ins, t.selectionStart, t.selectionEnd, "end"); f.text = t.value; upd(); t.focus(); }; });

@@ -42,15 +42,16 @@ export function cleanSettings(s = {}) {
     mail_subject: text(s.mail_subject, 200), mail_body: text(s.mail_body, 2000),
   };
 }
-export function cleanCert(c = {}, keepBg = null) {
+export function cleanCert(c = {}, keepBg = null, keepSign = null) {
   const fields = (Array.isArray(c.fields) ? c.fields : []).slice(0, 30).map((f) => {
-    const base = { type: f.type === "qr" ? "qr" : "text", x: num(f.x, 0, 1, 0.5), y: num(f.y, 0, 1, 0.5) };
+    const base = { type: ["qr", "sign"].includes(f.type) ? f.type : "text", x: num(f.x, 0, 1, 0.5), y: num(f.y, 0, 1, 0.5) };
     if (base.type === "qr") return { ...base, size: num(f.size, 30, 300, 60) };
+    if (base.type === "sign") return { ...base, size: num(f.size, 30, 400, 130) };
     return { ...base, text: text(f.text, 500), w: num(f.w, 0.05, 1, 0.8), size: num(f.size, 6, 150, 24),
       font: FONTS.includes(f.font) ? f.font : "Sarabun", bold: !!f.bold,
       color: /^#[0-9a-f]{6}$/i.test(f.color || "") ? f.color : "#1a1a1a", align: ["left", "center", "right"].includes(f.align) ? f.align : "center" };
   });
-  return { bg: keepBg, thai_digits: !!c.thai_digits, fields };
+  return { bg: keepBg, sign: keepSign, thai_digits: !!c.thai_digits, fields };
 }
 // โครงข้อสอบที่ห้ามเปลี่ยนเมื่อมีผู้ตอบแล้ว (แก้ถ้อยคำได้)
 export const signature = (qs) => JSON.stringify(qs.map((q) => [q.id, q.type, q.options?.length ?? 0, q.correct ?? null, q.points ?? null]));

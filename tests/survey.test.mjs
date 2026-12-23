@@ -84,3 +84,26 @@ test("ผู้ชมภายนอกและผู้ไม่ล็อก�
   const { readFileSync } = await import("node:fs"), dash = readFileSync(new URL("../public/dashboard.html", import.meta.url), "utf8");
   const at = dash.indexOf('data-page="survey"'); assert.ok(at > dash.indexOf('nav-label">ระบบสนับสนุน') && at < dash.indexOf("บริหารระบบ</div>"));
 });
+test("ลายเซ็น ผอ.: ครูใช้ได้ทันที บันทึกผู้ใช้ และใบเดิมไม่เปลี่ยนเมื่อเปลี่ยน ผอ.", async () => {
+  const s = await setup(), k = await s.login(1), f = await s.make(k, "satisfaction"), url = `/api/survey/forms/${f.id}`; resend(ok);
+  const load = async () => (await s.call(url, "GET", null, k)).data;
+  const put = (x) => s.call(url, "PUT", x, k), withSign = (x) => ({ ...x, cert: { ...x.cert, fields: [...x.cert.fields, { type: "sign", x: 0.5, y: 0.8, size: 130 }] } });
+  let cur = await load(); assert.equal(cur.director, null); assert.equal((await put(withSign(cur))).status, 400);
+  const raw = s.env.DB.raw;
+  raw.exec(`INSERT INTO users(id,email,full_name,role,status,session_version) VALUES(9,'d@x.co','ผอ เดิม','executive','active',1);
+    INSERT INTO personnel_records(id,full_name,normalized_name,position,status) VALUES(90,'นายผอ เดิม','นายผอ เดิม','ผู้อำนวยการโรงเรียน','active'); INSERT INTO personnel_accounts(personnel_id,user_id) VALUES(90,9);`);
+  raw.prepare("INSERT INTO teacher_signatures(user_id,data_url,locked) VALUES(9,?,1)").run(`data:image/png;base64,${s.png.toString("base64")}`);
+  cur = await load(); assert.deepEqual(cur.director, { name: "นายผอ เดิม", ratio: 1 });
+  assert.equal((await put(withSign(cur))).status, 200); await put(await load());
+  const logs = raw.prepare("SELECT user_id,resource_id FROM audit_logs WHERE resource='director_signature'").all();
+  assert.equal(logs.length, 1); assert.equal(logs[0].user_id, 1);
+  assert.equal((await s.call(`/api/survey/f/${f.slug}`, "POST", { audience: "public", name: "ชื่อ", email: "a@x.co", answers: sat })).data.cert, "issued");
+  await s.settle(); assert.equal(s.cert().mail_status, "sent");
+  raw.exec("UPDATE personnel_records SET full_name='นางคนใหม่' WHERE id=90");
+  cur = await load(); await put(cur); assert.equal((await load()).cert.sign.name, "นายผอ เดิม");
+  const { data: c } = await s.call("/api/survey/forms", "POST", { copy_of: f.id }, k);
+  const copy = (await s.call(`/api/survey/forms/${c.id}`, "GET", null, k)).data; assert.equal(copy.cert.sign, null);
+  await s.call(`/api/survey/forms/${c.id}`, "PUT", { ...copy, status: "open" }, k);
+  assert.equal((await s.call(`/api/survey/forms/${c.id}`, "GET", null, k)).data.cert.sign.name, "นางคนใหม่");
+  s.files.delete((await load()).cert.sign.key); assert.equal((await s.call(`/c/${s.cert().token}.pdf`)).status, 500);
+});
