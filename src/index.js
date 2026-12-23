@@ -4248,7 +4248,7 @@ const app = {
       if (pathname === "/api/admin/view-as" || pathname === "/api/admin/view-as/candidates") return await handleViewAsRoute(request, env, pathname, method);
 
       // แบบประเมินและเกียรติบัตร (src/survey) — /f/<ลิงก์> และ /c/<รหัส> เปิดได้โดยไม่ต้องล็อกอิน
-      const surveyResponse = await handleSurveyRoute(request, env, context, pathname, method);
+      const surveyResponse = await handleSurveyRoute(request, env, context, pathname, method, TEACHING_WORKS_DRIVE);
       if (surveyResponse) return surveyResponse;
 
       // The independent evaluatesystem Worker owns evaluation screens and mutations.
@@ -4664,7 +4664,7 @@ const app = {
 
 // หลังมีการบันทึกข้อมูลสำเร็จ ส่งแจ้งเตือนมือถือ (Web Push) ที่เกิดใหม่ทันทีโดยไม่ทำให้คำขอช้าลง
 // (Cron ทุก 2 นาทีเก็บตกที่เหลือ)
-const PUSH_FEED_SKIP = /^\/api\/(auth\/|survey\/|evaluation\/|evaluation-link\/|notifications\/read)/;
+const PUSH_FEED_SKIP = /^\/api\/(auth\/|survey\/|my-certificates|evaluation\/|evaluation-link\/|notifications\/read)/;
 // ประตูมิติกลับ portal (เฉพาะ PC): ใส่ /js/portal-warp.js ท้าย <body> ของทุกหน้า HTML (office + ทะเบียนย้าย /dmcreport/)
 // ตัวสคริปต์ตัดสินเองว่าแสดงไหม (จอกว้าง+เมาส์, ไม่อยู่ในกรอบ, ไม่ใช่หน้า portal/ล็อกอิน/ฟอร์มสาธารณะ) · คำสั่งผู้ใช้ 8 ธ.ค. 2569
 // Cloudflare เสิร์ฟหน้า .html แบบไม่มีนามสกุล (/portal.html → /portal) จึงต้องรับทั้งสองแบบ
@@ -4702,6 +4702,6 @@ export default {
     // ทุกวันอาทิตย์ 18:00: แจ้งกิจกรรม/วันหยุดของสัปดาห์ถัดไปให้ครู
     context.waitUntil(weeklyCalendarPush(env).catch((error) => console.error("weekly calendar push", error?.message)));
     // แบบประเมิน: ส่งเกียรติบัตรทางอีเมลที่ค้างในคิว
-    context.waitUntil(surveyMailQueue(env).catch((error) => console.error("survey mail", error?.message)));
+    context.waitUntil(surveyMailQueue(env, TEACHING_WORKS_DRIVE).catch((error) => console.error("survey mail", error?.message)));
   },
 };

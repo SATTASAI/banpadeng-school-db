@@ -4,7 +4,8 @@ import { certPdf, certValues } from "./cert.js";
 import { allow, ensureSchema } from "./db.js";
 import { esc, fail, hex, HttpError, json, now, sha256, text, thaiDate, thaiYear } from "./lib.js";
 import { ORIGIN, parseForm, runQueue, sendCert } from "./mail.js";
-import { AUDIENCES, checkReady, cleanCert, cleanQuestions, cleanSettings, openState, readAnswers, readPerson, report, signature } from "./model.js";
+import { AUDIENCES, CATEGORIES, checkReady, cleanCert, cleanQuestions, cleanSettings, openState, readAnswers, readPerson, report, signature } from "./model.js";
+import { archiveCertificates, handleMyCertificates } from "./mycerts.js";
 import { directorSign, hasSign, snapshotSign } from "./sign.js";
 import { TEMPLATES } from "./templates.js";
 import { xlsx } from "./xlsx.js";
@@ -55,7 +56,8 @@ async function showForm(env, form, user) {
     user: user && { name: user.name, email: user.email },
     questions: form.questions.map(({ correct, points, ...q }) => q) });
 }
-async function submit(request, env, ctx, form, user) {
+const archive = (env, ctx, drive) => ctx.waitUntil(archiveCertificates(env, drive).catch((e) => console.error("my certificates", e?.message)));
+async function submit(request, env, ctx, form, user, drive) {
   if (openState(form) !== "open") fail(403, "แบบฟอร์มนี้ปิดรับคำตอบแล้ว");
   const ip = request.headers.get("CF-Connecting-IP") || "unknown";
   // ทั้งโรงเรียนอาจออกเน็ตด้วย IP เดียว จึงตั้งเพดานไว้สูง
@@ -102,6 +104,7 @@ async function submit(request, env, ctx, form, user) {
     if (form.settings.issue !== "approval") {
       const c = await issue(env, form, cert.id);
       out.cert = "issued"; out.token = token;
+      if (c && audience !== "student") archive(env, ctx, drive);
       if (c?.mail_status === "queued") ctx.waitUntil(sendCert(env, cert.id));
     }
   }
@@ -183,7 +186,7 @@ async function uploadBg(request, env, form) {
   await env.SURVEY_DB.prepare("UPDATE forms SET cert = json_set(cert, '$.bg', json(?)), updated_at = ? WHERE id = ?").bind(JSON.stringify({ key, type }), now(), form.id).run();
   return json({ bg: { key, type } });
 }
-async function certAction(request, env, ctx, form) {
+async function certAction(request, env, ctx, form, drive) {
   const { action, ids } = await readJson(request);
   if (!["approve", "reject", "resend"].includes(action) || !Array.isArray(ids) || !ids.length || ids.length > 500 || !ids.every(Number.isInteger)) fail(400, "คำสั่งไม่ถูกต้อง");
   if (action === "approve" && !form.cert.bg) fail(400, "ยังไม่ได้อัปโหลดพื้นหลังเกียรติบัตร");
@@ -195,11 +198,12 @@ async function certAction(request, env, ctx, form) {
     else r = await env.SURVEY_DB.prepare("UPDATE certificates SET mail_status = 'queued', next_at = 0, attempts = 0, sends = sends + 1, mail_error = NULL WHERE id = ? AND form_id = ? AND status = 'issued' AND COALESCE(email,'') <> '' AND mail_status IN ('sent','failed') RETURNING id").bind(id, form.id).first();
     if (r) done++;
   }
+  if (action === "approve" && done) archive(env, ctx, drive);
   if (action !== "reject" && done) ctx.waitUntil(runQueue(env));
   return json({ done });
 }
-async function staffApi(request, env, ctx, url, path, method, user) {
-  if (path === "/api/survey/me") return json({ user, origin: ORIGIN, mail: !!env.RESEND_API_KEY, templates: TEMPLATES.map(({ key, name }) => ({ key, name })) });
+async function staffApi(request, env, ctx, url, path, method, user, drive) {
+  if (path === "/api/survey/me") return json({ user, origin: ORIGIN, mail: !!env.RESEND_API_KEY, categories: CATEGORIES, templates: TEMPLATES.map(({ key, name }) => ({ key, name })) });
   if (path === "/api/survey/forms" && method === "GET") {
     const { results } = await env.SURVEY_DB.prepare(`SELECT f.id, f.slug, f.title, f.status, f.settings, f.owner_id, f.owner_name, f.updated_at,
       (SELECT COUNT(*) FROM responses r WHERE r.form_id = f.id) AS responses,
@@ -239,7 +243,7 @@ async function staffApi(request, env, ctx, url, path, method, user) {
   }
   if (sub === "report" && method === "GET") return json({ title: form.title, event_date: form.settings.event_date && thaiDate(form.settings.event_date), ...await reportData(env, form) });
   if (sub === "people" && method === "GET") return json({ people: await people(env, form.id) });
-  if (sub === "certs" && method === "POST") return certAction(request, env, ctx, form);
+  if (sub === "certs" && method === "POST") return certAction(request, env, ctx, form, drive);
   if (sub === "export.xlsx" && method === "GET") return new Response(await exportXlsx(env, form), { headers: { "Content-Type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "Content-Disposition": `attachment; filename="report-${form.id}.xlsx"`, "Cache-Control": "no-store" } });
   if (sub === "qr.svg" && method === "GET") {
     const qr = qrcode(0, "M"); qr.addData(`${ORIGIN}/f/${form.slug}`); qr.make();
@@ -254,11 +258,12 @@ async function staffUser(request, env) {
   if (!u || !["teacher", "executive", "staff", "superadmin"].includes(u.role)) return null;
   return { id: u.id, email: u.email, name: u.full_name, role: u.role, admin: u.role === "superadmin", reports: ["superadmin", "executive"].includes(u.role) };
 }
-async function route(request, env, ctx, url, path, method) {
+async function route(request, env, ctx, url, path, method, drive) {
   if (/^\/f\/[a-z0-9]{6,40}$/.test(path)) return env.ASSETS.fetch(new Request(new URL("/survey/fill", url.origin)));
   if (!["GET", "HEAD"].includes(method) && request.headers.get("origin") !== url.origin) fail(403, "ที่มาคำขอไม่ถูกต้อง");
   if (!env.SURVEY_DB) fail(503, "ระบบแบบประเมินยังไม่เปิดในสภาพแวดล้อมนี้");
   await ensureSchema(env);
+  if (path.startsWith("/api/my-certificates")) return handleMyCertificates(request, env, url, path, method, drive);
   let m = /^\/c\/([0-9a-f]{32})(\.pdf)?$/.exec(path);
   if (m && !m[2]) return certPage(env, m[1]);
   if (m) {
@@ -285,24 +290,24 @@ async function route(request, env, ctx, url, path, method) {
         .bind(url.searchParams.get("g") || "", url.searchParams.get("c") || "").all();
       return json({ students: results.map(({ id, name }) => ({ id, name })) }); // ไม่ส่งเลขประจำตัวออกไป
     }
-    return method === "POST" ? submit(request, env, ctx, form, user) : showForm(env, form, user);
+    return method === "POST" ? submit(request, env, ctx, form, user, drive) : showForm(env, form, user);
   }
   if (!user) fail(401, "กรุณาเข้าสู่ระบบ");
-  return staffApi(request, env, ctx, url, path, method, user);
+  return staffApi(request, env, ctx, url, path, method, user, drive);
 }
 
 // เส้นทาง: /f/<ลิงก์> หน้าตอบ · /c/<รหัส>[.pdf] เกียรติบัตร · /api/survey/*
-export async function handleSurveyRoute(request, env, ctx, path, method) {
-  if (!path.startsWith("/f/") && !path.startsWith("/c/") && !path.startsWith("/api/survey/")) return null;
-  try { return await route(request, env, ctx, new URL(request.url), path, method); }
+export async function handleSurveyRoute(request, env, ctx, path, method, drive = null) {
+  if (!path.startsWith("/f/") && !path.startsWith("/c/") && !path.startsWith("/api/survey/") && !/^\/api\/my-certificates(\/|$)/.test(path)) return null;
+  try { return await route(request, env, ctx, new URL(request.url), path, method, drive); }
   catch (e) {
     if (!(e instanceof HttpError)) console.error("survey request failed", e?.stack || e);
     return json({ error: e instanceof HttpError ? e.message : "ระบบขัดข้อง กรุณาลองใหม่" }, e instanceof HttpError ? e.status : 500);
   }
 }
 // cron ของ system: ส่งเกียรติบัตรที่ค้างในคิว
-export async function surveyMailQueue(env) {
+export async function surveyMailQueue(env, drive = null) {
   if (!env.SURVEY_DB) return;
   await ensureSchema(env);
-  await runQueue(env);
+  await Promise.all([runQueue(env), archiveCertificates(env, drive).catch((e) => console.error("my certificates", e?.message))]);
 }

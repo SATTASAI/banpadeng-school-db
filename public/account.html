@@ -10,6 +10,7 @@
 <meta name="theme-color" content="#1E5FC0" />
 <meta name="apple-mobile-web-app-title" content="บ้านป่าเด็ง" />
   <link rel="stylesheet" href="/css/style.css">
+  <link rel="stylesheet" href="/css/my-certificates.css">
   <style>
     .account-page{max-width:820px}.account-head{margin:10px 0 20px}.account-head h1{margin:8px 0 4px}.account-head p,.muted{color:var(--color-text-muted)}
     .account-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}.account-card{padding:22px;border:1px solid var(--color-border);border-radius:18px;background:var(--color-surface);box-shadow:var(--shadow-card)}
@@ -51,6 +52,10 @@
       <section class="account-card rec-card" id="myRecords">
         <div><h2>ผลงานและการอบรมของฉัน</h2><p class="muted">บันทึกผลงานและรายงานการอบรมพร้อมไฟล์หลักฐาน (เก็บใน Google Drive) ฝ่ายบุคคลดูและดาวน์โหลดได้</p></div>
         <div class="rec-btns"><a class="btn rec-works" href="/teacher-records.html?kind=works&amp;view=mine">🏆 ผลงานของฉัน</a><a class="btn rec-training" href="/teacher-records.html?kind=training&amp;view=mine">🎓 บันทึกการอบรม</a></div>
+      </section>
+      <section class="account-card mc-card" id="myCertificates">
+        <div class="mc-head"><div><h2>เกียรติบัตรของฉัน</h2><p class="muted">ใบที่ได้จากแบบประเมินของโรงเรียนเก็บให้อัตโนมัติ เพิ่มใบจากที่อื่นได้ (ในระบบเห็นเฉพาะคุณ ไฟล์อยู่ใน Google Drive ของโรงเรียน)</p></div><button class="btn btn-primary" id="mcAdd" type="button">＋ เพิ่มเกียรติบัตร</button></div>
+        <div class="message" id="mcMsg" role="status"></div><div class="mc-chips" id="mcChips" role="group" aria-label="หมวดหมู่"></div><div class="mc-grid" id="mcGrid">กำลังโหลด...</div><button class="btn" id="mcMore" type="button" hidden></button>
       </section>
       <section class="account-card rec-card" id="myOrders">
         <div><h2>คำสั่งของฉัน</h2><p class="muted">คำสั่งมอบหมายงานที่ ผอ. รับทราบแล้วและมีชื่อของคุณ แยกตามปีการศึกษา ดาวน์โหลด Word/PDF ได้</p></div>
@@ -132,6 +137,7 @@
       });
     })();
   </script>
+  <script src="/js/my-certificates.js" defer></script>
   <script src="/js/web-push.js"></script>
   <script src="/js/rank-choice.js"></script>
   <script src="/js/timetable-pdf.js"></script>

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { readAnswers, report, stats, openState } from "../src/survey/model.js";
-import { setup } from "./survey-helpers.mjs";
+import { fakeDrive, setup } from "./survey-helpers.mjs";
 const realFetch = globalThis.fetch;
 function resend(reply) { const calls = []; globalThis.fetch = async (u, o) => { calls.push({ u, body: JSON.parse(o.body), key: o.headers["Idempotency-Key"] }); return reply(calls.length); }; return calls; }
 const ok = () => Response.json({ id: "x" });
@@ -118,4 +118,33 @@ test("ฟอนต์ทุกแบบมีไฟล์ครบ พร้อ�
 test("ระยะบรรทัด/ช่องไฟ: ฟอร์มเดิมได้ค่าเริ่มต้น และจำกัดช่วงค่า", async () => {
   const { cleanCert } = await import("../src/survey/model.js"), f = (x) => { const { lh, ls } = cleanCert({ fields: [{ type: "text", text: "x", ...x }] }).fields[0]; return [lh, ls]; };
   assert.deepEqual(f({}), [1.5, 0]); assert.deepEqual(f({ lh: 2, ls: 0.05 }), [2, 0.05]); assert.deepEqual(f({ lh: 99, ls: -9 }), [4, -0.1]); assert.deepEqual(f({ lh: "x", ls: null }), [1.5, 0]);
+});
+test("เกียรติบัตรของฉัน: เก็บอัตโนมัติลง Drive ตามชื่อครู เห็นเฉพาะเจ้าของ Drive ล่มแล้วส่งต่อ ลบแล้วไม่กลับมา", async () => {
+  const drive = fakeDrive(), s = await setup(drive), k = await s.login(1), k2 = await s.login(2), A = "/api/my-certificates"; resend(ok);
+  const f = await s.make(k, "satisfaction", { audiences: ["public", "staff"], category: "อบรม/สัมมนา", event_date: "2026-12-20" });
+  const go = (b, c) => s.call(`/api/survey/f/${f.slug}`, "POST", { answers: sat, ...b }, c), mine = async (c) => (await s.call(A, "GET", null, c)).data.certificates;
+  drive.down = true; await go({ audience: "staff" }, k); await s.settle();
+  let [c] = await mine(k); assert.equal(c.in_drive, false); assert.equal(c.category, "อบรม/สัมมนา"); assert.equal(c.issued_on, "2026-12-20");
+  assert.equal((await s.call(`${A}/${c.id}/file`, "GET", null, k)).headers.get("content-type"), "application/pdf"); // เปิดได้แม้ยังไม่เข้า Drive
+  drive.down = false; s.env.SURVEY_DB.raw.exec("UPDATE my_certificates SET next_at = 0"); await s.queue(); await s.queue();
+  [c] = await mine(k); assert.equal(c.in_drive, true); assert.equal(drive.uploads, 1);
+  assert.ok([...drive.items.keys()].some((id) => /^เกียรติบัตร\/ครูหนึ่ง\/2026-12-20 .*\.pdf$/.test(drive.path(id))));
+  // ตอบผ่านลิงก์ด้วยอีเมลบัญชีครูสอง → เข้าบัญชีครูสอง · อีเมลอื่นไม่เข้าใคร
+  await go({ audience: "public", name: "ครูสอง", email: "B@x.co" }); await go({ audience: "public", name: "คนนอก", email: "z@x.co" }); await s.settle();
+  assert.equal((await mine(k2)).length, 1); assert.equal((await mine(k)).length, 1); assert.equal(s.env.SURVEY_DB.raw.prepare("SELECT COUNT(*) n FROM cert_filed").get().n, 3);
+  for (const [m, x] of [["GET", "/file"], ["GET", "/thumb"], ["PUT", ""], ["DELETE", ""]]) assert.equal((await s.call(`${A}/${c.id}${x}`, m, m === "PUT" ? { title: "x", issued_on: "2026-01-01" } : null, k2)).status, 404);
+  assert.equal((await s.call(A)).status, 401); assert.equal((await s.call(A, "GET", null, await s.login(3))).status, 401);
+  assert.equal((await s.call(`${A}/${c.id}`, "DELETE", null, k)).status, 200); await s.queue(); assert.equal((await mine(k)).length, 0);
+  assert.equal([...drive.items.values()].filter((x) => x.trashed).length, 1);
+});
+test("เกียรติบัตรของฉัน: อัปโหลดเอง หมวดใหม่ ตรวจชนิดไฟล์ และสร้างโฟลเดอร์ใหม่เมื่อของเดิมหาย", async () => {
+  const drive = fakeDrive(), s = await setup(drive), k = await s.login(1), A = "/api/my-certificates";
+  const up = (d, bytes = new Uint8Array(s.png)) => s.call(A, "POST", bytes, k, { "X-Cert-Meta": encodeURIComponent(JSON.stringify(d)) }), d = { title: "อบรม/AI", category: "คอมพิวเตอร์", issued_on: "2026-11-01", issuer: "สพฐ." };
+  assert.equal((await up(d, new Uint8Array(Buffer.from("<html>")))).status, 400); assert.equal((await up({ ...d, title: "" })).status, 400); assert.equal((await up({ ...d, issued_on: "x" })).status, 400);
+  const { data: { certificate: c } } = await up(d); assert.equal(c.mime, "image/png"); assert.equal(c.auto, false);
+  assert.ok((await s.call(A, "GET", null, k)).data.categories.includes("คอมพิวเตอร์"));
+  assert.deepEqual(Buffer.from(await (await s.call(`${A}/${c.id}/file`, "GET", null, k)).data.arrayBuffer()).subarray(0, 4), s.png.subarray(0, 4));
+  const jpg = new Uint8Array([0xff, 0xd8, 0xff, 1]); assert.equal((await s.call(`${A}/${c.id}/thumb`, "PUT", new Uint8Array(s.png), k)).status, 400); assert.equal((await s.call(`${A}/${c.id}/thumb`, "PUT", jpg, k)).status, 200);
+  for (const [id] of [...drive.items]) drive.items.delete(id);
+  assert.equal((await up({ ...d, title: "ใบสอง" })).status, 200); assert.equal([...drive.items.values()].filter((x) => x.name === "ครูหนึ่ง").length, 1);
 });
