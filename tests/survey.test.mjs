@@ -107,3 +107,11 @@ test("ลายเซ็น ผอ.: ครูใช้ได้ทันที 
   assert.equal((await s.call(`/api/survey/forms/${c.id}`, "GET", null, k)).data.cert.sign.name, "นางคนใหม่");
   s.files.delete((await load()).cert.sign.key); assert.equal((await s.call(`/c/${s.cert().token}.pdf`)).status, 500);
 });
+test("ฟอนต์ทุกแบบมีไฟล์ครบ พร้อมสัญญาอนุญาต และฟอนต์น้ำหนักเดียวไม่ถูกตั้งเป็นตัวหนา", async () => {
+  const { existsSync } = await import("node:fs"), { FONTS, hasBold } = await import("../public/survey/fonts.js"), { cleanCert } = await import("../src/survey/model.js");
+  const has = (n) => existsSync(new URL(`../public/survey/fonts/${n}`, import.meta.url));
+  assert.equal(new Set(FONTS).size, FONTS.length);
+  for (const id of FONTS) { assert.ok(has(`${id}-Regular.ttf`), id); assert.equal(has(`${id}-Bold.ttf`), hasBold(id), id); assert.ok(has(`${id}-OFL.txt`) || has(`${id.toLowerCase()}-OFL.txt`), `license ${id}`); }
+  const f = (font) => cleanCert({ fields: [{ type: "text", text: "x", font, bold: true }] }).fields[0];
+  assert.equal(f("Itim").bold, false); assert.equal(f("Kanit").bold, true); assert.equal(f("../x").font, "Sarabun");
+});

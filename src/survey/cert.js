@@ -23,8 +23,10 @@ export function certValues(form, cert, resp) {
     date: thaiDate(form.settings.event_date || cert.issued_at),
     score: resp?.max_score ? `${resp.score}/${resp.max_score}` : "", percent: resp?.max_score ? String(Math.round((resp.score / resp.max_score) * 100)) : "" };
 }
+// "น้ำ": แยกสระอำเป็นนิคหิต+อา โดยให้วรรณยุกต์อยู่เหนือนิคหิต (บางฟอนต์ไม่มีกฎนี้ในตัว วรรณยุกต์จึงซ้อนทับ)
+const shapeAm = (s) => s.replace(/([\u0e48-\u0e4b])\u0e33/g, "\u0e4d$1\u0e32");
 function drawLine(page, f, str, { left, width, center, size, color, align }) {
-  const run = f.layout(str);
+  const run = f.layout(shapeAm(str));
   let adv = run.positions.reduce((a, p) => a + p.xAdvance, 0) / f.unitsPerEm;
   if (adv * size > width) size = width / adv; // ชื่อยาวเกินกรอบ → ย่อให้พอดี
   const k = size / f.unitsPerEm;

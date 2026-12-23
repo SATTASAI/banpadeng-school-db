@@ -1,9 +1,10 @@
 // ตรวจ/ทำความสะอาดนิยามฟอร์ม คำตอบ การให้คะแนน และสถิติ (ไม่แตะฐานข้อมูล — ทดสอบได้ตรง ๆ)
+import { FONTS, hasBold } from "../../public/survey/fonts.js";
 import { fail, isEmail, text } from "./lib.js";
 export const TYPES = ["section", "rating", "choice", "multi", "short", "long"];
 export const AUDIENCES = ["public", "staff", "student"];
 export const ISSUE = ["none", "instant", "score", "approval"];
-export const FONTS = ["Sarabun", "Prompt", "Charm"];
+const fontOf = (f) => (FONTS.includes(f.font) ? f.font : "Sarabun");
 const num = (v, lo, hi, d) => { const n = Number(v); return Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : d; };
 
 export function cleanQuestions(list) {
@@ -48,7 +49,7 @@ export function cleanCert(c = {}, keepBg = null, keepSign = null) {
     if (base.type === "qr") return { ...base, size: num(f.size, 30, 300, 60) };
     if (base.type === "sign") return { ...base, size: num(f.size, 30, 400, 130) };
     return { ...base, text: text(f.text, 500), w: num(f.w, 0.05, 1, 0.8), size: num(f.size, 6, 150, 24),
-      font: FONTS.includes(f.font) ? f.font : "Sarabun", bold: !!f.bold,
+      font: fontOf(f), bold: !!f.bold && hasBold(fontOf(f)),
       color: /^#[0-9a-f]{6}$/i.test(f.color || "") ? f.color : "#1a1a1a", align: ["left", "center", "right"].includes(f.align) ? f.align : "center" };
   });
   return { bg: keepBg, sign: keepSign, thai_digits: !!c.thai_digits, fields };
