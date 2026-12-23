@@ -3,6 +3,8 @@ import { FONTS, hasBold } from "../../public/survey/fonts.js";
 import { fail, isEmail, text } from "./lib.js";
 export const TYPES = ["section", "rating", "choice", "multi", "short", "long"];
 export const AUDIENCES = ["public", "staff", "student"];
+// หมวดมาตรฐานของเกียรติบัตรในบัญชีครู (ครูเพิ่มหมวดเองได้)
+export const CATEGORIES = ["อบรม/สัมมนา", "กิจกรรมโรงเรียน", "การแข่งขัน", "รางวัล/ผลงาน", "อื่น ๆ"];
 export const ISSUE = ["none", "instant", "score", "approval"];
 const fontOf = (f) => (FONTS.includes(f.font) ? f.font : "Sarabun");
 const num = (v, lo, hi, d) => { const n = Number(v); return Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : d; };
@@ -40,6 +42,7 @@ export function cleanSettings(s = {}) {
     opens_at: dt(s.opens_at), closes_at: dt(s.closes_at),
     event_date: /^\d{4}-\d\d-\d\d$/.test(s.event_date || "") ? s.event_date : "",
     serial_prefix: text(s.serial_prefix, 40),
+    category: CATEGORIES.includes(s.category) ? s.category : CATEGORIES[1],
     mail_subject: text(s.mail_subject, 200), mail_body: text(s.mail_body, 2000),
   };
 }

@@ -16,6 +16,16 @@ const SQL = [
     mail_status TEXT NOT NULL DEFAULT 'none', attempts INTEGER NOT NULL DEFAULT 0, sends INTEGER NOT NULL DEFAULT 0,
     next_at INTEGER NOT NULL DEFAULT 0, locked_at INTEGER, sent_at INTEGER, mail_error TEXT, UNIQUE(form_id, n))`,
   "CREATE TABLE IF NOT EXISTS rates (key TEXT PRIMARY KEY, n INTEGER NOT NULL, expires_at INTEGER NOT NULL)",
+  // เกียรติบัตรในบัญชีครู (mycerts.js)
+  `CREATE TABLE IF NOT EXISTS my_certificates (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL, certificate_id INTEGER UNIQUE REFERENCES certificates(id),
+    title TEXT NOT NULL, category TEXT NOT NULL, issued_on TEXT NOT NULL, issuer TEXT, mime TEXT NOT NULL, drive_file_id TEXT,
+    drive_status TEXT NOT NULL DEFAULT 'queued', attempts INTEGER NOT NULL DEFAULT 0, next_at INTEGER NOT NULL DEFAULT 0, locked_at INTEGER,
+    has_thumb INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL, deleted_at INTEGER)`,
+  "CREATE TABLE IF NOT EXISTS cert_filed (certificate_id INTEGER PRIMARY KEY)",
+  "CREATE TABLE IF NOT EXISTS cert_folders (user_id INTEGER PRIMARY KEY, folder_id TEXT NOT NULL)",
+  "CREATE INDEX IF NOT EXISTS idx_mycert_user ON my_certificates(user_id, issued_on)",
+  "CREATE INDEX IF NOT EXISTS idx_mycert_drive ON my_certificates(drive_status, next_at)",
   "CREATE INDEX IF NOT EXISTS idx_forms_owner ON forms(owner_id)",
   "CREATE INDEX IF NOT EXISTS idx_cert_mail ON certificates(mail_status, next_at)",
   "CREATE INDEX IF NOT EXISTS idx_cert_sent ON certificates(sent_at)",
