@@ -235,7 +235,7 @@ async function staffApi(request, env, ctx, url, path, method, user) {
     const spec = cleanCert(body.cert, form.cert.bg || null);
     if (hasSign(spec)) spec.sign = await snapshotSign(env);
     const values = certValues({ ...form, cert: spec, title: text(body.title, 200) || form.title, settings: cleanSettings(body.settings) }, { name: "เด็กชายปิ่นเพชร น้ำใจกว้างขวาง", serial: `${text(body.settings?.serial_prefix, 40)} 001/${thaiYear(now())}`.trim(), issued_at: now() }, { score: 9, max_score: 10, classroom: "ป.6/1" });
-    return pdfResponse(await certPdf(env, spec, values, `${ORIGIN}/survey/check`), "preview.pdf");
+    return pdfResponse(await certPdf(env, spec, values, `${ORIGIN}/survey/check`, !body.live), "preview.pdf");
   }
   if (sub === "report" && method === "GET") return json({ title: form.title, event_date: form.settings.event_date && thaiDate(form.settings.event_date), ...await reportData(env, form) });
   if (sub === "people" && method === "GET") return json({ people: await people(env, form.id) });

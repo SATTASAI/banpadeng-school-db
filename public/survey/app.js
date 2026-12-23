@@ -44,7 +44,7 @@ function share(slug, id) {
 }
 
 /* ---------- ตัวแก้ไข ---------- */
-const mark = () => { dirty = true; const s = $("#st"); if (s) s.textContent = "ยังไม่ได้บันทึก"; };
+const mark = () => { dirty = true; const s = $("#st"); if (s) s.textContent = "ยังไม่ได้บันทึก"; live(); };
 const payload = () => ({ title: F.title, description: F.description, status: F.status, questions: F.questions, settings: F.settings, cert: F.cert });
 async function save(status) {
   const old = F.status;
@@ -171,12 +171,37 @@ async function shrink(file) {
     return await new Promise((ok) => c.toBlob(ok, "image/jpeg", 0.88));
   } finally { URL.revokeObjectURL(u); }
 }
+// ตัวอย่างสด: ขอ PDF จริงจากเซิร์ฟเวอร์ (ไม่รวมพื้นหลัง) แล้ววาดทับพื้นหลัง — ตรงกับใบที่ออกจริง รวมลายเซ็นและ QR
+let pdfjs, liveT, liveBusy = false, liveAgain = false;
+const loadPdfjs = () => (pdfjs ??= new Promise((ok, no) => {
+  const el = Object.assign(document.createElement("script"), { src: "/vendor/ocr/pdf.min.js", onload: () => { window.pdfjsLib.GlobalWorkerOptions.workerSrc = "/vendor/ocr/pdf.worker.min.js"; ok(window.pdfjsLib); }, onerror: () => { pdfjs = null; el.remove(); no(new Error("โหลดตัวแสดงตัวอย่างไม่ได้")); } });
+  document.head.append(el);
+}));
+function live(wait = 350) { clearTimeout(liveT); if ($("#live")) liveT = setTimeout(drawLive, wait); }
+async function drawLive() {
+  const box = $("#live");
+  if (!box || !box.offsetWidth) return; // ไม่ได้เปิดดู = ไม่เรียกเซิร์ฟเวอร์
+  if (liveBusy) { liveAgain = true; return; }
+  liveBusy = true; const note = $("#ls"); note.textContent = "กำลังอัปเดต…";
+  try {
+    const [lib, blob] = await Promise.all([loadPdfjs(), api(`/api/survey/forms/${F.id}/preview`, "POST", { ...payload(), live: true })]);
+    const task = lib.getDocument({ data: await blob.arrayBuffer(), isEvalSupported: false }), doc = await task.promise, page = await doc.getPage(1);
+    const view = page.getViewport({ scale: Math.min(3, Math.max(2, devicePixelRatio)) * box.clientWidth / page.getViewport({ scale: 1 }).width });
+    const c = Object.assign(document.createElement("canvas"), { width: Math.round(view.width), height: Math.round(view.height) });
+    await page.render({ canvasContext: c.getContext("2d"), viewport: view, background: "rgba(0,0,0,0)" }).promise; task.destroy();
+    c.setAttribute("role", "img"); c.setAttribute("aria-label", "ตัวอย่างเกียรติบัตร");
+    if (box.isConnected) { box.style.aspectRatio = ratio; box.style.backgroundImage = `url(${bgUrl})`; box.replaceChildren(c); }
+    note.textContent = "";
+  } catch (x) { note.textContent = x.message; }
+  finally { liveBusy = false; if (liveAgain) { liveAgain = false; live(0); } }
+}
 async function certTab() {
   frame("cert", '<p class="mute">กำลังโหลด…</p>');
   const id = F.id; await loadBg();
   if (F?.id !== id || !location.hash.endsWith("/cert")) return;
-  $("#pane").innerHTML = `<div class="card"><div class="row" style="margin-bottom:10px"><label class="btn ${bgUrl ? "" : "primary"}">${bgUrl ? "เปลี่ยนพื้นหลัง" : "อัปโหลดพื้นหลัง"}<input type="file" id="bg" accept="image/jpeg,image/png" hidden></label><button id="pv" ${bgUrl ? "" : "disabled"}>ดูตัวอย่าง PDF</button></div>
-      <div class="stage" id="stage"></div><p class="mute" style="margin:8px 0 0">${bgUrl ? "ลากข้อความเพื่อย้าย แตะเพื่อแก้ไขด้านล่าง" : "ใช้ภาพ A4 (JPG/PNG) ที่ออกแบบไว้ โดยเว้นที่ว่างสำหรับชื่อ เลขที่ และวันที่ หรือใส่ข้อความเหล่านั้นที่นี่"}</p></div>
+  $("#pane").innerHTML = `<div class="card"><div class="row" style="margin-bottom:10px"><label class="btn ${bgUrl ? "" : "primary"}">${bgUrl ? "เปลี่ยนพื้นหลัง" : "อัปโหลดพื้นหลัง"}<input type="file" id="bg" accept="image/jpeg,image/png" hidden></label><button id="pv" ${bgUrl ? "" : "disabled"}>เปิด PDF</button></div>
+      ${bgUrl ? `<div class="seg" role="group" aria-label="มุมมอง"><button data-view="edit" aria-pressed="true">แก้ไข</button><button data-view="live" aria-pressed="false">ตัวอย่างจริง</button></div>` : ""}
+      </div><div class="card views ${bgUrl ? "" : "single"}" id="views" data-view="edit"><div class="view-edit"><b class="cap">แก้ไข</b><div class="stage" id="stage"></div></div>${bgUrl ? '<div class="view-live"><b class="cap">ตัวอย่างจริง <span class="mute" id="ls"></span></b><div class="stage" id="live"><canvas aria-label="ตัวอย่างเกียรติบัตร" role="img"></canvas></div></div>' : ""}</div><div class="card"><p class="mute" style="margin:0">${bgUrl ? "ลากข้อความเพื่อย้าย แตะเพื่อแก้ไขด้านล่าง ตัวอย่างจริงเปลี่ยนตามทันทีโดยไม่ต้องบันทึก" : "ใช้ภาพ A4 (JPG/PNG) ที่ออกแบบไว้ โดยเว้นที่ว่างสำหรับชื่อ เลขที่ และวันที่ หรือใส่ข้อความเหล่านั้นที่นี่"}</p></div>
     <div class="card"><div class="row"><button class="small" id="at">เพิ่มข้อความ</button><button class="small" id="as">เพิ่มลายเซ็น ผอ.</button><button class="small" id="aq">เพิ่ม QR ตรวจสอบ</button></div><label class="c"><input type="checkbox" id="td" ${F.cert.thai_digits ? "checked" : ""}>ใช้เลขไทย</label></div><div id="fe"></div>`;
   $("#bg").onchange = async (e) => { const f = e.target.files[0]; if (!f) return; toast("กำลังอัปโหลด…"); try { F.cert.bg = (await api(`/api/survey/forms/${F.id}/bg`, "PUT", await shrink(f))).bg; await certTab(); toast("อัปโหลดแล้ว"); } catch (x) { toast(x.message); } };
   $("#pv").onclick = guard(async () => {
@@ -192,22 +217,28 @@ async function certTab() {
     sel = F.cert.fields.length - 1; mark(); stage(); panel();
   };
   $("#aq").onclick = () => { F.cert.fields.push({ type: "qr", x: 0.07, y: 0.9, size: 56 }); sel = F.cert.fields.length - 1; mark(); stage(); panel(); };
+  $$("[data-view]", $(".seg") || document.createElement("i")).forEach((b) => { b.onclick = () => { $("#views").dataset.view = b.dataset.view; $$(".seg button").forEach((x) => x.setAttribute("aria-pressed", x === b)); stage(); live(0); }; });
   if (sel >= F.cert.fields.length) sel = 0;
-  await fontsReady(F.cert.fields); stage(); panel();
+  await fontsReady(F.cert.fields); stage(); panel(); live(0);
 }
 function place(el, f) {
   const st = $("#stage"), W = st.clientWidth, k = W / (ratio >= 1 ? 842 : 842 * ratio);
   el.style.left = `${f.x * 100}%`; el.style.top = `${f.y * 100}%`;
   if (f.type === "sign") { Object.assign(el.style, { width: `${f.size * k}px`, height: `${f.size * k / (F.director?.ratio || 3)}px`, fontSize: `${Math.max(9, 13 * k)}px` }); el.textContent = "ลายเซ็น ผอ."; return; }
   if (f.type === "qr") { el.style.width = el.style.height = `${f.size * k}px`; return; }
-  Object.assign(el.style, { width: `${f.w * 100}%`, fontSize: `${f.size * k}px`, fontFamily: f.font, fontWeight: f.bold && hasBold(f.font) ? 700 : 400, color: f.color, textAlign: f.align });
-  el.innerHTML = fill(f.text).split("\n").map((l) => `<div><span>${esc(l.replace(/([\u0e48-\u0e4b])\u0e33/g, "\u0e4d$1\u0e32")) || "&nbsp;"}</span></div>`).join("");
+  Object.assign(el.style, { width: `${f.w * 100}%`, fontSize: `${f.size * k}px`, fontFamily: f.font, fontWeight: f.bold && hasBold(f.font) ? 700 : 400, color: f.color, textAlign: f.align, lineHeight: f.lh ?? 1.5, letterSpacing: `${f.ls ?? 0}em` });
+  el.innerHTML = fill(f.text).split("\n").map((l) => `<div><span>${esc(l.replace(/([\u0e48-\u0e4b]?)\u0e33/g, "\u0e4d$1\u0e32")) || "&nbsp;"}</span></div>`).join("");
   // ย่อบรรทัดที่ยาวเกินกรอบ ให้ตรงกับที่ PDF ทำ
-  for (const d of el.children) { const w = d.firstChild.getBoundingClientRect().width, max = f.w * W; d.style.height = "1.5em"; if (w > max) { d.style.height = `${f.size * k * 1.5}px`; d.style.lineHeight = d.style.height; d.style.fontSize = `${f.size * k * (max / w)}px`; } }
+  const px = f.size * k, h = `${px * (f.lh ?? 1.5)}px`;
+  for (const d of el.children) {
+    const tail = (f.ls ?? 0) * px, w = d.firstChild.getBoundingClientRect().width - tail, max = f.w * W; // เบราว์เซอร์เว้นช่องไฟหลังตัวสุดท้ายด้วย จึงหักออก
+    d.firstChild.style.marginRight = `${-(f.ls ?? 0)}em`; d.style.height = d.style.lineHeight = h;
+    if (w > max) d.style.fontSize = `${px * (max / w)}px`;
+  }
 }
 function stage() {
   const st = $("#stage"); if (!st) return;
-  st.style.aspectRatio = ratio; st.style.backgroundImage = bgUrl ? `url(${bgUrl})` : ""; st.innerHTML = "";
+  st.style.aspectRatio = ratio; $("#views").style.setProperty("--ratio", ratio); if (!st.offsetWidth) return; st.style.backgroundImage = bgUrl ? `url(${bgUrl})` : ""; st.innerHTML = "";
   F.cert.fields.forEach((f, i) => {
     const el = document.createElement("div"); el.className = `fld ${f.type} ${i === sel ? "sel" : ""}`; st.append(el); place(el, f);
     el.onpointerdown = (e) => {
@@ -219,19 +250,30 @@ function stage() {
     };
   });
 }
+const STEP = { lh: { min: 0.7, max: 4, step: 0.1, def: 1.5, show: (v) => `${v.toFixed(1)} เท่า` }, ls: { min: -0.1, max: 1, step: 0.01, def: 0, show: (v) => `${v > 0 ? "+" : ""}${Math.round(v * 100)}%` } };
+const stepper = (key, label, f) => `<div class="stepper" role="group" aria-label="${label}"><span>${label}</span><div><button data-st="${key}" data-d="-1" aria-label="ลด${label}">−</button><button data-reset="${key}" title="แตะเพื่อคืนค่าเดิม" aria-live="polite">${STEP[key].show(f[key] ?? STEP[key].def)}</button><button data-st="${key}" data-d="1" aria-label="เพิ่ม${label}">＋</button></div></div>`;
 function panel() {
   const f = F.cert.fields[sel], box = $("#fe"); if (!f) { box.innerHTML = ""; return; }
   box.innerHTML = `<div class="card"><div class="row"><h2 class="grow" style="margin:0">${{ qr: "QR ตรวจสอบ", sign: "ลายเซ็น ผอ." }[f.type] || "ข้อความที่เลือก"}</h2><button class="small danger" id="fd">ลบช่องนี้</button></div>
     ${f.type === "text" ? `<label class="f" style="margin-top:8px"><span>ข้อความ</span><textarea data-p="text" style="min-height:60px">${esc(f.text)}</textarea></label><div class="row" style="margin:-4px 0 12px">${Object.keys(SAMPLE()).map((k) => `<button class="small" data-ins="${k}">${k}</button>`).join("")}</div>
-    <div class="grid"><label class="f"><span>ขนาดอักษร</span><input type="number" min="6" max="150" data-p="size" value="${f.size}"></label><label class="f"><span>ความกว้างกรอบ (%)</span><input type="number" min="5" max="100" data-p="w" value="${Math.round(f.w * 100)}"></label><div class="f" style="margin-bottom:12px"><span style="display:block;font-weight:700;font-size:.95rem;margin-bottom:3px">แบบอักษร</span><button class="fontbtn" id="ff" style="font-family:${f.font}">${fontName(f.font)} <span aria-hidden="true">▾</span></button></div><label class="f"><span>จัดแนว</span><select data-p="align">${[["left", "ซ้าย"], ["center", "กลาง"], ["right", "ขวา"]].map(([v, t]) => `<option value="${v}" ${v === f.align ? "selected" : ""}>${t}</option>`).join("")}</select></label></div>
-    <div class="row"><label class="c"><input type="checkbox" data-p="bold" ${f.bold && hasBold(f.font) ? "checked" : ""} ${hasBold(f.font) ? "" : "disabled"}>ตัวหนา${hasBold(f.font) ? "" : " (ฟอนต์นี้มีน้ำหนักเดียว)"}</label><label class="c">สี <input type="color" data-p="color" value="${f.color}"></label></div>` : `<label class="f" style="margin-top:8px"><span>ขนาด</span><input type="number" min="30" max="400" data-p="size" value="${f.size}"></label>${f.type === "sign" ? '<p class="mute" style="margin:0">ดึงจากคลังลายเซ็นของโรงเรียน กด “ดูตัวอย่าง PDF” เพื่อดูลายเซ็นจริง</p>' : ""}`}</div>`;
-  const upd = () => { mark(); place($$(".fld")[sel], f); };
+    <div class="grid"><label class="f"><span>ขนาดอักษร</span><input type="number" min="6" max="150" data-p="size" value="${f.size}"></label><label class="f"><span>ความกว้างกรอบ (%)</span><input type="number" min="5" max="100" data-p="w" value="${Math.round(f.w * 100)}"></label><div class="f" style="margin-bottom:12px"><span style="display:block;font-weight:700;font-size:.95rem;margin-bottom:3px">แบบอักษร</span><button class="fontbtn" id="ff" style="font-family:${f.font}">${fontName(f.font)} <span aria-hidden="true">▾</span></button></div><label class="f"><span>จัดแนว</span><select data-p="align">${[["left", "ซ้าย"], ["center", "กลาง"], ["right", "ขวา"]].map(([v, t]) => `<option value="${v}" ${v === f.align ? "selected" : ""}>${t}</option>`).join("")}</select></label>
+      ${stepper("lh", "ระยะบรรทัด", f)}${stepper("ls", "ช่องไฟตัวอักษร", f)}</div>
+    <div class="row"><label class="c"><input type="checkbox" data-p="bold" ${f.bold && hasBold(f.font) ? "checked" : ""} ${hasBold(f.font) ? "" : "disabled"}>ตัวหนา${hasBold(f.font) ? "" : " (ฟอนต์นี้มีน้ำหนักเดียว)"}</label><label class="c">สี <input type="color" data-p="color" value="${f.color}"></label></div>` : `<label class="f" style="margin-top:8px"><span>ขนาด</span><input type="number" min="30" max="400" data-p="size" value="${f.size}"></label>${f.type === "sign" ? '<p class="mute" style="margin:0">ดึงจากคลังลายเซ็นของโรงเรียน ดูลายเซ็นจริงได้ในตัวอย่างจริง</p>' : ""}`}</div>`;
+  const upd = () => { mark(); const el = $$(".fld")[sel]; if (el) place(el, f); }; // มุมมองตัวอย่างจริงบนมือถือไม่มีกรอบแก้ไข
   $$("[data-p]", box).forEach((x) => { x.oninput = () => { const p = x.dataset.p; if (p === "bold") { f.bold = x.checked; fontsReady([f]).then(() => stage()); } else if (p === "size" || p === "w") { const n = Number(x.value); if (!(n > 0)) return; f[p] = p === "w" ? Math.min(1, n / 100) : n; } else f[p] = x.value; upd(); }; });
+  const setStep = (key, v) => { const c = STEP[key]; f[key] = Math.round(Math.min(c.max, Math.max(c.min, v)) * 100) / 100; $(`[data-reset=${key}]`, box).textContent = c.show(f[key]); upd(); };
+  $$("[data-st]", box).forEach((b) => { // กดค้าง = เปลี่ยนต่อเนื่อง
+    let t; const key = b.dataset.st, go = () => setStep(key, (f[key] ?? STEP[key].def) + b.dataset.d * STEP[key].step), stop = () => { clearTimeout(t); clearInterval(t); };
+    b.onclick = (e) => { if (!e.detail) go(); }; // คีย์บอร์ด
+    b.onpointerdown = (e) => { if (e.button) return; go(); t = setTimeout(() => { t = setInterval(go, 80); }, 400); };
+    b.onpointerup = b.onpointerleave = b.onpointercancel = stop; b.oncontextmenu = (e) => e.preventDefault();
+  });
+  $$("[data-reset]", box).forEach((b) => { b.onclick = () => setStep(b.dataset.reset, STEP[b.dataset.reset].def); });
   $$("[data-ins]", box).forEach((b) => { b.onclick = () => { const t = $("[data-p=text]", box); t.setRangeText(b.dataset.ins, t.selectionStart, t.selectionEnd, "end"); f.text = t.value; upd(); t.focus(); }; });
   if ($("#ff")) $("#ff").onclick = () => pickFont(f);
   $("#fd").onclick = () => { F.cert.fields.splice(sel, 1); sel = 0; mark(); stage(); panel(); };
 }
-let rz; addEventListener("resize", () => { clearTimeout(rz); rz = setTimeout(stage, 150); });
+let rz; addEventListener("resize", () => { clearTimeout(rz); rz = setTimeout(() => { stage(); live(0); }, 150); });
 
 /* ---------- ผล ---------- */
 const n2 = (v) => (v == null ? "-" : v.toFixed(2));
