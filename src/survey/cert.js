@@ -14,12 +14,12 @@ async function font(env, name, bold) {
   return fonts.get(file);
 }
 export function fillText(tpl, v, digits) {
-  const map = { "{ชื่อ}": v.name, "{เลขที่}": v.serial, "{วันที่}": v.date, "{กิจกรรม}": v.title, "{คะแนน}": v.score, "{ร้อยละ}": v.percent, "{ห้อง}": v.classroom };
+  const map = { "{ชื่อ}": v.name, "{เลขที่}": v.serial, "{วันที่}": v.date, "{กิจกรรม}": v.title, "{คะแนน}": v.score, "{ร้อยละ}": v.percent, "{ห้อง}": v.classroom, "{ผอ.}": v.director };
   const out = tpl.replace(/\{[^{}]+\}/g, (k) => (k in map ? String(map[k] ?? "") : k));
   return digits ? thaiDigits(out) : out;
 }
 export function certValues(form, cert, resp) {
-  return { name: cert.name, serial: cert.serial || "", title: form.title, classroom: resp?.classroom || "",
+  return { name: cert.name, serial: cert.serial || "", title: form.title, classroom: resp?.classroom || "", director: form.cert.sign?.name || "",
     date: thaiDate(form.settings.event_date || cert.issued_at),
     score: resp?.max_score ? `${resp.score}/${resp.max_score}` : "", percent: resp?.max_score ? String(Math.round((resp.score / resp.max_score) * 100)) : "" };
 }
@@ -61,6 +61,13 @@ export async function certPdf(env, spec, values, verifyUrl) {
       let d = "";
       for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (qr.isDark(r, c)) d += `M${c + 2} ${r + 2}h1v1h-1z`;
       page.drawSvgPath(d, { x: x0, y: y0, scale: m, color: rgb(0, 0, 0) });
+      continue;
+    }
+    if (f.type === "sign") {
+      const file = spec.sign && await env.SURVEY_FILES.get(spec.sign.key);
+      if (!file) fail(500, "ไม่พบลายเซ็น ผอ. ของแบบฟอร์มนี้"); // ไม่ออกใบที่ลายเซ็นหาย
+      const pic = await pdf.embedPng(new Uint8Array(await file.arrayBuffer())), h = f.size * pic.height / pic.width;
+      page.drawImage(pic, { x: cx - f.size / 2, y: cy - h / 2, width: f.size, height: h });
       continue;
     }
     const lines = fillText(f.text, values, spec.thai_digits).split("\n"), lh = f.size * 1.5;

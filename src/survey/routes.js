@@ -5,6 +5,7 @@ import { allow, ensureSchema } from "./db.js";
 import { esc, fail, hex, HttpError, json, now, sha256, text, thaiDate, thaiYear } from "./lib.js";
 import { ORIGIN, parseForm, runQueue, sendCert } from "./mail.js";
 import { AUDIENCES, checkReady, cleanCert, cleanQuestions, cleanSettings, openState, readAnswers, readPerson, report, signature } from "./model.js";
+import { directorSign, hasSign, snapshotSign } from "./sign.js";
 import { TEMPLATES } from "./templates.js";
 import { xlsx } from "./xlsx.js";
 
@@ -154,14 +155,19 @@ async function exportXlsx(env, form) {
     { name: "รายชื่อ", rows: [["ชื่อ–สกุล", "ประเภท", "ห้อง", "อีเมล", "คะแนน", "เต็ม", "เกียรติบัตร", "เลขที่", "อีเมลเกียรติบัตร"], ...list.map((p) => [p.name, AUD_TH[p.audience], p.classroom, p.email, p.score, p.max_score, CERT_TH[p.status] || "-", p.serial, p.cert_id ? MAIL_TH[p.mail_status] : "-"])], widths: [32, 16, 10, 30, 9, 9, 14, 20, 18] },
   ]);
 }
-async function saveForm(request, env, form) {
+async function saveForm(request, env, form, user) {
   const body = await readJson(request);
   const next = { ...form, title: text(body.title, 200) || fail(400, "กรุณาตั้งชื่อแบบฟอร์ม"), description: text(body.description, 3000),
     questions: cleanQuestions(body.questions), settings: cleanSettings(body.settings), cert: cleanCert(body.cert, form.cert.bg || null),
     status: ["draft", "open", "closed"].includes(body.status) ? body.status : form.status };
   if (next.status === "open") checkReady(next);
-  if (signature(next.questions) !== signature(form.questions) && await env.SURVEY_DB.prepare("SELECT 1 AS x FROM responses WHERE form_id = ? LIMIT 1").bind(form.id).first())
+  const locked = !!await env.SURVEY_DB.prepare("SELECT 1 AS x FROM responses WHERE form_id = ? LIMIT 1").bind(form.id).first();
+  if (signature(next.questions) !== signature(form.questions) && locked)
     fail(409, "มีผู้ตอบแล้ว เพิ่ม ลบ สลับข้อ หรือแก้เฉลยไม่ได้ (แก้ถ้อยคำได้) หากต้องการเปลี่ยนให้คัดลอกเป็นฟอร์มใหม่");
+  // มีผู้ตอบแล้วใช้ลายเซ็นชุดเดิม · ยังไม่มีผู้ตอบดึงลายเซ็นปัจจุบันของ ผอ. ใหม่ทุกครั้ง
+  if (hasSign(next.cert)) next.cert.sign = locked && form.cert.sign ? form.cert.sign : await snapshotSign(env);
+  if (next.cert.sign && !form.cert.sign) await env.DB.prepare("INSERT INTO audit_logs(user_id,action,resource,resource_id,details) VALUES(?,'use','director_signature',?,?)")
+    .bind(user.id, form.id, JSON.stringify({ source: "survey_certificate", form: next.title, director: next.cert.sign.name })).run();
   const t = now();
   await env.SURVEY_DB.prepare("UPDATE forms SET title=?, description=?, status=?, questions=?, settings=?, cert=?, updated_at=? WHERE id=?")
     .bind(next.title, next.description, next.status, JSON.stringify(next.questions), JSON.stringify(next.settings), JSON.stringify(next.cert), t, form.id).run();
@@ -215,8 +221,8 @@ async function staffApi(request, env, ctx, url, path, method, user) {
   if (!m) fail(404, "ไม่พบรายการ");
   const form = await getForm(env, Number(m[1])), sub = m[2];
   if (method === "GET" ? !canRead(user, form) : !canEdit(user, form)) fail(403, "แก้ไขหรือดูผลได้เฉพาะเจ้าของแบบฟอร์มและผู้ดูแล");
-  if (!sub && method === "GET") return json({ ...form, url: `${ORIGIN}/f/${form.slug}`, can_edit: canEdit(user, form), locked: !!await env.SURVEY_DB.prepare("SELECT 1 AS x FROM responses WHERE form_id = ? LIMIT 1").bind(form.id).first() });
-  if (!sub && method === "PUT") return saveForm(request, env, form);
+  if (!sub && method === "GET") return json({ ...form, director: await directorSign(env).then((s) => s && { name: s.name, ratio: s.ratio }).catch((e) => { console.error("director signature", e?.message); return null; }), url: `${ORIGIN}/f/${form.slug}`, can_edit: canEdit(user, form), locked: !!await env.SURVEY_DB.prepare("SELECT 1 AS x FROM responses WHERE form_id = ? LIMIT 1").bind(form.id).first() });
+  if (!sub && method === "PUT") return saveForm(request, env, form, user);
   // ลบแบบซ่อน: เกียรติบัตรที่ออกไปแล้วยังตรวจสอบได้
   if (!sub && method === "DELETE") { await env.SURVEY_DB.prepare("UPDATE forms SET deleted_at = ?, status = 'closed' WHERE id = ?").bind(now(), form.id).run(); return json({ ok: true }); }
   if (sub === "bg" && method === "PUT") return uploadBg(request, env, form);
@@ -226,8 +232,10 @@ async function staffApi(request, env, ctx, url, path, method, user) {
   }
   if (sub === "preview" && method === "POST") {
     const body = await readJson(request);
-    const values = certValues({ ...form, title: text(body.title, 200) || form.title, settings: cleanSettings(body.settings) }, { name: "เด็กชายปิ่นเพชร น้ำใจกว้างขวาง", serial: `${text(body.settings?.serial_prefix, 40)} 001/${thaiYear(now())}`.trim(), issued_at: now() }, { score: 9, max_score: 10, classroom: "ป.6/1" });
-    return pdfResponse(await certPdf(env, cleanCert(body.cert, form.cert.bg || null), values, `${ORIGIN}/survey/check`), "preview.pdf");
+    const spec = cleanCert(body.cert, form.cert.bg || null);
+    if (hasSign(spec)) spec.sign = await snapshotSign(env);
+    const values = certValues({ ...form, cert: spec, title: text(body.title, 200) || form.title, settings: cleanSettings(body.settings) }, { name: "เด็กชายปิ่นเพชร น้ำใจกว้างขวาง", serial: `${text(body.settings?.serial_prefix, 40)} 001/${thaiYear(now())}`.trim(), issued_at: now() }, { score: 9, max_score: 10, classroom: "ป.6/1" });
+    return pdfResponse(await certPdf(env, spec, values, `${ORIGIN}/survey/check`), "preview.pdf");
   }
   if (sub === "report" && method === "GET") return json({ title: form.title, event_date: form.settings.event_date && thaiDate(form.settings.event_date), ...await reportData(env, form) });
   if (sub === "people" && method === "GET") return json({ people: await people(env, form.id) });

@@ -18,10 +18,12 @@ export function d1() {
 const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==", "base64");
 export async function setup() {
   const SURVEY_DB = d1(), DB = d1(), waits = [];
-  DB.raw.exec(`CREATE TABLE users(id INTEGER PRIMARY KEY,email TEXT,full_name TEXT,role TEXT,status TEXT,session_version INTEGER,password_changed_at TEXT,last_login_at TEXT,created_at TEXT);
+  DB.raw.exec(`CREATE TABLE users(id INTEGER PRIMARY KEY,email TEXT,full_name TEXT,role TEXT,status TEXT,session_version INTEGER,password_changed_at TEXT,last_login_at TEXT,created_at TEXT,deleted_at TEXT);
     CREATE TABLE viewer_accounts(user_id INTEGER,expires_at TEXT);
     CREATE TABLE auth_sessions(id TEXT PRIMARY KEY,user_id INTEGER,revoked_at TEXT,last_seen_at TEXT DEFAULT(datetime('now')));
     CREATE TABLE students(id INTEGER PRIMARY KEY,student_code TEXT,full_name TEXT,classroom TEXT,grade_level TEXT,status TEXT,name_prefix TEXT,first_name TEXT,last_name TEXT);
+    CREATE TABLE staff_profiles(user_id INTEGER PRIMARY KEY,position TEXT,subjects TEXT,phone TEXT,homeroom_classroom TEXT,license_expiry_date TEXT);
+    CREATE TABLE audit_logs(id INTEGER PRIMARY KEY,user_id INTEGER,action TEXT,resource TEXT,resource_id INTEGER,details TEXT);
     INSERT INTO users(id,email,full_name,role,status,session_version) VALUES(1,'k@x.co','ครูหนึ่ง','teacher','active',1),(2,'b@x.co','ครูสอง','teacher','active',1),(3,'v@x.co','ผู้ชม',NULL,'active',1);
     INSERT INTO viewer_accounts VALUES(3,NULL);
     INSERT INTO auth_sessions(id,user_id) VALUES('s1',1),('s2',2),('s3',3);
@@ -45,5 +47,5 @@ export async function setup() {
     if (r.status !== 200) throw new Error(r.data.error);
     return f;
   };
-  return { env, queue: () => surveyMailQueue(env), call, login, make, settle: async () => { while (waits.length) await waits.shift(); }, cert: () => SURVEY_DB.raw.prepare("SELECT * FROM certificates ORDER BY id DESC").get() };
+  return { env, queue: () => surveyMailQueue(env), call, login, make, files, png: PNG, settle: async () => { while (waits.length) await waits.shift(); }, cert: () => SURVEY_DB.raw.prepare("SELECT * FROM certificates ORDER BY id DESC").get() };
 }
