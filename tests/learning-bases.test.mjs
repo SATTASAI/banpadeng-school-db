@@ -191,7 +191,7 @@ test("export builds base, room and summary sections; menu is under support", () 
   const n = (() => { const c = vm.createContext({ URL }); vm.runInContext(fs.readFileSync("public/js/navigation-catalog.js", "utf8"), c); return c.SchoolNavigation; })();
   assert.equal(n.routes["learning-base-list"], "/learning-base-list.html");
   const html = fs.readFileSync("public/dashboard.html", "utf8");
-  assert(html.split("ระบบสนับสนุน</div>")[1].split("บริหารระบบ</div>")[0].includes('data-page="learning-base-list"'));
+  assert(html.split("โครงการและประเมินผล</div>")[1].split("บริหารระบบ</div>")[0].includes('data-page="learning-base-list"'));
   for (const page of ["public/learning-base-list.html", "public/learning-bases.html"]) assert(fs.readFileSync(page, "utf8").includes("/js/learning-base-export.js"));
 });
 
