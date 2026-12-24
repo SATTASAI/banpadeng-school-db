@@ -44,9 +44,9 @@ export async function setup(drive = null) {
     CREATE TABLE students(id INTEGER PRIMARY KEY,student_code TEXT,full_name TEXT,classroom TEXT,grade_level TEXT,status TEXT,name_prefix TEXT,first_name TEXT,last_name TEXT);
     CREATE TABLE staff_profiles(user_id INTEGER PRIMARY KEY,position TEXT,subjects TEXT,phone TEXT,homeroom_classroom TEXT,license_expiry_date TEXT);
     CREATE TABLE audit_logs(id INTEGER PRIMARY KEY,user_id INTEGER,action TEXT,resource TEXT,resource_id INTEGER,details TEXT);
-    INSERT INTO users(id,email,full_name,role,status,session_version) VALUES(1,'k@x.co','ครูหนึ่ง','teacher','active',1),(2,'b@x.co','ครูสอง','teacher','active',1),(3,'v@x.co','ผู้ชม',NULL,'active',1);
+    INSERT INTO users(id,email,full_name,role,status,session_version) VALUES(1,'k@x.co','ครูหนึ่ง','teacher','active',1),(2,'b@x.co','ครูสอง','teacher','active',1),(3,'v@x.co','ผู้ชม',NULL,'active',1),(4,'ad@x.co','แอดมิน','superadmin','active',1);
     INSERT INTO viewer_accounts VALUES(3,NULL);
-    INSERT INTO auth_sessions(id,user_id) VALUES('s1',1),('s2',2),('s3',3);
+    INSERT INTO auth_sessions(id,user_id) VALUES('s1',1),('s2',2),('s3',3),('s4',4);
     INSERT INTO students VALUES(5,'1234','x','1','ป.6','enrolled','เด็กหญิง','ผึ้ง','ดี');`);
   const files = new Map([["bg/a.png", PNG]]);
   const env = { DB, SURVEY_DB, JWT_SECRET: "test-secret", GOOGLE_DRIVE_FOLDER_ID: "ROOT", RESEND_API_KEY: "test", SURVEY_MAIL: "on",

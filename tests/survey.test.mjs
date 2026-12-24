@@ -165,3 +165,14 @@ test("ปิดส่งอีเมล: ไม่เรียก Resend ใบ�
   assert.equal((await go({ name: "สมชาย ใจดี" })).status, 409); assert.equal((await go({ name: "สมหญิง ใจดี" })).data.cert, "issued");
   assert.equal((await s.call(`/api/survey/forms/${f.id}/certs`, "POST", { action: "resend", ids: [1] }, k)).status, 400);
 });
+test("โหมดทดลอง: แอดมินส่งซ้ำได้โดยไม่บันทึก ไม่ใช้เลขที่ คนอื่นใช้ไม่ได้", async () => {
+  const s = await setup(), ad = await s.login(4), k = await s.login(1), f = await s.make(ad, "satisfaction", { audiences: ["public", "staff"] }); resend(ok);
+  const U = `/api/survey/f/${f.slug}`, go = (b, c) => s.call(U, "POST", { audience: "staff", answers: sat, ...b }, c), n = (t) => s.env.SURVEY_DB.raw.prepare(`SELECT COUNT(*) n FROM ${t}`).get().n;
+  assert.deepEqual((await s.call(U, "GET", null, ad)).data.trial, { answered: false }); assert.equal((await s.call(U, "GET", null, k)).data.trial, undefined);
+  for (let i = 0; i < 3; i++) { const { data } = await go({ trial: true }, ad); assert.equal(data.trial, true); assert.equal(data.cert, "issued"); assert.equal(data.token, undefined); }
+  const pdf = await go({ trial: true, pdf: true }, ad); assert.equal(pdf.headers.get("content-type"), "application/pdf");
+  assert.equal((await go({ trial: true, answers: {} }, ad)).status, 400); assert.equal(n("responses") + n("certificates"), 0);
+  assert.equal((await go({ trial: true }, k)).status, 403); assert.equal((await go({ trial: true, audience: "public", name: "คนนอก" })).status, 403);
+  assert.equal((await go({}, ad)).data.cert, "issued"); await s.settle(); assert.equal(s.cert().n, 1); assert.equal((await go({}, ad)).status, 409);
+  assert.equal((await s.call(U, "GET", null, ad)).data.trial.answered, true); assert.equal((await go({ trial: true }, ad)).data.ok, true); assert.equal(n("responses"), 1);
+});
