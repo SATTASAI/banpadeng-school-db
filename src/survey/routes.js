@@ -5,7 +5,7 @@ import { allow, ensureSchema } from "./db.js";
 import { esc, fail, hex, HttpError, json, now, sha256, text, thaiDate, thaiYear } from "./lib.js";
 import { mailOn, ORIGIN, parseForm, runQueue, sendCert } from "./mail.js";
 import { AUDIENCES, CATEGORIES, checkReady, cleanCert, cleanQuestions, cleanSettings, openState, readAnswers, readPerson, report, signature } from "./model.js";
-import { archiveCertificates, handleMyCertificates } from "./mycerts.js";
+import { archiveCertificates, handleMyCertificates, renewMyCertificate } from "./mycerts.js";
 import { directorSign, hasSign, snapshotSign } from "./sign.js";
 import { TEMPLATES } from "./templates.js";
 import { xlsx } from "./xlsx.js";
@@ -53,9 +53,8 @@ async function showForm(env, form, user) {
     rooms = (await env.DB.prepare("SELECT DISTINCT grade_level AS g, classroom AS c FROM students WHERE status = 'enrolled' AND grade_level IS NOT NULL ORDER BY CASE WHEN grade_level LIKE 'อ%' THEN 0 ELSE 1 END, grade_level, classroom").all()).results;
   }
   return json({ ...base, audiences: form.settings.audiences, issue: form.settings.issue, mail: mailOn(env), pass: form.settings.pass, verify_student: form.settings.verify_student, rooms,
-    user: user && { name: user.name, email: user.email },
-    // แอดมินทดลองส่งซ้ำได้ · ตอบจริงไปแล้วให้เริ่มที่โหมดทดลอง
-    ...(user?.admin ? { trial: { answered: !!await env.SURVEY_DB.prepare("SELECT 1 AS x FROM responses WHERE form_id = ? AND respondent_key = ?").bind(form.id, `u:${user.id}`).first() } } : {}),
+    user: user && { name: user.name, email: user.email, answered: !!await env.SURVEY_DB.prepare("SELECT 1 AS x FROM responses WHERE form_id = ? AND respondent_key = ?").bind(form.id, `u:${user.id}`).first() },
+    trial: !!user?.admin,
     questions: form.questions.map(({ correct, points, ...q }) => q) });
 }
 const archive = (env, ctx, drive) => ctx.waitUntil(archiveCertificates(env, drive).catch((e) => console.error("my certificates", e?.message)));
@@ -99,17 +98,27 @@ async function submit(request, env, ctx, form, user, drive) {
     }
     return json({ ok: true, trial: true, score, max, passed: form.settings.issue === "score" ? passed : null, retake: canRetry && !passed, cert: gets ? (form.settings.issue === "approval" ? "pending" : "issued") : undefined });
   }
-  // ตอบได้คนละครั้ง ยกเว้นแบบทดสอบที่ยังไม่ผ่านและอนุญาตให้ทำใหม่
+  // นับคนละ 1 คำตอบเสมอ · ครูที่ล็อกอิน (ยืนยันตัวตนแล้ว) ทำซ้ำได้ คำตอบใหม่แทนของเดิม
+  // แบบทดสอบ: ยังไม่ผ่านทำใหม่ได้ตามที่ฟอร์มตั้งไว้ · เคยผ่านแล้วแทนได้เฉพาะเมื่อครั้งใหม่ผ่านด้วย
+  const own = !!user && (audience === "staff" || (audience === "public" && !!person.email && person.email === String(user.email).toLowerCase())), scoreMode = form.settings.issue === "score";
   const row = await env.SURVEY_DB.prepare(`INSERT INTO responses (form_id, respondent_key, audience, name, email, classroom, answers, score, max_score, passed, created_at)
     VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11)
     ON CONFLICT(form_id, respondent_key) DO UPDATE SET name = excluded.name, email = excluded.email, answers = excluded.answers, score = excluded.score,
-      max_score = excluded.max_score, passed = excluded.passed, created_at = excluded.created_at WHERE ?12 = 1 AND responses.passed = 0 RETURNING id`)
-    .bind(form.id, key, audience, person.name, person.email || null, classroom, JSON.stringify(answers), score, max, passed == null ? null : Number(passed), t, Number(canRetry)).first();
+      max_score = excluded.max_score, passed = excluded.passed, created_at = excluded.created_at
+      WHERE (?12 = 1 AND responses.passed = 0) OR (?13 = 1 AND (?14 = 0 OR (responses.passed = 1 AND excluded.passed = 1))) RETURNING id`)
+    .bind(form.id, key, audience, person.name, person.email || null, classroom, JSON.stringify(answers), score, max, passed == null ? null : Number(passed), t, Number(canRetry), Number(own), Number(scoreMode)).first();
+  if (!row && own) fail(409, passed ? "ฟอร์มนี้ไม่อนุญาตให้ทำใหม่" : "ครั้งนี้คะแนนไม่ผ่านเกณฑ์ ระบบจึงเก็บผลเดิมของคุณไว้");
   if (!row) fail(409, "ตอบแบบฟอร์มนี้ไปแล้ว หากต้องการเกียรติบัตรอีกครั้ง ค้นหาได้ที่หน้าตรวจสอบเกียรติบัตร");
   const out = { ok: true, score, max, passed: form.settings.issue === "score" ? passed : null, retake: canRetry && !passed, email: person.email };
   if (wantsCert && !(form.settings.issue === "score" && !passed)) {
-    const token = hex(16);
-    const cert = await env.SURVEY_DB.prepare("INSERT INTO certificates (form_id, response_id, token, name, email) VALUES (?, ?, ?, ?, ?) RETURNING id")
+    // ทำซ้ำ: ใช้เกียรติบัตรใบเดิม เลขที่เดิม และนำกลับเข้าบัญชีแม้เคยลบไปแล้ว
+    const old = await env.SURVEY_DB.prepare("UPDATE certificates SET name = ?, status = CASE WHEN status = 'rejected' THEN 'pending' ELSE status END WHERE response_id = ? RETURNING id, status, token").bind(person.name, row.id).first();
+    if (old?.status === "issued") {
+      ctx.waitUntil(renewMyCertificate(env, drive, old.id).catch((e) => console.error("my certificate renew", e?.message)));
+      return json({ ...out, again: true, cert: "issued", token: old.token });
+    }
+    const token = old?.token || hex(16);
+    const cert = old || await env.SURVEY_DB.prepare("INSERT INTO certificates (form_id, response_id, token, name, email) VALUES (?, ?, ?, ?, ?) RETURNING id")
       .bind(form.id, row.id, token, person.name, person.email || null).first();
     out.cert = "pending";
     if (form.settings.issue !== "approval") {

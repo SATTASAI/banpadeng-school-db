@@ -9,7 +9,7 @@ function personHtml() {
   const cert = F.issue !== "none";
   // ปิดส่งอีเมลแล้ว: ถามเฉพาะผู้ตอบผ่านลิงก์ (ไม่บังคับ) เพื่อเก็บใบเข้าบัญชีครูที่อีเมลตรงกัน
   const mail = (req, val = "") => !F.mail ? (cert && aud === "public" ? input("email", "อีเมลบัญชีระบบโรงเรียน (เฉพาะครู ไม่บังคับ)", 'type="email" inputmode="email" autocomplete="email" maxlength="254"') : "") : input("email", `อีเมล${cert ? "สำหรับรับเกียรติบัตร" : ""}${req ? "" : " (ไม่บังคับ)"}`, `type="email" inputmode="email" autocomplete="email" maxlength="254" value="${esc(val)}" ${req ? "required" : ""}`);
-  if (aud === "staff") return F.user ? input("name", `ชื่อ–สกุล${cert ? " (ตามที่จะแสดงในเกียรติบัตร)" : ""}`, `required maxlength="120" value="${esc(F.user.name)}"`) + mail(cert, F.user.email)
+  if (aud === "staff") return F.user ? (F.user.answered ? '<p class="card trial" style="padding:10px 14px">คุณเคยตอบแบบประเมินนี้แล้ว ส่งใหม่ได้ คำตอบใหม่จะแทนคำตอบเดิม</p>' : "") + input("name", `ชื่อ–สกุล${cert ? " (ตามที่จะแสดงในเกียรติบัตร)" : ""}`, `required maxlength="120" value="${esc(F.user.name)}"`) + mail(cert, F.user.email)
     : `<p>เข้าสู่ระบบด้วยบัญชีครูก่อนตอบ</p><a class="btn primary" href="/login.html?next=/f/${slug}">เข้าสู่ระบบครู</a>`;
   if (aud === "student") return `<label class="f"><span>ห้องเรียน</span><select id="room" required><option value="">เลือกห้อง</option>${F.rooms.map((r, i) => `<option value="${i}">${esc(r.g)}/${esc(r.c)}</option>`).join("")}</select></label>
     <label class="f"><span>ชื่อนักเรียน</span><select id="student" required disabled><option value="">เลือกห้องก่อน</option></select></label>
@@ -75,7 +75,7 @@ async function send(e) {
   try {
     lastBody = { ...(trial ? { trial: true } : {}), audience: aud, name: $("#name")?.value, email: $("#email")?.value, student_id: Number($("#student")?.value) || undefined, student_code: $("#code")?.value, answers };
     const r = await api(`/api/survey/f/${slug}`, "POST", lastBody);
-    if (F.trial && !trial && aud === "staff") F.trial.answered = true;
+    if (!trial && aud === "staff") F.user.answered = true;
     done(r);
   } catch (x) { msg.innerHTML = esc(x.message) + (x.status === 409 ? ' <a href="/survey/check">ค้นหาเกียรติบัตร</a>' : ""); btn.disabled = false; btn.textContent = sendText(); }
 }
@@ -96,8 +96,8 @@ function done(r) {
   if (r.passed === false) cert = `<p class="err">ยังไม่ผ่านเกณฑ์ ${F.pass}%</p>${r.retake ? '<button class="primary" id="again">ทำใหม่อีกครั้ง</button>' : ""}`;
   else if (r.cert === "issued") cert = `<p>${F.mail && r.email ? `ระบบกำลังส่งเกียรติบัตรไปที่ <b>${esc(r.email)}</b> หากไม่พบให้ดูในจดหมายขยะ` : `ดาวน์โหลดเกียรติบัตรได้ที่ปุ่มด้านล่าง หรือค้นหาด้วยชื่อภายหลังที่<a href="/survey/check">หน้าค้นหาเกียรติบัตร</a>${aud === "staff" ? " และดูได้ในหน้าบัญชีของฉัน" : ""}`}</p><a class="btn primary" href="/c/${r.token}.pdf" target="_blank" rel="noopener">ดาวน์โหลดเกียรติบัตร</a>`;
   else if (r.cert === "pending") cert = `<p>เกียรติบัตรจะออกให้หลังผู้ดูแลอนุมัติ${F.mail && r.email ? ` และส่งไปที่ <b>${esc(r.email)}</b>` : ' ค้นหาได้ที่<a href="/survey/check">หน้าค้นหาเกียรติบัตร</a>'}</p>`;
-  app.innerHTML = `<div class="card"><h1>ส่งคำตอบแล้ว ขอบคุณ</h1>${score}${cert}</div>`;
+  app.innerHTML = `<div class="card"><h1>ส่งคำตอบแล้ว ขอบคุณ</h1>${r.again ? "<p>แทนคำตอบเดิมแล้ว เกียรติบัตรใช้เลขที่เดิม</p>" : ""}${score}${cert}</div>`;
   scrollTo(0, 0);
   if ($("#again")) $("#again").onclick = render;
 }
-try { F = await api(`/api/survey/f/${slug}`); trial = !!F.trial?.answered; render(); } catch (x) { app.innerHTML = `<div class="card"><p class="err">${esc(x.message)}</p></div>`; }
+try { F = await api(`/api/survey/f/${slug}`); render(); } catch (x) { app.innerHTML = `<div class="card"><p class="err">${esc(x.message)}</p></div>`; }
