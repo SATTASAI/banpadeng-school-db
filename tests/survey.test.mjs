@@ -82,7 +82,7 @@ test("ผู้ชมภายนอกและผู้ไม่ล็อก�
   assert.equal((await handleSurveyRoute(new Request("https://system.banpadengschool.ac.th/api/survey/forms", { method: "POST", headers: { origin: "https://evil.example" }, body: "{}" }), s.env, {}, "/api/survey/forms", "POST")).status, 403);
   assert.equal(await handleSurveyRoute(new Request("https://x/forms/a.pdf"), s.env, {}, "/forms/a.pdf", "GET"), null);
   const { readFileSync } = await import("node:fs"), dash = readFileSync(new URL("../public/dashboard.html", import.meta.url), "utf8");
-  const at = dash.indexOf('data-page="survey"'); assert.ok(at > dash.indexOf('nav-label">ระบบสนับสนุน') && at < dash.indexOf("บริหารระบบ</div>"));
+  const at = dash.indexOf('data-page="survey"'); assert.ok(at > dash.indexOf('nav-label">โครงการและประเมินผล') && at < dash.indexOf("บริหารระบบ</div>"));
 });
 test("ลายเซ็น ผอ.: ครูใช้ได้ทันที บันทึกผู้ใช้ และใบเดิมไม่เปลี่ยนเมื่อเปลี่ยน ผอ.", async () => {
   const s = await setup(), k = await s.login(1), f = await s.make(k, "satisfaction"), url = `/api/survey/forms/${f.id}`; resend(ok);

@@ -507,23 +507,26 @@ html[data-theme="dark"] .sec-head.sec-dot::after{box-shadow:0 0 0 2px #162230}
       <a href="/department-staff.html?dept=budget" data-page="budget"><span class="nav-number">05</span>ฝ่ายงบประมาณ</a>
       <a href="/department-staff.html?dept=personnel" data-page="personnel"><span class="nav-number">06</span>ฝ่ายบุคคล</a>
       <a href="/department-staff.html?dept=general" data-page="general"><span class="nav-number">07</span>ฝ่ายทั่วไป</a>
-      <div class="nav-label">ระบบสนับสนุน</div>
+      <div class="nav-label">ดูแลนักเรียน</div>
       <a href="/support.html" data-page="student-support"><span class="nav-number">08</span>ดูแลนักเรียน</a>
       <a href="/student-tracking.html" data-page="student-tracking"><span class="nav-number">ตาม</span>ติดตามนักเรียน</a>
       <a href="/insurance.html" data-page="insurance"><span class="nav-number">ปกภ.</span>ประกันอุบัติเหตุ</a>
-      <a href="/learning-base-list.html" data-page="learning-base-list"><span class="nav-number">ฐาน</span>ฐานการเรียนรู้</a>
       <a href="/scholarships.html" data-page="scholarships" data-scholarship-only hidden style="display:none;"><span class="nav-number">ทุน</span>ทุนการศึกษา</a>
       <a href="/merit.html" data-page="merit" data-merit-only hidden style="display:none;"><span class="nav-number">ดี</span>บันทึกความดี</a>
-      <a href="/assignment-orders.html" data-page="assignment-orders"><span class="nav-number">คส.</span>สร้างคำสั่งปฏิบัติงาน</a>
+      <div class="nav-label">งานครูและพัฒนาวิชาชีพ</div>
       <a href="/leave.html" data-page="leave"><span class="nav-number">ลา</span>การลา</a>
       <a href="/my-substitutes.html" data-page="my-substitutes"><span class="nav-number">แทน</span>คาบสอนแทนของฉัน</a>
       <a href="/supervision.html" data-page="supervision"><span class="nav-number">นิเทศ</span>ลงทะเบียนนิเทศ</a>
       <a href="/pa-directory.html" data-page="pa-directory"><span class="nav-number">PA</span>แฟ้ม PA รายบุคคล</a>
-      <a href="/padeng-model.html" data-page="padeng-model"><span class="nav-number">PDM</span>ป่าเด็งโมเดล</a>
       <a href="/classroom-research.html" data-page="classroom-research"><span class="nav-number">วจ.</span>วิจัยในชั้นเรียน</a>
+      <div class="nav-label">ธุรการและพัสดุ</div>
+      <a href="/assignment-orders.html" data-page="assignment-orders"><span class="nav-number">คส.</span>สร้างคำสั่งปฏิบัติงาน</a>
       <a href="/maintenance.html" data-page="maintenance"><span class="nav-number">ซ่อม</span>แจ้งซ่อม</a>
       <a href="/finance-requests.html" data-page="finance-requests"><span class="nav-number">เบิก</span>ขอเบิกจ่ายและจัดซื้อจัดจ้าง</a>
       <a href="/documents.html" data-page="documents"><span class="nav-number">09</span>เอกสาร</a>
+      <div class="nav-label">โครงการและประเมินผล</div>
+      <a href="/learning-base-list.html" data-page="learning-base-list"><span class="nav-number">ฐาน</span>ฐานการเรียนรู้</a>
+      <a href="/padeng-model.html" data-page="padeng-model"><span class="nav-number">PDM</span>ป่าเด็งโมเดล</a>
       <a href="/survey.html" data-page="survey"><span class="nav-number">ฟอร์ม</span>แบบประเมินและเกียรติบัตร</a>
       <a href="/feedback.html" data-page="feedback"><span class="nav-number">💬</span>ข้อเสนอแนะ (ไม่ระบุชื่อ)</a>
       <div class="nav-label admin-only" style="display:none;">บริหารระบบ</div>
@@ -970,7 +973,7 @@ html[data-theme="dark"] .sec-head.sec-dot::after{box-shadow:0 0 0 2px #162230}
   };
   const SEARCH_TYPE_ICONS = { page:"ไป",student:"นร",staff:"ครู",project:"ผง",document:"อก",inventory:"พส",maintenance:"ซ่อม",task:"งาน",work:"ฝ่าย",correspondence:"สบ" };
   const SEARCH_PAGES = [
-    {title:"แฟ้ม PA รายบุคคล",subtitle:"ระบบสนับสนุน · แฟ้ม PA ของครู",page_key:"pa-directory",url:"/pa-directory.html",keywords:"แฟ้ม PA ครู ประเมิน"},
+    {title:"แฟ้ม PA รายบุคคล",subtitle:"งานครูและพัฒนาวิชาชีพ · แฟ้ม PA ของครู",page_key:"pa-directory",url:"/pa-directory.html",keywords:"แฟ้ม PA ครู ประเมิน"},
     {title:"ฝ่ายบริหารสถานศึกษา",subtitle:"ผู้อำนวยการและคณะผู้บริหาร",page_key:"administration",url:"/department-staff.html?dept=administration",keywords:"ผู้บริหาร ผู้อำนวยการ รองผู้อำนวยการ"},
     {title:"ภาพรวม",subtitle:"ข้อมูลสรุปสำหรับผู้บริหาร",page_key:"overview",url:"/dashboard.html",keywords:"หน้าหลัก ภาพรวม dashboard"},
     {title:"ข้อมูลนักเรียน",subtitle:"ทะเบียนนักเรียนและผู้ปกครอง",page_key:"students",url:"/students.html",keywords:"นักเรียน ห้องเรียน ผู้ปกครอง"},
@@ -986,11 +989,11 @@ html[data-theme="dark"] .sec-head.sec-dot::after{box-shadow:0 0 0 2px #162230}
     {title:"ภาพรวมงานบุคคล",subtitle:"ทะเบียนบุคลากร การลา คำสั่ง และพัฒนาบุคลากร",page_key:"personnel",url:"/personnel.html",keywords:"บุคคล ทะเบียนครู ลา เวร pa"},
     {title:"ฝ่ายบริหารงานทั่วไป",subtitle:"อาคาร สารบรรณ และประชาสัมพันธ์",page_key:"general",url:"/modules.html?module=general",keywords:"ทั่วไป อาคาร สารบรรณ"},
     {title:"สารบรรณ",subtitle:"ทะเบียนหนังสือรับ ส่ง และภายใน",page_key:"general",url:"/correspondence.html",keywords:"หนังสือราชการ รับ ส่ง เกษียณ สารบรรณ"},
-    {title:"แจ้งซ่อม",subtitle:"ระบบสนับสนุน · แจ้งเหตุและติดตามงานซ่อม อาคารและสถานที่",page_key:"maintenance",url:"/maintenance.html",keywords:"ซ่อม แจ้งซ่อม ชำรุด อาคาร สถานที่"},
-    {title:"ขอเบิกจ่ายและจัดซื้อจัดจ้าง",subtitle:"ระบบสนับสนุน · ยื่นเอกสารขอเบิกจ่ายและติดตามจัดซื้อจัดจ้าง",page_key:"finance-requests",url:"/finance-requests.html",keywords:"ขอเบิก เบิกจ่าย จัดซื้อ จัดจ้าง เอกสารเบิกจ่าย คำขอใช้งบ"},
+    {title:"แจ้งซ่อม",subtitle:"ธุรการและพัสดุ · แจ้งเหตุและติดตามงานซ่อม อาคารและสถานที่",page_key:"maintenance",url:"/maintenance.html",keywords:"ซ่อม แจ้งซ่อม ชำรุด อาคาร สถานที่"},
+    {title:"ขอเบิกจ่ายและจัดซื้อจัดจ้าง",subtitle:"ธุรการและพัสดุ · ยื่นเอกสารขอเบิกจ่ายและติดตามจัดซื้อจัดจ้าง",page_key:"finance-requests",url:"/finance-requests.html",keywords:"ขอเบิก เบิกจ่าย จัดซื้อ จัดจ้าง เอกสารเบิกจ่าย คำขอใช้งบ"},
     {title:"บันทึกเบิกจ่ายและจัดซื้อจัดจ้าง",subtitle:"ฝ่ายงบประมาณ · รับเรื่อง อนุมัติ ส่งต่อ และยืนยันการเบิกจ่าย",page_key:"budget",url:"/finance-register.html",keywords:"บันทึกเบิกจ่าย ทะเบียนเบิกจ่าย รับเรื่อง ยืนยันเบิกจ่าย พัสดุ จัดซื้อจัดจ้าง"},
     {title:"สถิติวันลา",subtitle:"ฝ่ายบุคคล · วันลาของครูรายบุคคลตามประเภท",page_key:"personnel",url:"/leave-stats.html",keywords:"สถิติ วันลา ลาป่วย ลากิจ รายบุคคล"},
-    {title:"คาบสอนแทนของฉัน",subtitle:"ระบบสนับสนุน · ดูคาบที่ได้รับมอบหมายให้สอนแทน",page_key:"my-substitutes",url:"/my-substitutes.html",keywords:"สอนแทน คาบสอนแทน ของฉัน"},
+    {title:"คาบสอนแทนของฉัน",subtitle:"งานครูและพัฒนาวิชาชีพ · ดูคาบที่ได้รับมอบหมายให้สอนแทน",page_key:"my-substitutes",url:"/my-substitutes.html",keywords:"สอนแทน คาบสอนแทน ของฉัน"},
     {title:"จัดสอนแทน",subtitle:"ฝ่ายบุคคล · จัดครูสอนแทนจากข้อมูลการลา และออกคำสั่ง",page_key:"personnel",url:"/substitutes.html",keywords:"จัดสอนแทน สอนแทน ครูลา คำสั่งสอนแทน"},
     {title:"สถิติการสอนแทน",subtitle:"ฝ่ายบุคคล · จำนวนครั้งที่ครูถูกจัดสอนแทนรายสัปดาห์/เดือน",page_key:"personnel",url:"/substitute-stats.html",keywords:"สถิติ สอนแทน จัดสอนแทน รายสัปดาห์ รายเดือน"},
     {title:"ระบบดูแลช่วยเหลือนักเรียน",subtitle:"คัดกรอง เยี่ยมบ้าน และติดตาม",page_key:"student-support",url:"/support.html",keywords:"ทุน กลุ่มเสี่ยง เยี่ยมบ้าน"},
@@ -999,18 +1002,18 @@ html[data-theme="dark"] .sec-head.sec-dot::after{box-shadow:0 0 0 2px #162230}
     {title:"ระบบรายงานผลการเรียน",subtitle:"กรอกคะแนน ปพ.5 ปพ.6 ครูประจำชั้น",page_key:"grades",url:"/api/grades-sso",keywords:"เกรด คะแนน ผลการเรียน ปพ5 ปพ6 ปพ.5 ปพ.6 ครูประจำชั้น เวลาเรียน",external:true},
     {title:"งานมอบหมาย",subtitle:"งานที่ได้รับมอบหมาย",page_key:"tasks",url:"/tasks.html",keywords:"งาน มอบหมาย กำหนดส่ง"},
     {title:"การลา",subtitle:"ยื่นและอนุมัติคำขอลา",page_key:"leave",url:"/leave.html",keywords:"ลา ป่วย กิจ อนุมัติ"},
-    {title:"สร้างคำสั่งปฏิบัติงาน",subtitle:"ระบบสนับสนุน · สร้างคำสั่งแต่งตั้งปฏิบัติงาน ส่ง รอง ผอ./ผอ. รับทราบ แจ้งผู้ได้รับมอบหมาย ส่งออก Word/PDF",page_key:"assignment-orders",url:"/assignment-orders.html",keywords:"คำสั่ง แต่งตั้ง มอบหมาย คณะกรรมการ ปฏิบัติหน้าที่ เวร"},
-    {title:"ป่าเด็งโมเดล",subtitle:"ระบบสนับสนุน · ส่งแบบรายงาน + ภาพกิจกรรม ภาคเรียนละ 2 ครั้ง ต่อวิชา",page_key:"padeng-model",url:"/padeng-model.html",keywords:"ป่าเด็งโมเดล padeng model ส่งงาน ภาพกิจกรรม pdf"},
-    {title:"แบบประเมินและเกียรติบัตร",subtitle:"ระบบสนับสนุน · สร้างแบบประเมิน/แบบทดสอบ สรุปผล และออกเกียรติบัตร",page_key:"survey",url:"/survey.html",keywords:"แบบประเมิน ความพึงพอใจ เกียรติบัตร แบบทดสอบ ฟอร์ม"},
-    {title:"ติดตามนักเรียน",subtitle:"ระบบสนับสนุน · ติดตามนักเรียนที่ขาดเรียนนาน ติดต่อไม่ได้ บันทึกการติดตามพร้อมภาพ/ไฟล์",page_key:"student-tracking",url:"/student-tracking.html",keywords:"ติดตาม ขาดเรียน ขาดเรียนนาน ติดต่อไม่ได้ เยี่ยมบ้าน ออกกลางคัน"},
-    {title:"บันทึกความดี",subtitle:"ระบบสนับสนุน · บันทึกการทำความดีของนักเรียน สถิติรายห้อง/สายชั้น",page_key:"merit",url:"/merit.html",keywords:"ความดี บันทึกความดี คุณธรรม จิตอาสา"},
-    {title:"บันทึกการเจอเงิน",subtitle:"ระบบสนับสนุน · นักเรียนเจอเงินส่งคืน ยอดเงินและภาพถ่าย",page_key:"merit",url:"/merit.html?tab=money",keywords:"เจอเงิน เก็บเงินได้ ส่งคืน ซื่อสัตย์"},
-    {title:"ทุนการศึกษา",subtitle:"ระบบสนับสนุน · นักเรียนที่ได้รับทุน กสศ. ทุนอุดหนุน และทุนอื่น ๆ พร้อมยอดเงิน",page_key:"scholarships",url:"/scholarships.html",keywords:"ทุน ทุนการศึกษา กสศ ยากจน อุดหนุน ปัจจัยพื้นฐาน"},
-    {title:"ประกันอุบัติเหตุ",subtitle:"ระบบสนับสนุน · กรอก/แก้ไขข้อมูลประกันนักเรียนรายคนและทั้งห้อง",page_key:"insurance",url:"/insurance.html",keywords:"ประกัน อุบัติเหตุ กรมธรรม์ เบี้ย insurance"},
-    {title:"ฐานการเรียนรู้",subtitle:"ระบบสนับสนุน · รายชื่อนักเรียนแยกฐาน/แยกห้อง พิมพ์ PDF และ Excel",page_key:"learning-base-list",url:"/learning-base-list.html",keywords:"ฐาน ฐานการเรียนรู้ ชุมนุม กิจกรรม รายชื่อ"},
+    {title:"สร้างคำสั่งปฏิบัติงาน",subtitle:"ธุรการและพัสดุ · สร้างคำสั่งแต่งตั้งปฏิบัติงาน ส่ง รอง ผอ./ผอ. รับทราบ แจ้งผู้ได้รับมอบหมาย ส่งออก Word/PDF",page_key:"assignment-orders",url:"/assignment-orders.html",keywords:"คำสั่ง แต่งตั้ง มอบหมาย คณะกรรมการ ปฏิบัติหน้าที่ เวร"},
+    {title:"ป่าเด็งโมเดล",subtitle:"โครงการและประเมินผล · ส่งแบบรายงาน + ภาพกิจกรรม ภาคเรียนละ 2 ครั้ง ต่อวิชา",page_key:"padeng-model",url:"/padeng-model.html",keywords:"ป่าเด็งโมเดล padeng model ส่งงาน ภาพกิจกรรม pdf"},
+    {title:"แบบประเมินและเกียรติบัตร",subtitle:"โครงการและประเมินผล · สร้างแบบประเมิน/แบบทดสอบ สรุปผล และออกเกียรติบัตร",page_key:"survey",url:"/survey.html",keywords:"แบบประเมิน ความพึงพอใจ เกียรติบัตร แบบทดสอบ ฟอร์ม"},
+    {title:"ติดตามนักเรียน",subtitle:"ดูแลนักเรียน · ติดตามนักเรียนที่ขาดเรียนนาน ติดต่อไม่ได้ บันทึกการติดตามพร้อมภาพ/ไฟล์",page_key:"student-tracking",url:"/student-tracking.html",keywords:"ติดตาม ขาดเรียน ขาดเรียนนาน ติดต่อไม่ได้ เยี่ยมบ้าน ออกกลางคัน"},
+    {title:"บันทึกความดี",subtitle:"ดูแลนักเรียน · บันทึกการทำความดีของนักเรียน สถิติรายห้อง/สายชั้น",page_key:"merit",url:"/merit.html",keywords:"ความดี บันทึกความดี คุณธรรม จิตอาสา"},
+    {title:"บันทึกการเจอเงิน",subtitle:"ดูแลนักเรียน · นักเรียนเจอเงินส่งคืน ยอดเงินและภาพถ่าย",page_key:"merit",url:"/merit.html?tab=money",keywords:"เจอเงิน เก็บเงินได้ ส่งคืน ซื่อสัตย์"},
+    {title:"ทุนการศึกษา",subtitle:"ดูแลนักเรียน · นักเรียนที่ได้รับทุน กสศ. ทุนอุดหนุน และทุนอื่น ๆ พร้อมยอดเงิน",page_key:"scholarships",url:"/scholarships.html",keywords:"ทุน ทุนการศึกษา กสศ ยากจน อุดหนุน ปัจจัยพื้นฐาน"},
+    {title:"ประกันอุบัติเหตุ",subtitle:"ดูแลนักเรียน · กรอก/แก้ไขข้อมูลประกันนักเรียนรายคนและทั้งห้อง",page_key:"insurance",url:"/insurance.html",keywords:"ประกัน อุบัติเหตุ กรมธรรม์ เบี้ย insurance"},
+    {title:"ฐานการเรียนรู้",subtitle:"โครงการและประเมินผล · รายชื่อนักเรียนแยกฐาน/แยกห้อง พิมพ์ PDF และ Excel",page_key:"learning-base-list",url:"/learning-base-list.html",keywords:"ฐาน ฐานการเรียนรู้ ชุมนุม กิจกรรม รายชื่อ"},
     {title:"ผลงานครู",subtitle:"ฝ่ายบุคคล · ผลงานของครูทุกท่าน preview และดาวน์โหลดหลักฐาน",page_key:"personnel",url:"/teacher-records.html?kind=works",keywords:"ผลงาน รางวัล เกียรติบัตร ครู"},
     {title:"อบรมครู",subtitle:"ฝ่ายบุคคล · รายงานการอบรมที่ครูบันทึก",page_key:"personnel",url:"/teacher-records.html?kind=training",keywords:"อบรม พัฒนาตนเอง ชั่วโมง เกียรติบัตร ครู"},
-    {title:"วิจัยในชั้นเรียน",subtitle:"ระบบสนับสนุน · ส่งไฟล์วิจัยในชั้นเรียน (PDF)",page_key:"classroom-research",url:"/classroom-research.html",keywords:"วิจัย วิจัยในชั้นเรียน ส่งงาน pdf"},
+    {title:"วิจัยในชั้นเรียน",subtitle:"งานครูและพัฒนาวิชาชีพ · ส่งไฟล์วิจัยในชั้นเรียน (PDF)",page_key:"classroom-research",url:"/classroom-research.html",keywords:"วิจัย วิจัยในชั้นเรียน ส่งงาน pdf"},
     {title:"ลงทะเบียนนิเทศ",subtitle:"ขอรับการนิเทศการสอนและนิเทศห้องเรียน",page_key:"supervision",url:"/supervision.html",keywords:"นิเทศ นิเทศการสอน นิเทศห้องเรียน ลงทะเบียน ผลนิเทศ"},
     {title:"นิเทศการสอน (ฝ่ายบริหาร)",subtitle:"รับนิเทศ บันทึกคะแนน และผลการนิเทศ",page_key:"administration",url:"/supervision-admin.html",keywords:"นิเทศ รับนิเทศ บันทึกคะแนน ผลนิเทศ ผู้บริหาร"},
     {title:"ประเมินผลการนิเทศ (ฝ่ายบริหาร)",subtitle:"สรุปภาพรวม ระดับคุณภาพ จุดเด่นจุดที่ควรพัฒนา รายครู",page_key:"administration",url:"/supervision-admin.html?view=summary",keywords:"ประเมินผลการนิเทศ สรุปผลนิเทศ รายงานนิเทศ ผู้บริหาร"},

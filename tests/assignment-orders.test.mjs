@@ -182,8 +182,8 @@ test('ตรวจคำผิด: เตือนก่อนส่ง ไม�
  assert.match(save,/catch\{/,'โหลดพจนานุกรมไม่ได้ก็ส่งได้');
 });
 
-test('เมนู สร้างคำสั่งปฏิบัติงาน อยู่ในระบบสนับสนุน',()=>{
- const html=fs.readFileSync('public/dashboard.html','utf8'),support=html.split('ระบบสนับสนุน</div>')[1].split('บริหารระบบ</div>')[0];
+test('เมนู สร้างคำสั่งปฏิบัติงาน อยู่ในหมวดธุรการและพัสดุ',()=>{
+ const html=fs.readFileSync('public/dashboard.html','utf8'),support=html.split('nav-label">ธุรการและพัสดุ</div>')[1].split('โครงการและประเมินผล</div>')[0];
  assert(support.includes('data-page="assignment-orders"'));
  assert.match(support,/data-page="assignment-orders"><span class="nav-number">คส\.<\/span>สร้างคำสั่งปฏิบัติงาน<\/a>/);
  assert(!html.includes('>คำสั่งมอบหมายงาน</a>'));
