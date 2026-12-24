@@ -82,7 +82,7 @@
     };
     if (c) $(".mc-del", dlg).onclick = async (e) => {
       const b = e.currentTarget;
-      if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = "ยืนยันลบ"; err("จะเอาออกจากบัญชีและย้ายไฟล์ไปถังขยะของ Google Drive"); return; }
+      if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = "ยืนยันลบ"; err(`จะเอาออกจากบัญชีและย้ายไฟล์ไปถังขยะของ Google Drive${c.auto ? " ถ้าต้องการใบนี้อีก ให้ล็อกอินทำแบบประเมินซ้ำ" : ""}`); return; }
       b.disabled = true; try { await call(`/${c.id}`, { method: "DELETE" }); dlg.close(); await load(); note("ลบแล้ว"); } catch (x) { err(x.message); b.disabled = false; }
     };
     dlg.showModal();

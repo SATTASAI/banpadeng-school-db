@@ -168,11 +168,27 @@ test("ปิดส่งอีเมล: ไม่เรียก Resend ใบ�
 test("โหมดทดลอง: แอดมินส่งซ้ำได้โดยไม่บันทึก ไม่ใช้เลขที่ คนอื่นใช้ไม่ได้", async () => {
   const s = await setup(), ad = await s.login(4), k = await s.login(1), f = await s.make(ad, "satisfaction", { audiences: ["public", "staff"] }); resend(ok);
   const U = `/api/survey/f/${f.slug}`, go = (b, c) => s.call(U, "POST", { audience: "staff", answers: sat, ...b }, c), n = (t) => s.env.SURVEY_DB.raw.prepare(`SELECT COUNT(*) n FROM ${t}`).get().n;
-  assert.deepEqual((await s.call(U, "GET", null, ad)).data.trial, { answered: false }); assert.equal((await s.call(U, "GET", null, k)).data.trial, undefined);
+  assert.deepEqual((await s.call(U, "GET", null, ad)).data.trial, true); assert.equal((await s.call(U, "GET", null, k)).data.trial, false);
   for (let i = 0; i < 3; i++) { const { data } = await go({ trial: true }, ad); assert.equal(data.trial, true); assert.equal(data.cert, "issued"); assert.equal(data.token, undefined); }
   const pdf = await go({ trial: true, pdf: true }, ad); assert.equal(pdf.headers.get("content-type"), "application/pdf");
   assert.equal((await go({ trial: true, answers: {} }, ad)).status, 400); assert.equal(n("responses") + n("certificates"), 0);
   assert.equal((await go({ trial: true }, k)).status, 403); assert.equal((await go({ trial: true, audience: "public", name: "คนนอก" })).status, 403);
-  assert.equal((await go({}, ad)).data.cert, "issued"); await s.settle(); assert.equal(s.cert().n, 1); assert.equal((await go({}, ad)).status, 409);
-  assert.equal((await s.call(U, "GET", null, ad)).data.trial.answered, true); assert.equal((await go({ trial: true }, ad)).data.ok, true); assert.equal(n("responses"), 1);
+  assert.equal((await go({}, ad)).data.cert, "issued"); await s.settle(); assert.equal(s.cert().n, 1); assert.equal((await s.call(U, "GET", null, ad)).data.user.answered, true); assert.equal((await go({ trial: true }, ad)).data.ok, true); assert.equal(n("responses"), 1);
+});
+test("ลบเกียรติบัตรแล้วทำแบบประเมินซ้ำได้: แทนคำตอบเดิม เลขที่เดิม ใบกลับเข้าบัญชีและ Drive", async () => {
+  const drive = fakeDrive(), s = await setup(drive), k = await s.login(1), k2 = await s.login(2), f = await s.make(k, "satisfaction", { audiences: ["public", "staff"] }), A = "/api/my-certificates"; resend(ok);
+  const go = (b, c) => s.call(`/api/survey/f/${f.slug}`, "POST", { audience: "staff", answers: sat, ...b }, c), mine = async () => (await s.call(A, "GET", null, k)).data.certificates, live = () => [...drive.items.values()].filter((x) => !x.trashed && /pdf$/.test(x.name)).length;
+  const one = await go({}, k); await s.settle(); await s.call(`${A}/${(await mine())[0].id}`, "DELETE", null, k); assert.equal((await mine()).length, 0); assert.equal(live(), 0);
+  const two = await go({ name: "ชื่อใหม่", answers: { ...sat, q1: 3 } }, k); assert.equal(two.status, 200); assert.equal(two.data.token, one.data.token); await s.settle();
+  assert.equal((await mine()).length, 1); assert.equal((await mine())[0].in_drive, true); assert.equal(live(), 1); assert.equal(s.cert().n, 1); assert.equal(s.cert().name, "ชื่อใหม่");
+  await go({}, k); await s.settle(); assert.equal(live(), 1); assert.equal((await mine()).length, 1); // ทำซ้ำโดยไม่ได้ลบ ไม่มีไฟล์ซ้ำ
+  const rep = (await s.call(`/api/survey/forms/${f.id}/report`, "GET", null, k)).data; assert.equal(rep.count, 1);
+  // คนไม่ล็อกอินหรือครูคนอื่นเขียนทับคำตอบด้วยอีเมล/ชื่อเดิมไม่ได้
+  const pub = { audience: "public", name: "ครูสอง", email: "b@x.co" }; assert.equal((await go(pub, k2)).status, 200); assert.equal((await go(pub)).status, 409); assert.equal((await go(pub, k)).status, 409); assert.equal((await go(pub, k2)).status, 200); await s.settle();
+});
+test("ทำแบบทดสอบซ้ำ: เคยผ่านแล้วครั้งใหม่ไม่ผ่าน เก็บผลเดิม · ปิดการทำใหม่ยังมีผลกับคนที่ไม่ผ่าน", async () => {
+  const s = await setup(), k = await s.login(1); resend(ok);
+  const run = async (retake) => { const f = await s.make(k, "quiz", { audiences: ["staff"], retake }); return (a) => s.call(`/api/survey/f/${f.slug}`, "POST", { audience: "staff", answers: { q1: a } }, k); };
+  let go = await run(true); assert.equal((await go(0)).data.passed, true); assert.equal((await go(1)).status, 409); assert.equal((await go(0)).status, 200);
+  go = await run(false); assert.equal((await go(1)).data.passed, false); assert.equal((await go(0)).status, 409); await s.settle();
 });

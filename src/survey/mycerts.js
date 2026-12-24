@@ -91,6 +91,20 @@ export async function pushToDrive(env, drive) {
     }
   }
 }
+async function trash(env, drive, fileId) { // ถังขยะของ Drive กู้คืนได้ 30 วัน ไม่ลบถาวร
+  if (!fileId || !drive || drive.ready(env)) return;
+  await drive.token(env).then((t) => drive.request(t, `/files/${encodeURIComponent(fileId)}?fields=id`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: '{"trashed":true}' })).catch((e) => console.error("my certificate trash", fileId, e?.message));
+}
+// ครูทำแบบประเมินซ้ำ: นำใบกลับเข้าบัญชี (ถ้าเคยลบ) และสร้างไฟล์ใน Drive ใหม่ตามข้อมูลล่าสุด
+export async function renewMyCertificate(env, drive, certId) {
+  const old = await env.SURVEY_DB.prepare("SELECT id, drive_file_id, deleted_at FROM my_certificates WHERE certificate_id = ?").bind(certId).first();
+  if (old) {
+    await env.SURVEY_DB.prepare("UPDATE my_certificates SET deleted_at = NULL, drive_file_id = NULL, drive_status = 'queued', attempts = 0, next_at = 0, locked_at = NULL, has_thumb = 0 WHERE id = ?").bind(old.id).run();
+    await env.SURVEY_FILES.delete?.(`mycert/${old.id}.jpg`);
+    if (!old.deleted_at) await trash(env, drive, old.drive_file_id);
+  }
+  await archiveCertificates(env, drive);
+}
 export async function archiveCertificates(env, drive) { await fileCertificates(env); await pushToDrive(env, drive); }
 
 /* ---------- API ---------- */
@@ -155,8 +169,7 @@ export async function handleMyCertificates(request, env, url, path, method, driv
   }
   if (!m[2] && method === "DELETE") {
     await db.prepare("UPDATE my_certificates SET deleted_at = ? WHERE id = ?").bind(now(), row.id).run();
-    // ย้ายไฟล์ไปถังขยะของ Drive (กู้คืนได้ 30 วัน) ไม่ลบถาวร
-    if (row.drive_file_id && drive && !drive.ready(env)) await drive.token(env).then((t) => drive.request(t, `/files/${encodeURIComponent(row.drive_file_id)}?fields=id`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: '{"trashed":true}' })).catch((e) => console.error("my certificate trash", row.id, e?.message));
+    await trash(env, drive, row.drive_file_id);
     await env.SURVEY_FILES.delete?.(thumbKey);
     return json({ ok: true });
   }
