@@ -14,7 +14,7 @@ test('personnel menu owns substitution, support menu owns leave, no academic sub
  const nav=vm.createContext({URL});vm.runInContext(fs.readFileSync('public/js/navigation-catalog.js','utf8'),nav);
  const n=nav.SchoolNavigation,html=fs.readFileSync('public/dashboard.html','utf8');
  assert(!n.groups.academic.some(x=>x.url==='/substitutes.html'));assert(!n.groups.personnel.some(x=>x.url==='/leave.html'));assert(!n.groups.budget.some(x=>x.url==='/school-bank.html'));
- const support=html.split('nav-label">งานครูและพัฒนาวิชาชีพ</div>')[1].split('ธุรการและพัสดุ</div>')[0];assert(support.includes('data-page="leave"'));assert(!html.includes('data-page="substitutes"'));
+ const support=html.split('ระบบสนับสนุน</div>')[1].split('บริหารระบบ</div>')[0];assert(support.includes('data-page="leave"'));assert(!html.includes('data-page="substitutes"'));
  const sub=n.groups.personnel.find(x=>x.url==='/substitutes.html');assert(sub&&sub.substituteOnly);assert(html.includes("item.substituteOnly"));
  assert.equal(n.parentFor('substitutes','/substitutes.html'),'personnel');assert.equal(n.parentFor('leave','/leave.html'),'leave');
 });
