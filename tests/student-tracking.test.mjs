@@ -156,3 +156,23 @@ test("กระดิ่งแสดงแจ้งเตือนติดต�
   assert.equal(item.url, "/student-tracking.html?case=77"); assert.match(item.title, /ติดตามนักเรียน/);
   assert(PUSH_CATEGORIES.some((c) => c.key === "tracking" && c.prefixes.includes("tracking:")));
 });
+
+test("บันทึกติดตามพร้อมสาเหตุที่พบ → ติดตามเสร็จสิ้นอัตโนมัติ เก็บประวัติ ไม่เตือนค้าง และเปิดเคสใหม่ได้", async () => {
+  const env = environment(), drive = fakeDrive();
+  const id = (await api(env, drive, 1, "/api/student-tracking", "POST", { student_id: 10, reason: "ขาดเรียนนาน" })).data.id;
+  const log = (fields) => { const fd = new FormData(); for (const [k, v] of Object.entries({ log_date: "2026-11-03", method: "โทรศัพท์", ...fields })) fd.set(k, v); return api(env, drive, 1, `/api/student-tracking/${id}/logs`, "POST", fd); };
+  const get = async () => (await api(env, drive, 1, `/api/student-tracking/${id}`)).data;
+  await log({ result: "ไม่มีผู้รับสาย" });
+  assert.equal((await get()).case.status, "tracking", "ยังไม่รู้สาเหตุ = ติดตามต่อ");
+  assert.equal((await log({ status: "completed" })).status, 400, "เสร็จสิ้นต้องมีสาเหตุ");
+  assert.equal((await api(env, drive, 1, `/api/student-tracking/${id}`, "PATCH", { status: "completed" })).status, 400);
+  assert.equal((await api(env, drive, 4, "/api/student-tracking", "POST", { student_id: 12, reason: "x", status: "completed" })).status, 400);
+  assert.equal((await log({ found_cause: "ป่วย", status: "contacted" })).status, 201);
+  const d = await get();
+  assert.equal(d.case.status, "completed"); assert.equal(d.case.found_cause, "ป่วย"); assert.equal(d.logs.length, 2, "ประวัติอยู่ครบ");
+  assert.match(env.db.prepare("SELECT message FROM student_tracking_notifications ORDER BY id DESC").get().message, /สถานะ: ติดตามเสร็จสิ้น/);
+  assert.equal((await api(env, drive, 1, `/api/student-tracking/${id}`, "PATCH", { status: "completed", notes: "แก้" })).status, 200);
+  assert.equal((await api(env, drive, 1, "/api/student-tracking", "POST", { student_id: 10, reason: "ขาดอีกครั้ง" })).status, 201, "เคสที่เสร็จแล้วไม่กันเปิดใหม่");
+  await log({ found_cause: "ย้ายตามผู้ปกครอง", status: "transferred" });
+  assert.equal((await get()).case.status, "transferred", "เลือกผลสุดท้ายไว้ = ใช้ตามที่เลือก");
+});

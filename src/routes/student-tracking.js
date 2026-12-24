@@ -1,6 +1,7 @@
 // ติดตามนักเรียน (ระบบสนับสนุน) — ติดตามนักเรียนที่ขาดเรียนนาน/ติดต่อไม่ได้
 // เคส: สาเหตุ วันที่เริ่มขาด สถานะ ผู้ปกครองที่ติดต่อ+เบอร์ หมายเหตุ · บันทึกการติดตามแต่ละครั้ง (วันที่ วิธี ผล) แนบภาพ/ไฟล์ได้
 // ลบเคส/บันทึก = soft delete พร้อมเหตุผล · ลบไฟล์ = ลงถังขยะ Drive
+// บันทึกการติดตามพร้อม "สาเหตุที่พบ" (found_cause) = เคสเป็น "ติดตามเสร็จสิ้น" อัตโนมัติ เก็บเข้าทะเบียน (คำสั่งผู้ใช้ 24 ธ.ค. 2569)
 // สิทธิ์ (คำสั่งผู้ใช้ 30 พ.ย. 2569): บุคลากรทุกคนที่ล็อกอินดูได้ (ยกเว้น viewer)
 //   เปิด/แก้/ลบ = ครูประจำชั้น (เฉพาะนักเรียนห้องตน) + ผู้บริหาร (executive) + superadmin
 // แจ้งเตือน (กระดิ่ง + มือถือผ่าน school-notify): เปิดเคส บันทึกการติดตาม เปลี่ยนสถานะ → ผู้บริหาร + superadmin + ครูประจำชั้น (ยกเว้นผู้ทำรายการ)
@@ -10,9 +11,10 @@ import { getCurrentUser, isAdmin, jsonResponse } from "../lib/auth.js";
 import { homeroomRooms, roomKey } from "../lib/student-access.js";
 
 export const TRACKING_REASONS = ["ขาดเรียนนาน", "ติดต่อไม่ได้", "ขาดเรียนนานและติดต่อไม่ได้", "อื่น ๆ"];
-export const TRACKING_STATUSES = { tracking: "กำลังติดตาม", contacted: "ติดต่อได้แล้ว", returned: "กลับมาเรียนแล้ว", transferred: "ย้ายโรงเรียน", dropped: "ออกกลางคัน", closed: "ปิดเคส" };
+export const TRACKING_STATUSES = { tracking: "กำลังติดตาม", contacted: "ติดต่อได้แล้ว", completed: "ติดตามเสร็จสิ้น", returned: "กลับมาเรียนแล้ว", transferred: "ย้ายโรงเรียน", dropped: "ออกกลางคัน", closed: "ปิดเคส" };
 export const TRACKING_METHODS = ["โทรศัพท์", "เยี่ยมบ้าน", "LINE/ข้อความ", "ผ่านผู้นำชุมชน/อสม.", "ผ่านเพื่อน/ญาติ", "อื่น ๆ"];
 const OPEN = ["tracking", "contacted"];
+const NEED_CAUSE = "ติดตามเสร็จสิ้นได้เมื่อบันทึกการติดตามพร้อมสาเหตุที่พบ";
 const FOLDER_NAME = "ติดตามนักเรียน";
 const MAX_FILES = 5, FILE_MAX = 20 * 1024 * 1024;
 const FILE_TYPES = {
@@ -66,6 +68,8 @@ export async function ensureTrackingSchema(env) {
     for (const [col, type] of [["deleted_at", "TEXT"], ["deleted_by", "INTEGER"], ["delete_reason", "TEXT"]])
       if (!have.has(col)) await env.DB.prepare(`ALTER TABLE ${table} ADD COLUMN ${col} ${type}`).run();
   }
+  const { results: logCols } = await env.DB.prepare("PRAGMA table_info(student_tracking_logs)").all();
+  if (!logCols.some((c) => c.name === "found_cause")) await env.DB.prepare("ALTER TABLE student_tracking_logs ADD COLUMN found_cause TEXT").run();
   ready.add(env.DB);
 }
 
@@ -110,6 +114,7 @@ const CASE_SELECT = `SELECT c.*, s.student_code, s.full_name, s.grade_level AS s
   cu.full_name AS created_by_name, uu.full_name AS updated_by_name,
   (SELECT COUNT(*) FROM student_tracking_logs l WHERE l.case_id = c.id AND l.deleted_at IS NULL) AS logs_count,
   (SELECT MAX(l.log_date) FROM student_tracking_logs l WHERE l.case_id = c.id AND l.deleted_at IS NULL) AS last_log_date,
+  (SELECT l.found_cause FROM student_tracking_logs l WHERE l.case_id = c.id AND l.deleted_at IS NULL AND l.found_cause IS NOT NULL ORDER BY l.log_date DESC, l.id DESC LIMIT 1) AS found_cause,
   (SELECT COUNT(*) FROM student_tracking_files f WHERE f.case_id = c.id AND f.deleted_at IS NULL) AS files_count
   FROM student_tracking_cases c JOIN students s ON s.id = c.student_id
   LEFT JOIN users cu ON cu.id = c.created_by LEFT JOIN users uu ON uu.id = c.updated_by`;
@@ -210,6 +215,7 @@ async function createCase(request, env, user, acc) {
   if (!canEditRoom(acc, student.grade_level, student.classroom)) return jsonResponse({ error: "เปิดเคสได้เฉพาะครูประจำชั้นของนักเรียน ผู้บริหาร และผู้ดูแลระบบ" }, 403);
   const { fields, error } = caseFields(body);
   if (error) return jsonResponse({ error }, 400);
+  if (fields.status === "completed") return jsonResponse({ error: NEED_CAUSE }, 400);
   const dup = await env.DB.prepare(`SELECT id FROM student_tracking_cases WHERE student_id = ? AND deleted_at IS NULL AND status IN (${OPEN.map(() => "?").join(",")}) LIMIT 1`).bind(student.id, ...OPEN).first();
   if (dup && OPEN.includes(fields.status)) return jsonResponse({ error: "นักเรียนคนนี้มีเคสที่ยังติดตามอยู่แล้ว", case_id: dup.id }, 409);
   const r = await env.DB.prepare(`INSERT INTO student_tracking_cases (student_id, grade_level, classroom, reason, absent_since, status, contact_name, contact_relation, contact_phone, notes, created_by, updated_by)
@@ -227,6 +233,7 @@ async function updateCase(request, env, user, row) {
   if (error) return jsonResponse({ error }, 400);
   const keys = Object.keys(fields);
   if (!keys.length) return jsonResponse({ error: "ไม่มีข้อมูลที่แก้ไข" }, 400);
+  if (fields.status === "completed" && row.status !== "completed" && !row.found_cause) return jsonResponse({ error: NEED_CAUSE }, 400);
   if (fields.status && OPEN.includes(fields.status) && !OPEN.includes(row.status)) {
     const dup = await env.DB.prepare(`SELECT id FROM student_tracking_cases WHERE student_id = ? AND id <> ? AND deleted_at IS NULL AND status IN (${OPEN.map(() => "?").join(",")}) LIMIT 1`).bind(row.student_id, row.id, ...OPEN).first();
     if (dup) return jsonResponse({ error: "นักเรียนคนนี้มีเคสอื่นที่ยังติดตามอยู่", case_id: dup.id }, 409);
@@ -325,17 +332,22 @@ async function addLog(request, env, user, drive, row) {
   if (date > bangkokToday()) return jsonResponse({ error: "วันที่ติดตามต้องไม่เกินวันนี้" }, 400);
   const method = clean(form.get("method"), 100);
   if (!method) return jsonResponse({ error: "กรุณาระบุวิธีติดตาม" }, 400);
+  // รู้สาเหตุแล้ว = เสร็จสิ้นอัตโนมัติ เว้นแต่เลือกผลสุดท้ายอื่นไว้ (กลับมาเรียน/ย้าย/ออกกลางคัน/ปิดเคส)
+  const cause = clean(form.get("found_cause"), 500);
+  let status = String(form.get("status") || "");
+  if (!TRACKING_STATUSES[status]) status = row.status;
+  if (cause && OPEN.includes(status)) status = "completed";
+  if (status === "completed" && row.status !== "completed" && !cause && !row.found_cause) return jsonResponse({ error: "กรุณาระบุสาเหตุที่พบ" }, 400);
+  const changed = status !== row.status;
   const picked = pickFiles(form);
   if (picked.error) return jsonResponse({ error: picked.error }, 400);
   if (picked.files.length) { const e = drive.ready(env); if (e) return jsonResponse({ error: e }, 503); }
-  const r = await env.DB.prepare("INSERT INTO student_tracking_logs (case_id, log_date, method, result, created_by) VALUES (?,?,?,?,?)")
-    .bind(row.id, date, method, cleanLong(form.get("result")), user.id).run();
+  const r = await env.DB.prepare("INSERT INTO student_tracking_logs (case_id, log_date, method, result, found_cause, created_by) VALUES (?,?,?,?,?,?)")
+    .bind(row.id, date, method, cleanLong(form.get("result")), cause, user.id).run();
   const logId = Number(r.meta.last_row_id);
-  const status = String(form.get("status") || "");
-  if (TRACKING_STATUSES[status] && status !== row.status) await env.DB.prepare("UPDATE student_tracking_cases SET status = ?, updated_by = ?, updated_at = datetime('now') WHERE id = ?").bind(status, user.id, row.id).run();
+  if (changed) await env.DB.prepare("UPDATE student_tracking_cases SET status = ?, updated_by = ?, updated_at = datetime('now') WHERE id = ?").bind(status, user.id, row.id).run();
   else await env.DB.prepare("UPDATE student_tracking_cases SET updated_by = ?, updated_at = datetime('now') WHERE id = ?").bind(user.id, row.id).run();
-  await audit(env, user, "log_create", row.id, { log_id: logId, method, date, status: TRACKING_STATUSES[status] ? status : undefined });
-  const changed = TRACKING_STATUSES[status] && status !== row.status;
+  await audit(env, user, "log_create", row.id, { log_id: logId, method, date, status: changed ? status : undefined });
   await notify(env, row, "log", `บันทึกการติดตามนักเรียน ${roomLabel(row)} · ${method}${changed ? ` · สถานะ: ${TRACKING_STATUSES[status]}` : ""}`, user.id);
   try { await saveFiles(env, drive, user, row, picked.files, logId); }
   catch (e) { await audit(env, user, "file_error", row.id, { error: e.message }); return jsonResponse({ ok: true, id: logId, warning: `บันทึกการติดตามแล้ว แต่อัปโหลดไฟล์ไม่สำเร็จ: ${e.message}` }, 201); }
