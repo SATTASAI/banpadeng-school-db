@@ -1,4 +1,5 @@
 import { api, esc, SCALE } from "/survey/common.js";
+import { RANK_GAP, rankStyle, splitRank } from "/survey/director.js";
 import { FONT_GROUPS, hasBold } from "/survey/fonts.js";
 const app = document.getElementById("app"), dlg = document.getElementById("dlg"), $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const STATE = { draft: "ฉบับร่าง", open: "เปิดรับ", early: "รอเวลาเปิด", closed: "ปิดแล้ว" };
@@ -152,7 +153,9 @@ function pickFont(f) {
   dlg.classList.add("fonts"); dlg.scrollTop = 0; dlg.addEventListener("close", () => dlg.classList.remove("fonts"), { once: true });
   $$("[data-f]", dlg).forEach((b) => { b.onclick = async () => { f.font = b.dataset.f; if (!hasBold(f.font)) f.bold = false; dlg.close(); mark(); await fontsReady([f]); stage(); panel(); }; });
 }
-const SAMPLE = () => ({ "{ชื่อ}": "เด็กชายปิ่นเพชร น้ำใจกว้างขวาง", "{เลขที่}": `${F.settings.serial_prefix ? F.settings.serial_prefix + " " : ""}001/${new Date().getFullYear() + 543}`, "{วันที่}": new Date(F.settings.event_date || Date.now()).toLocaleDateString("th-TH-u-nu-latn", { day: "numeric", month: "long", year: "numeric" }), "{กิจกรรม}": F.title, "{คะแนน}": "9/10", "{ร้อยละ}": "90", "{ห้อง}": "ป.6/1", "{ผอ.}": F.director?.name || "ชื่อ ผอ." });
+// มีผู้ตอบแล้วใช้ชื่อที่บันทึกไว้กับฟอร์ม เหมือนใบจริง
+const director = () => (F.locked && F.cert.sign?.name) || F.director?.name;
+const SAMPLE = () => ({ "{ชื่อ}": "เด็กชายปิ่นเพชร น้ำใจกว้างขวาง", "{เลขที่}": `${F.settings.serial_prefix ? F.settings.serial_prefix + " " : ""}001/${new Date().getFullYear() + 543}`, "{วันที่}": new Date(F.settings.event_date || Date.now()).toLocaleDateString("th-TH-u-nu-latn", { day: "numeric", month: "long", year: "numeric" }), "{กิจกรรม}": F.title, "{คะแนน}": "9/10", "{ร้อยละ}": "90", "{ห้อง}": "ป.6/1", "{ผอ.}": splitRank(director()).name || "ชื่อ ผอ." });
 const fill = (t) => { const m = SAMPLE(); t = t.replace(/\{[^{}]+\}/g, (k) => m[k] ?? k); return F.cert.thai_digits ? t.replace(/\d/g, (d) => "๐๑๒๓๔๕๖๗๘๙"[d]) : t; };
 async function loadBg() {
   if (bgUrl) URL.revokeObjectURL(bgUrl);
@@ -224,7 +227,10 @@ async function certTab() {
 function place(el, f) {
   const st = $("#stage"), W = st.clientWidth, k = W / (ratio >= 1 ? 842 : 842 * ratio);
   el.style.left = `${f.x * 100}%`; el.style.top = `${f.y * 100}%`;
-  if (f.type === "sign") { Object.assign(el.style, { width: `${f.size * k}px`, height: `${f.size * k / (F.director?.ratio || 3)}px`, fontSize: `${Math.max(9, 13 * k)}px` }); el.textContent = "ลายเซ็น ผอ."; return; }
+  if (f.type === "sign") { Object.assign(el.style, { width: `${f.size * k}px`, height: `${f.size * k / (F.director?.ratio || 3)}px`, fontSize: `${Math.min(13, f.size / 6) * k}px` }); el.textContent = "ลายเซ็น ผอ.";
+    const { rank } = splitRank(director()), t = rankStyle(F.cert.fields);
+    if (rank) { const r = document.createElement("span"); r.textContent = rank; el.append(r); Object.assign(r.style, { position: "absolute", right: `calc(100% + ${RANK_GAP * k}px)`, whiteSpace: "nowrap", fontFamily: t.font, fontSize: `${t.size * k}px`, fontWeight: t.bold && hasBold(t.font) ? 700 : 400, color: t.color, letterSpacing: `${t.ls ?? 0}em` }); }
+    return; }
   if (f.type === "qr") { el.style.width = el.style.height = `${f.size * k}px`; return; }
   Object.assign(el.style, { width: `${f.w * 100}%`, fontSize: `${f.size * k}px`, fontFamily: f.font, fontWeight: f.bold && hasBold(f.font) ? 700 : 400, color: f.color, textAlign: f.align, lineHeight: f.lh ?? 1.5, letterSpacing: `${f.ls ?? 0}em` });
   el.innerHTML = fill(f.text).split("\n").map((l) => `<div><span>${esc(l.replace(/([\u0e48-\u0e4b]?)\u0e33/g, "\u0e4d$1\u0e32")) || "&nbsp;"}</span></div>`).join("");
@@ -259,7 +265,7 @@ function panel() {
     <div class="grid"><label class="f"><span>ขนาดอักษร</span><input type="number" min="6" max="150" data-p="size" value="${f.size}"></label><label class="f"><span>ความกว้างกรอบ (%)</span><input type="number" min="5" max="100" data-p="w" value="${Math.round(f.w * 100)}"></label><div class="f" style="margin-bottom:12px"><span style="display:block;font-weight:700;font-size:.95rem;margin-bottom:3px">แบบอักษร</span><button class="fontbtn" id="ff" style="font-family:${f.font}">${fontName(f.font)} <span aria-hidden="true">▾</span></button></div><label class="f"><span>จัดแนว</span><select data-p="align">${[["left", "ซ้าย"], ["center", "กลาง"], ["right", "ขวา"]].map(([v, t]) => `<option value="${v}" ${v === f.align ? "selected" : ""}>${t}</option>`).join("")}</select></label>
       ${stepper("lh", "ระยะบรรทัด", f)}${stepper("ls", "ช่องไฟตัวอักษร", f)}</div>
     <div class="row"><label class="c"><input type="checkbox" data-p="bold" ${f.bold && hasBold(f.font) ? "checked" : ""} ${hasBold(f.font) ? "" : "disabled"}>ตัวหนา${hasBold(f.font) ? "" : " (ฟอนต์นี้มีน้ำหนักเดียว)"}</label><label class="c">สี <input type="color" data-p="color" value="${f.color}"></label></div>` : `<label class="f" style="margin-top:8px"><span>ขนาด</span><input type="number" min="30" max="400" data-p="size" value="${f.size}"></label>${f.type === "sign" ? '<p class="mute" style="margin:0">ดึงจากคลังลายเซ็นของโรงเรียน ดูลายเซ็นจริงได้ในตัวอย่างจริง</p>' : ""}`}</div>`;
-  const upd = () => { mark(); const el = $$(".fld")[sel]; if (el) place(el, f); }; // มุมมองตัวอย่างจริงบนมือถือไม่มีกรอบแก้ไข
+  const upd = () => { mark(); const el = $$(".fld")[sel]; if (el) place(el, f); if (f.text?.includes("{ผอ.}")) F.cert.fields.forEach((x, i) => { if (x.type === "sign" && $$(".fld")[i]) place($$(".fld")[i], x); }); }; // มุมมองตัวอย่างจริงบนมือถือไม่มีกรอบแก้ไข
   $$("[data-p]", box).forEach((x) => { x.oninput = () => { const p = x.dataset.p; if (p === "bold") { f.bold = x.checked; fontsReady([f]).then(() => stage()); } else if (p === "size" || p === "w") { const n = Number(x.value); if (!(n > 0)) return; f[p] = p === "w" ? Math.min(1, n / 100) : n; } else f[p] = x.value; upd(); }; });
   const setStep = (key, v) => { const c = STEP[key]; f[key] = Math.round(Math.min(c.max, Math.max(c.min, v)) * 100) / 100; $(`[data-reset=${key}]`, box).textContent = c.show(f[key]); upd(); };
   $$("[data-st]", box).forEach((b) => { // กดค้าง = เปลี่ยนต่อเนื่อง
