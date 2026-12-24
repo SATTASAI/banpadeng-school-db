@@ -16,7 +16,7 @@
 <main class="app-main wf-page">
   <div class="finance-desk-anchor"></div>
   <div class="fr-head"><div><h1>บันทึกเบิกจ่ายและจัดซื้อจัดจ้าง</h1>
-    <p>รับเอกสารขอเบิกจ่ายที่ครูยื่นจาก ระบบสนับสนุน · รับเรื่อง → ตรวจแล้วเสนอผู้อำนวยการ → ผู้อำนวยการอนุมัติ → ยืนยันการเบิกจ่าย (ขั้นตอนเดิม)</p></div>
+    <p>รับเอกสารขอเบิกจ่ายที่ครูยื่นจาก ธุรการและพัสดุ · รับเรื่อง → ตรวจแล้วเสนอผู้อำนวยการ → ผู้อำนวยการอนุมัติ → ยืนยันการเบิกจ่าย (ขั้นตอนเดิม)</p></div>
     <div class="fr-tools"><select id="year" aria-label="ปีงบประมาณ"><option value="">ทุกปีงบประมาณ</option></select><button class="btn btn-ghost" id="refresh">รีเฟรช</button></div></div>
   <div class="fr-notice" id="permissionNotice" hidden></div>
   <div id="register"></div>
@@ -33,7 +33,7 @@
   const app=ProjectWorkflow.mount(document.getElementById('register'),{finance:true,register:true,year:()=>year.value,onRefresh:state=>{
     const p=state.permissions||{},notice=document.getElementById('permissionNotice');
     notice.hidden=Boolean(p.can_finance||p.can_director);
-    notice.textContent='หน้านี้สำหรับเจ้าหน้าที่การเงิน เจ้าหน้าที่พัสดุ และผู้อำนวยการ — รายการด้านล่างแสดงเฉพาะคำขอที่คุณเกี่ยวข้อง ยื่นคำขอใหม่ได้ที่ ระบบสนับสนุน › ขอเบิกจ่ายและจัดซื้อจัดจ้าง';
+    notice.textContent='หน้านี้สำหรับเจ้าหน้าที่การเงิน เจ้าหน้าที่พัสดุ และผู้อำนวยการ — รายการด้านล่างแสดงเฉพาะคำขอที่คุณเกี่ยวข้อง ยื่นคำขอใหม่ได้ที่ ธุรการและพัสดุ › ขอเบิกจ่ายและจัดซื้อจัดจ้าง';
     if(p.can_finance||p.can_director)notifyCount(state);}});
   year.onchange=()=>app.refresh();
   document.getElementById('refresh').onclick=()=>app.refresh();

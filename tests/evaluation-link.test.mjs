@@ -33,7 +33,7 @@ test('school PA directory shares photos and restricts photo changes',async()=>{
 
 test('support menu opens the PA directory inside the school workspace',()=>{
  const dashboard=readFileSync(new URL('../public/dashboard.html',import.meta.url),'utf8');
- const support=dashboard.slice(dashboard.indexOf('ระบบสนับสนุน</div>'),dashboard.indexOf('บริหารระบบ</div>'));
+ const support=dashboard.slice(dashboard.indexOf('งานครูและพัฒนาวิชาชีพ</div>'),dashboard.indexOf('ธุรการและพัสดุ</div>'));
  assert.match(support,/href="\/pa-directory\.html" data-page="pa-directory"/);
  const nav=readFileSync(new URL('../public/js/navigation-catalog.js',import.meta.url),'utf8');
  assert.match(nav,/routes\['pa-directory'\]='\/pa-directory\.html'/);

@@ -103,8 +103,8 @@ test("แจ้งเตือนเข้ากระดิ่ง จุดแ�
   assert.equal(await mediaLoanReminders(env, at(13, 9)), 0, "คืนแล้วไม่เตือน");
 });
 
-test("เมนูอยู่ในระบบสนับสนุน และกล้องเปิดเฉพาะโดเมนตนเอง", async () => {
-  const support = readFileSync("public/dashboard.html", "utf8").split("ระบบสนับสนุน</div>")[1].split("บริหารระบบ</div>")[0];
+test("เมนูอยู่ในหมวดธุรการและพัสดุ และกล้องเปิดเฉพาะโดเมนตนเอง", async () => {
+  const support = readFileSync("public/dashboard.html", "utf8").split("ธุรการและพัสดุ</div>")[1].split("โครงการและประเมินผล</div>")[0];
   assert(support.includes('data-page="media-loans"'));
   const { SECURITY_HEADERS } = await import("../src/lib/auth-sessions.js");
   assert.match(SECURITY_HEADERS["Permissions-Policy"], /camera=\(self\), microphone=\(\)/);

@@ -317,7 +317,7 @@ document.addEventListener('input',e=>{if(e.target.id==='sugg'&&state.draft)state
 (async()=>{
  const auth=await apiRequest('/api/auth/me');if(!auth.user){location.href='/login.html';return;}
  state.perm=await apiRequest('/api/supervision/permissions');
- if(!state.perm.staff){$('tabs').hidden=true;$('view').innerHTML='<div class="sv-notice error">หน้านี้สำหรับผู้อำนวยการ รองผู้อำนวยการ ผู้มีสิทธิ์ประเมิน และฝ่ายวิชาการเท่านั้น ครูลงทะเบียนและดูผลของตนเองได้ที่เมนู ระบบสนับสนุน → ลงทะเบียนนิเทศ</div>';return;}
+ if(!state.perm.staff){$('tabs').hidden=true;$('view').innerHTML='<div class="sv-notice error">หน้านี้สำหรับผู้อำนวยการ รองผู้อำนวยการ ผู้มีสิทธิ์ประเมิน และฝ่ายวิชาการเท่านั้น ครูลงทะเบียนและดูผลของตนเองได้ที่เมนู งานครูและพัฒนาวิชาชีพ → ลงทะเบียนนิเทศ</div>';return;}
  if(!allowed().some(t=>t[0]===state.view))state.view=allowed()[0][0];
  await load();
  if(state.focus&&!params.get('view')){const r=state.list.find(x=>x.id===state.focus);if(r)state.view=r.status==='evaluated'&&allowed().some(t=>t[0]==='results')?'results':'requests';}
