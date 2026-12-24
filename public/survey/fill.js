@@ -7,7 +7,8 @@ const input = (id, label, attrs) => `<label class="f"><span>${label}</span><inpu
 
 function personHtml() {
   const cert = F.issue !== "none";
-  const mail = (req, val = "") => input("email", `อีเมล${cert ? "สำหรับรับเกียรติบัตร" : ""}${req ? "" : " (ไม่บังคับ)"}`, `type="email" inputmode="email" autocomplete="email" maxlength="254" value="${esc(val)}" ${req ? "required" : ""}`);
+  // ปิดส่งอีเมลแล้ว: ถามเฉพาะผู้ตอบผ่านลิงก์ (ไม่บังคับ) เพื่อเก็บใบเข้าบัญชีครูที่อีเมลตรงกัน
+  const mail = (req, val = "") => !F.mail ? (cert && aud === "public" ? input("email", "อีเมลบัญชีระบบโรงเรียน (เฉพาะครู ไม่บังคับ)", 'type="email" inputmode="email" autocomplete="email" maxlength="254"') : "") : input("email", `อีเมล${cert ? "สำหรับรับเกียรติบัตร" : ""}${req ? "" : " (ไม่บังคับ)"}`, `type="email" inputmode="email" autocomplete="email" maxlength="254" value="${esc(val)}" ${req ? "required" : ""}`);
   if (aud === "staff") return F.user ? input("name", `ชื่อ–สกุล${cert ? " (ตามที่จะแสดงในเกียรติบัตร)" : ""}`, `required maxlength="120" value="${esc(F.user.name)}"`) + mail(cert, F.user.email)
     : `<p>เข้าสู่ระบบด้วยบัญชีครูก่อนตอบ</p><a class="btn primary" href="/login.html?next=/f/${slug}">เข้าสู่ระบบครู</a>`;
   if (aud === "student") return `<label class="f"><span>ห้องเรียน</span><select id="room" required><option value="">เลือกห้อง</option>${F.rooms.map((r, i) => `<option value="${i}">${esc(r.g)}/${esc(r.c)}</option>`).join("")}</select></label>
@@ -77,8 +78,8 @@ function done(r) {
   const score = r.max ? `<p>คะแนนของคุณ <b>${r.score}/${r.max}</b></p>` : "";
   let cert = "";
   if (r.passed === false) cert = `<p class="err">ยังไม่ผ่านเกณฑ์ ${F.pass}%</p>${r.retake ? '<button class="primary" id="again">ทำใหม่อีกครั้ง</button>' : ""}`;
-  else if (r.cert === "issued") cert = `<p>${r.email ? `ระบบกำลังส่งเกียรติบัตรไปที่ <b>${esc(r.email)}</b> หากไม่พบให้ดูในจดหมายขยะ` : "ดาวน์โหลดเกียรติบัตรได้ที่ปุ่มด้านล่าง"}</p><a class="btn primary" href="/c/${r.token}.pdf" target="_blank" rel="noopener">ดาวน์โหลดเกียรติบัตร</a>`;
-  else if (r.cert === "pending") cert = `<p>เกียรติบัตรจะออกให้หลังผู้ดูแลอนุมัติ${r.email ? ` และส่งไปที่ <b>${esc(r.email)}</b>` : ' ค้นหาได้ที่<a href="/survey/check">หน้าค้นหาเกียรติบัตร</a>'}</p>`;
+  else if (r.cert === "issued") cert = `<p>${F.mail && r.email ? `ระบบกำลังส่งเกียรติบัตรไปที่ <b>${esc(r.email)}</b> หากไม่พบให้ดูในจดหมายขยะ` : `ดาวน์โหลดเกียรติบัตรได้ที่ปุ่มด้านล่าง หรือค้นหาด้วยชื่อภายหลังที่<a href="/survey/check">หน้าค้นหาเกียรติบัตร</a>${aud === "staff" ? " และดูได้ในหน้าบัญชีของฉัน" : ""}`}</p><a class="btn primary" href="/c/${r.token}.pdf" target="_blank" rel="noopener">ดาวน์โหลดเกียรติบัตร</a>`;
+  else if (r.cert === "pending") cert = `<p>เกียรติบัตรจะออกให้หลังผู้ดูแลอนุมัติ${F.mail && r.email ? ` และส่งไปที่ <b>${esc(r.email)}</b>` : ' ค้นหาได้ที่<a href="/survey/check">หน้าค้นหาเกียรติบัตร</a>'}</p>`;
   app.innerHTML = `<div class="card"><h1>ส่งคำตอบแล้ว ขอบคุณ</h1>${score}${cert}</div>`;
   scrollTo(0, 0);
   if ($("#again")) $("#again").onclick = render;

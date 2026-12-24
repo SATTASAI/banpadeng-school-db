@@ -49,7 +49,7 @@ export async function setup(drive = null) {
     INSERT INTO auth_sessions(id,user_id) VALUES('s1',1),('s2',2),('s3',3);
     INSERT INTO students VALUES(5,'1234','x','1','ป.6','enrolled','เด็กหญิง','ผึ้ง','ดี');`);
   const files = new Map([["bg/a.png", PNG]]);
-  const env = { DB, SURVEY_DB, JWT_SECRET: "test-secret", GOOGLE_DRIVE_FOLDER_ID: "ROOT", RESEND_API_KEY: "test",
+  const env = { DB, SURVEY_DB, JWT_SECRET: "test-secret", GOOGLE_DRIVE_FOLDER_ID: "ROOT", RESEND_API_KEY: "test", SURVEY_MAIL: "on",
     SURVEY_FILES: { get: async (k) => files.has(k) ? { arrayBuffer: async () => Uint8Array.from(files.get(k)).buffer } : null, put: async (k, v) => files.set(k, v), delete: async (k) => files.delete(k) },
     ASSETS: { fetch: async (r) => new Response(readFileSync(new URL(`../public${new URL(r.url).pathname}`, import.meta.url))) } };
   const { handleSurveyRoute, surveyMailQueue } = await import("../src/survey/routes.js");

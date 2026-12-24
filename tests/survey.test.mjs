@@ -155,3 +155,13 @@ test("แยกยศ ผอ. ออกจากชื่อ คำนำหน�
   for (const x of ["นายสมชาย ดี", "นางสาวพันธ์ทิพย์ ดี", "จิราพร สุขวงศ์", ""]) assert.deepEqual(splitRank(x), { rank: "", name: x });
   assert.equal(certValues({ title: "t", settings: { event_date: "2026-12-24" }, cert: { sign: { name: "ว่าที่ร้อยตรีหญิง จิราพร สุขวงศ์" } } }, { name: "x" }).director, "จิราพร สุขวงศ์");
 });
+test("ปิดส่งอีเมล: ไม่เรียก Resend ใบค้างถูกยกเลิก ไม่บังคับอีเมล และชื่อเดิมไม่ได้ใบซ้ำ", async () => {
+  const s = await setup(), k = await s.login(1), f = await s.make(k, "satisfaction"), calls = resend(() => Response.json({}, { status: 403 }));
+  const go = (b) => s.call(`/api/survey/f/${f.slug}`, "POST", { audience: "public", answers: sat, ...b });
+  await go({ name: "ค้างคิว", email: "a@x.co" }); await s.settle(); assert.equal(s.cert().mail_status, "queued"); assert.equal(calls.length, 1);
+  delete s.env.SURVEY_MAIL; await s.queue(); assert.equal(s.cert().mail_status, "none");
+  const r = await go({ name: "สมชาย  ใจดี" }); assert.equal(r.data.cert, "issued"); await s.settle(); await s.queue();
+  assert.equal(s.cert().mail_status, "none"); assert.equal(calls.length, 1);
+  assert.equal((await go({ name: "สมชาย ใจดี" })).status, 409); assert.equal((await go({ name: "สมหญิง ใจดี" })).data.cert, "issued");
+  assert.equal((await s.call(`/api/survey/forms/${f.id}/certs`, "POST", { action: "resend", ids: [1] }, k)).status, 400);
+});

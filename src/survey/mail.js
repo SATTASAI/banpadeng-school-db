@@ -1,6 +1,8 @@
 // คิวส่งเกียรติบัตรทางอีเมล (Resend) — ส่งทันทีหลังตอบ และ cron ของ system (ทุก 2 นาที) เก็บที่ค้าง
 import { certPdf, certValues } from "./cert.js";
 import { esc, now, text } from "./lib.js";
+// ปิดการส่งอีเมลเกียรติบัตร (24 ธ.ค. 2569) ผู้ตอบดาวน์โหลดเอง · เปิดใหม่ได้ด้วย var SURVEY_MAIL="on"
+export const mailOn = (env) => env.SURVEY_MAIL === "on";
 export const ORIGIN = "https://system.banpadengschool.ac.th";
 const nextUtcDay = (t) => (Math.floor(t / 86400) + 1) * 86400 + 300;
 export const parseForm = (row) => row && { ...row, questions: JSON.parse(row.questions), settings: JSON.parse(row.settings), cert: JSON.parse(row.cert) };
@@ -26,6 +28,7 @@ async function later(env, id, seconds, error, countAttempt = false) {
     .bind(seconds, error, countAttempt ? 0 : 1, id).run();
 }
 export async function sendCert(env, id) {
+  if (!mailOn(env)) return "off";
   const t = now();
   const cert = await env.SURVEY_DB.prepare(`UPDATE certificates SET mail_status = 'sending', locked_at = ?1, attempts = attempts + 1
     WHERE id = ?2 AND mail_status = 'queued' AND next_at <= ?1 AND status = 'issued' RETURNING *`).bind(t, id).first();
@@ -71,8 +74,12 @@ export async function sendCert(env, id) {
 }
 export async function runQueue(env) {
   const t = now();
+  if (t % 3600 < 120) await env.SURVEY_DB.prepare("DELETE FROM rates WHERE expires_at < ?").bind(t).run();
+  if (!mailOn(env)) { // ใบที่ค้างคิวไว้ก่อนปิด ไม่ต้องส่งแล้ว
+    await env.SURVEY_DB.prepare("UPDATE certificates SET mail_status = 'none', mail_error = NULL, locked_at = NULL WHERE mail_status IN ('queued', 'sending', 'failed')").run();
+    return;
+  }
   await env.SURVEY_DB.prepare("UPDATE certificates SET mail_status = 'queued', next_at = 0 WHERE mail_status = 'sending' AND locked_at < ?").bind(t - 300).run();
   const { results } = await env.SURVEY_DB.prepare("SELECT id FROM certificates WHERE mail_status = 'queued' AND next_at <= ? ORDER BY next_at, id LIMIT 20").bind(t).all();
   for (const r of results) if (await sendCert(env, r.id) === "stop") break;
-  if (t % 3600 < 120) await env.SURVEY_DB.prepare("DELETE FROM rates WHERE expires_at < ?").bind(t).run();
 }

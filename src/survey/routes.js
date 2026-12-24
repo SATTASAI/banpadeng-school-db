@@ -3,7 +3,7 @@ import { getCurrentUser } from "../lib/auth.js";
 import { certPdf, certValues } from "./cert.js";
 import { allow, ensureSchema } from "./db.js";
 import { esc, fail, hex, HttpError, json, now, sha256, text, thaiDate, thaiYear } from "./lib.js";
-import { ORIGIN, parseForm, runQueue, sendCert } from "./mail.js";
+import { mailOn, ORIGIN, parseForm, runQueue, sendCert } from "./mail.js";
 import { AUDIENCES, CATEGORIES, checkReady, cleanCert, cleanQuestions, cleanSettings, openState, readAnswers, readPerson, report, signature } from "./model.js";
 import { archiveCertificates, handleMyCertificates } from "./mycerts.js";
 import { directorSign, hasSign, snapshotSign } from "./sign.js";
@@ -35,9 +35,9 @@ async function issue(env, form, certId) {
   return env.SURVEY_DB.prepare(`UPDATE certificates SET status = 'issued', issued_at = ?1,
       n = (SELECT COALESCE(MAX(c.n), 0) + 1 FROM certificates c WHERE c.form_id = ?2),
       serial = ?3 || printf('%03d', (SELECT COALESCE(MAX(c.n), 0) + 1 FROM certificates c WHERE c.form_id = ?2)) || '/' || ?4,
-      mail_status = CASE WHEN COALESCE(email, '') <> '' THEN 'queued' ELSE 'none' END, next_at = 0
+      mail_status = CASE WHEN ?6 = 1 AND COALESCE(email, '') <> '' THEN 'queued' ELSE 'none' END, next_at = 0
     WHERE id = ?5 AND status <> 'issued' RETURNING *`)
-    .bind(t, form.id, form.settings.serial_prefix ? `${form.settings.serial_prefix} ` : "", String(thaiYear(t)), certId).first();
+    .bind(t, form.id, form.settings.serial_prefix ? `${form.settings.serial_prefix} ` : "", String(thaiYear(t)), certId, Number(mailOn(env))).first();
 }
 
 /* ---------- ผู้ตอบ ---------- */
@@ -52,7 +52,7 @@ async function showForm(env, form, user) {
   if (form.settings.audiences.includes("student")) {
     rooms = (await env.DB.prepare("SELECT DISTINCT grade_level AS g, classroom AS c FROM students WHERE status = 'enrolled' AND grade_level IS NOT NULL ORDER BY CASE WHEN grade_level LIKE 'อ%' THEN 0 ELSE 1 END, grade_level, classroom").all()).results;
   }
-  return json({ ...base, audiences: form.settings.audiences, issue: form.settings.issue, pass: form.settings.pass, verify_student: form.settings.verify_student, rooms,
+  return json({ ...base, audiences: form.settings.audiences, issue: form.settings.issue, mail: mailOn(env), pass: form.settings.pass, verify_student: form.settings.verify_student, rooms,
     user: user && { name: user.name, email: user.email },
     questions: form.questions.map(({ correct, points, ...q }) => q) });
 }
@@ -64,11 +64,11 @@ async function submit(request, env, ctx, form, user, drive) {
   if (!await allow(env, `submit:${await sha256(ip)}`, 1000, 3600)) fail(429, "มีการส่งจากเครือข่ายนี้มากเกินไป กรุณาลองใหม่ภายหลัง");
   const body = await readJson(request);
   const audience = AUDIENCES.includes(body.audience) && form.settings.audiences.includes(body.audience) ? body.audience : fail(400, "กรุณาเลือกประเภทผู้ตอบ");
-  const wantsCert = form.settings.issue !== "none";
+  const wantsCert = form.settings.issue !== "none", needMail = wantsCert && mailOn(env);
   let key, person, classroom = null;
   if (audience === "staff") {
     if (!user) fail(401, "กรุณาเข้าสู่ระบบครูก่อน");
-    person = readPerson({ name: body.name || user.name, email: body.email || user.email }, wantsCert);
+    person = readPerson({ name: body.name || user.name, email: body.email || user.email }, needMail);
     key = `u:${user.id}`;
   } else if (audience === "student") {
     const id = Number(body.student_id);
@@ -81,8 +81,8 @@ async function submit(request, env, ctx, form, user, drive) {
     person = readPerson({ name: s.name, email: body.email }, false);
     key = `s:${s.id}`; classroom = `${s.grade_level}/${s.classroom}`;
   } else {
-    person = readPerson(body, wantsCert);
-    key = person.email ? `e:${person.email}` : `r:${hex(12)}`;
+    person = readPerson(body, needMail);
+    key = person.email ? `e:${person.email}` : wantsCert ? `n:${person.name}` : `r:${hex(12)}`; // ไม่มีอีเมล: ชื่อเดียวกันรับเกียรติบัตรได้ใบเดียวต่อฟอร์ม
   }
   const { answers, score, max } = readAnswers(form.questions, body.answers);
   const passed = max ? (score / max) * 100 >= form.settings.pass : null;
@@ -155,7 +155,7 @@ async function exportXlsx(env, form) {
   return xlsx([
     { name: "สรุปผล", rows: sum, widths: [60, 11, 9, 14, 7, 7, 7, 7, 7], bold: [0, 3] },
     { name: "คำตอบ (ไม่ระบุชื่อ)", rows: [qs.map((q) => q.text), ...raw.map((a) => qs.map((q) => cell(q, a[q.id])))], widths: qs.map(() => 26) },
-    { name: "รายชื่อ", rows: [["ชื่อ–สกุล", "ประเภท", "ห้อง", "อีเมล", "คะแนน", "เต็ม", "เกียรติบัตร", "เลขที่", "อีเมลเกียรติบัตร"], ...list.map((p) => [p.name, AUD_TH[p.audience], p.classroom, p.email, p.score, p.max_score, CERT_TH[p.status] || "-", p.serial, p.cert_id ? MAIL_TH[p.mail_status] : "-"])], widths: [32, 16, 10, 30, 9, 9, 14, 20, 18] },
+    { name: "รายชื่อ", rows: [["ชื่อ–สกุล", "ประเภท", "ห้อง", "อีเมล", "คะแนน", "เต็ม", "เกียรติบัตร", "เลขที่", ...(mailOn(env) ? ["อีเมลเกียรติบัตร"] : [])], ...list.map((p) => [p.name, AUD_TH[p.audience], p.classroom, p.email, p.score, p.max_score, CERT_TH[p.status] || "-", p.serial, ...(mailOn(env) ? [p.cert_id ? MAIL_TH[p.mail_status] : "-"] : [])])], widths: [32, 16, 10, 30, 9, 9, 14, 20, 18] },
   ]);
 }
 async function saveForm(request, env, form, user) {
@@ -189,6 +189,7 @@ async function uploadBg(request, env, form) {
 async function certAction(request, env, ctx, form, drive) {
   const { action, ids } = await readJson(request);
   if (!["approve", "reject", "resend"].includes(action) || !Array.isArray(ids) || !ids.length || ids.length > 500 || !ids.every(Number.isInteger)) fail(400, "คำสั่งไม่ถูกต้อง");
+  if (action === "resend" && !mailOn(env)) fail(400, "ปิดการส่งอีเมลเกียรติบัตรแล้ว");
   if (action === "approve" && !form.cert.bg) fail(400, "ยังไม่ได้อัปโหลดพื้นหลังเกียรติบัตร");
   let done = 0;
   for (const id of ids) {
@@ -203,7 +204,7 @@ async function certAction(request, env, ctx, form, drive) {
   return json({ done });
 }
 async function staffApi(request, env, ctx, url, path, method, user, drive) {
-  if (path === "/api/survey/me") return json({ user, origin: ORIGIN, mail: !!env.RESEND_API_KEY, categories: CATEGORIES, templates: TEMPLATES.map(({ key, name }) => ({ key, name })) });
+  if (path === "/api/survey/me") return json({ user, origin: ORIGIN, mail_on: mailOn(env), mail: !!env.RESEND_API_KEY, categories: CATEGORIES, templates: TEMPLATES.map(({ key, name }) => ({ key, name })) });
   if (path === "/api/survey/forms" && method === "GET") {
     const { results } = await env.SURVEY_DB.prepare(`SELECT f.id, f.slug, f.title, f.status, f.settings, f.owner_id, f.owner_name, f.updated_at,
       (SELECT COUNT(*) FROM responses r WHERE r.form_id = f.id) AS responses,
