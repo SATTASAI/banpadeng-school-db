@@ -43,6 +43,7 @@ import { handleStudentInsuranceRoute } from './routes/student-insurance.js';
 import { handleLearningBasesRoute } from './routes/learning-bases.js';
 import { handleScholarshipRoute, handleScholarshipVendor } from './routes/scholarships.js';
 import { handleMeritRoute } from './routes/student-merit.js';
+import { handleMediaLoansRoute, mediaLoanReminders } from './routes/media-loans.js';
 import { handleStudentTrackingRoute, trackingReminders } from './routes/student-tracking.js';
 import { weeklyCalendarPush } from './lib/weekly-calendar-push.js';
 import { handleTeacherRecordsRoute } from './routes/teacher-records.js';
@@ -4485,6 +4486,8 @@ const app = {
       if (meritResponse) return meritResponse;
       const trackingResponse = await handleStudentTrackingRoute(request, env, pathname, method, TEACHING_WORKS_DRIVE);
       if (trackingResponse) return trackingResponse;
+      const mediaLoansResponse = await handleMediaLoansRoute(request, env, pathname, method, TEACHING_WORKS_DRIVE);
+      if (mediaLoansResponse) return mediaLoansResponse;
       const teacherRecordsResponse = await handleTeacherRecordsRoute(request, env, pathname, method, TEACHING_WORKS_DRIVE);
       if (teacherRecordsResponse) return teacherRecordsResponse;
       const studentDeletionResponse = await handleStudentDeletionRoute(request, env, pathname, method);
@@ -4699,6 +4702,8 @@ export default {
     context.waitUntil(dispatchPushNotifications(env, { trigger: "cron" }).catch((error) => console.error("push feed", error)));
     // ติดตามนักเรียน: เตือนเคสค้างเกิน 7 วัน (วันละครั้ง; รอบ push ถัดไปส่งขึ้นมือถือ)
     context.waitUntil(trackingReminders(env).catch((error) => console.error("student tracking reminders", error?.message)));
+    // ยืม-คืนสื่อ: เตือนครบ/เกินกำหนดคืน (วันละครั้ง)
+    context.waitUntil(mediaLoanReminders(env).catch((error) => console.error("media loan reminders", error?.message)));
     // ทุกวันอาทิตย์ 18:00: แจ้งกิจกรรม/วันหยุดของสัปดาห์ถัดไปให้ครู
     context.waitUntil(weeklyCalendarPush(env).catch((error) => console.error("weekly calendar push", error?.message)));
     // แบบประเมิน: ส่งเกียรติบัตรทางอีเมลที่ค้างในคิว

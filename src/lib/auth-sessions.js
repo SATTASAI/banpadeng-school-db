@@ -193,7 +193,8 @@ export const SECURITY_HEADERS = {
   'X-Frame-Options': 'SAMEORIGIN',
   'Referrer-Policy': 'strict-origin-when-cross-origin',
   // geolocation=(self): การ์ดสภาพอากาศใน portal ใช้ตำแหน่งเครื่อง (ขออนุญาตก่อนเสมอ) · ห้ามหน้าในกรอบจากโดเมนอื่นใช้
-  'Permissions-Policy': 'camera=(), microphone=(), geolocation=(self), payment=(), usb=()',
+  // camera=(self): สแกน QR ยืม-คืนสื่อ (media-loans.html) · เบราว์เซอร์ขออนุญาตก่อนเสมอ
+  'Permissions-Policy': 'camera=(self), microphone=(), geolocation=(self), payment=(), usb=()',
 };
 // เพิ่ม header ความปลอดภัยโดยไม่ทับค่าที่หน้า/route ตั้งไว้เอง (เช่น Referrer-Policy: no-referrer)
 export function applySecurityHeaders(response) {
