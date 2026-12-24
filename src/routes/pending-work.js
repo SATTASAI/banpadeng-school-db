@@ -8,6 +8,7 @@ import {supervisionPermissions} from './supervision.js';
 import {FINANCE_ROLE_SQL} from '../lib/finance-roles.js';
 import {GRADES_URL} from '../lib/grade-owned.js';
 import {unseenOrderCount,execUnackedCount} from './assignment-orders.js';
+import {mediaLoanPending} from './media-loans.js';
 
 const REVIEW_STEPS="('dept_head_review','dept_deputy_review','budget_head_review','budget_deputy_review')";
 
@@ -92,6 +93,9 @@ export async function pendingWorkFor(env,user){
  if(admin||user.role==='staff')add('inventory','พัสดุยืมเกินกำหนด','/inventory.html',
   count(env,`SELECT COUNT(*) n FROM inventory_transactions b WHERE b.transaction_type='borrow' AND b.due_date IS NOT NULL AND b.due_date<date('now','+7 hours')
    AND b.quantity>COALESCE((SELECT SUM(r.quantity) FROM inventory_transactions r WHERE r.transaction_type='return' AND r.related_transaction_id=b.id),0)`));
+
+ // ยืม-คืนสื่อ: ผู้ดูแล = คำขอรอให้ยืม · ผู้ยืม = เกินกำหนดคืน
+ add('media-loans','ยืม-คืนสื่อรอดำเนินการ','/media-loans.html',mediaLoanPending(env,user));
 
  // ธนาคารโรงเรียน: คำขอกู้รออนุมัติ
  if(admin)add('bank-loan','คำขอกู้รออนุมัติ','/school-bank.html',

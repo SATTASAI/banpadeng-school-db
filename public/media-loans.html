@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ยืม-คืนสื่อ — โรงเรียนบ้านป่าเด็ง</title>
+<link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32.png" />
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+<link rel="manifest" href="/manifest.webmanifest" />
+<meta name="theme-color" content="#1E5FC0" />
+<meta name="apple-mobile-web-app-title" content="บ้านป่าเด็ง" />
+<link rel="stylesheet" href="/css/style.css">
+<link rel="stylesheet" href="/css/teaching-works.css">
+<style>
+.ml [hidden]{display:none!important}
+.ml-tabs{display:flex;gap:8px;overflow-x:auto;margin:4px 0 14px;padding:4px}.ml-tabs button{flex:none;min-height:44px;padding:8px 16px;border:0;border-radius:12px;background:#fff;color:#2f4b68;font:inherit;font-weight:600;cursor:pointer;box-shadow:3px 3px 8px rgba(163,177,198,.35),-3px -3px 8px rgba(255,255,255,.9)}
+.ml-tabs button[aria-selected="true"]{background:linear-gradient(135deg,#58A8F0,#1A70CD);color:#fff}
+.ml-filter{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px}.ml-filter input,.ml-filter select{padding:9px 11px;border:1px solid var(--color-border);border-radius:10px;font:inherit;background:#fff;box-sizing:border-box}.ml-filter input{flex:1 1 180px;min-width:0}.ml-filter select{flex:1 1 130px;max-width:230px}
+.ml-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(158px,1fr));gap:12px}
+.ml-item{display:flex;flex-direction:column;padding:0;border:1px solid var(--color-border);border-radius:16px;overflow:hidden;background:#fff;color:inherit;font:inherit;text-align:left;cursor:pointer}
+.ml-pic{display:grid;place-items:center;width:100%;aspect-ratio:4/3;background:#eaf1f8;color:#7b90a6;font-size:13px;overflow:hidden}.ml-pic img{width:100%;height:100%;object-fit:cover;display:block}
+.ml-info{display:grid;gap:4px;padding:10px 12px 12px}.ml-info b{font-size:15px;color:var(--color-forest-900);overflow-wrap:anywhere}.ml small,.ml-hint{font-size:12.5px;color:var(--color-text-muted)}
+.ml-chip{justify-self:start;padding:2px 10px;border-radius:999px;font-size:12px;font-weight:600;background:#e3f6ee;color:#187E6B}.ml-chip.wait{background:#fff4dd;color:#8a5a00}.ml-chip.out{background:#e8eefb;color:#2450a6}.ml-chip.late{background:#fde8e8;color:#b3261e}.ml-chip.off{background:#eceff3;color:#5c6773}
+.ml-list{display:grid;gap:10px}.ml-loan{position:relative;display:grid;gap:5px;padding:12px 14px;border:1px solid var(--color-border);border-radius:14px;background:#fff;font-size:14px}.ml-loan b{font-size:15px;color:var(--color-forest-900);padding-right:18px;overflow-wrap:anywhere}
+.ml-loan.dot::after{content:"";position:absolute;top:14px;right:14px;width:11px;height:11px;border-radius:50%;background:#e5383b}
+.ml-acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:4px}.ml-acts .btn{width:auto;flex:1 1 auto}
+.ml-h{margin:18px 0 8px;font-size:16px;color:var(--color-forest-900)}
+.ml-dialog .body{display:grid;gap:14px;padding:18px;max-height:84vh;overflow:auto;box-sizing:border-box}
+.ml-dialog .body>*{min-width:0}.ml-top{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}.ml-top h2{margin:0;font-size:18px;overflow-wrap:anywhere}.ml-top .btn{width:auto;flex:none}
+.ml-shots{display:flex;gap:8px;overflow-x:auto;scroll-snap-type:x mandatory}.ml-shot{position:relative;flex:0 0 100%;scroll-snap-align:center;display:grid;place-items:center;min-height:120px;border-radius:14px;background:#eaf1f8;overflow:hidden}.ml-shots.many .ml-shot{flex-basis:88%}
+.ml-shot img{display:block;max-width:100%;max-height:46vh;object-fit:contain;cursor:zoom-in}.ml-shot .btn{width:auto}.ml-shot .x{position:absolute;top:8px;right:8px;width:34px;height:34px;border:0;border-radius:50%;background:#c0392b;color:#fff;font-size:18px;cursor:pointer}
+.ml-dl{display:grid;grid-template-columns:110px minmax(0,1fr);gap:5px 10px;margin:0;font-size:14px}.ml-dl dt{color:var(--color-text-muted)}.ml-dl dd{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}
+.ml-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.ml-form label{display:grid;gap:4px;font-size:13px;color:#334155;min-width:0}.ml-form .full{grid-column:1/-1}.ml-form input,.ml-form select,.ml-form textarea{width:100%;min-width:0;box-sizing:border-box;padding:9px 10px;border:1px solid var(--color-border);border-radius:10px;font:inherit;background:#fff}
+.ml-box{padding:14px;border-radius:14px;background:#f3f8fd;border:1px solid #cfe0f1}.ml-box h3{margin:0 0 10px;font-size:15px}
+.ml-ok{padding:12px;border-radius:12px;background:#e1f4ea;color:#166a4c;margin-bottom:12px}.ml-ok[hidden]{display:none}
+.ml-cam{position:relative;border-radius:14px;overflow:hidden;background:#0d1b2a}.ml-cam video{display:block;width:100%;max-height:56vh;object-fit:cover}.ml-cam::after{content:"";position:absolute;inset:14% 18%;border:3px solid #fff;border-radius:18px;opacity:.85;pointer-events:none}.ml-cam[hidden]{display:none}
+.tw-lightbox{z-index:60}
+@media(max-width:560px){.ml-form{grid-template-columns:1fr}.ml-dl{grid-template-columns:92px minmax(0,1fr)}}
+html[data-theme="dark"] :is(.ml-item,.ml-loan,.ml-box,.ml-tabs button:not([aria-selected="true"])){background:var(--dk-1);border-color:var(--dk-line);color:var(--dk-text);box-shadow:none}
+html[data-theme="dark"] :is(.ml-info b,.ml-loan b,.ml-h,.ml-top h2){color:var(--dk-text)}html[data-theme="dark"] .ml-form label{color:var(--dk-muted)}
+</style>
+</head>
+<body>
+<main class="tw-page ml">
+  <header class="tw-head">
+    <div><h1>ยืม-คืนสื่อ</h1><p>เลือกดูสื่อและกดขอยืม แล้วรับของกับผู้ดูแลสื่อ ผู้ดูแลสแกน QR เพื่อบันทึกยืมและรับคืน</p></div>
+    <div class="tw-actions"><button type="button" class="btn btn-primary" id="scanBtn">สแกน QR</button><button type="button" class="btn" id="addBtn" hidden>+ เพิ่มสื่อ</button><button type="button" class="btn" id="labelBtn" hidden>พิมพ์ป้าย QR</button></div>
+  </header>
+  <div class="tw-error" id="error" role="alert"></div><div class="ml-ok" id="ok" role="status" hidden></div>
+  <nav class="ml-tabs" role="tablist"><button type="button" role="tab" data-tab="items">สื่อทั้งหมด</button><button type="button" role="tab" data-tab="mine">รายการของฉัน</button><button type="button" role="tab" data-tab="all" hidden>ระเบียนยืม-คืน</button></nav>
+  <div class="ml-filter"><input type="search" id="q" placeholder="ค้นหา" autocomplete="off"><select id="fCat" aria-label="หมวดสื่อ"></select><select id="fStatus" aria-label="สถานะ"><option value="">ทุกสถานะ</option><option value="requested">รอรับของ</option><option value="borrowed">กำลังยืม</option><option value="late">เกินกำหนด</option><option value="returned">คืนแล้ว</option><option value="closed">ไม่อนุมัติ/ยกเลิก</option></select></div>
+  <section id="view"><div class="tw-empty">กำลังโหลด…</div></section>
+</main>
+<dialog class="tw-dialog ml-dialog" id="dlg"><div class="body" id="dlgBody"></div></dialog>
+<dialog class="tw-dialog ml-dialog" id="scanDlg"><div class="body"><div class="ml-top"><h2>สแกน QR ที่ติดกับสื่อ</h2><button type="button" class="btn" id="scanClose">ปิด</button></div>
+  <div class="ml-cam" id="cam"><video id="video" playsinline muted></video></div><div class="ml-hint" id="scanMsg" role="status"></div>
+  <div class="ml-form"><label class="full">ถ่ายหรือเลือกภาพ QR<input type="file" id="scanFile" accept="image/*" capture="environment"></label></div>
+  <form class="ml-form" id="codeForm"><label>หรือพิมพ์รหัสใต้ QR<input id="codeInput" maxlength="12" autocapitalize="characters" autocomplete="off"></label><button class="btn btn-primary">ค้นหา</button></form></div></dialog>
+<div class="tw-lightbox" id="lightbox" hidden><img alt="" id="lightImg"><button type="button" class="btn">ปิด</button></div>
+<script src="/js/api.js"></script>
+<script src="/js/media-loans.js"></script>
+</body></html>

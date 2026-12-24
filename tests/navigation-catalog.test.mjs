@@ -28,10 +28,10 @@ test('menu destinations are unique, concise, and implemented; budget tabs remain
  assert(!n.groups.general.some(i=>i.url==='/maintenance.html'));
  assert(n.groups.personnel.some(i=>i.url==='/leave-stats.html')&&n.groups.personnel.some(i=>i.url==='/substitute-stats.html'));
 });
-test('เมนูสนับสนุนแยกเป็น 4 หมวด ครบ 18 เมนู ไม่ซ้ำ และทุกหมวดมีไอคอน',()=>{
+test('เมนูสนับสนุนแยกเป็น 4 หมวด ครบ 19 เมนู ไม่ซ้ำ และทุกหมวดมีไอคอน',()=>{
  const html=fs.readFileSync('public/dashboard.html','utf8'),js=fs.readFileSync('public/js/nav-sections.js','utf8');
  const nav=html.split('<nav>')[1].split('</nav>')[0],sections=Object.fromEntries(nav.split('<div class="nav-label').slice(1).map(s=>[s.match(/>([^<]+)<\/div>/)[1],[...s.matchAll(/data-page="([^"]+)"/g)].map(m=>m[1])]));
- const expected={'ดูแลนักเรียน':['student-support','student-tracking','insurance','scholarships','merit'],'งานครูและพัฒนาวิชาชีพ':['leave','my-substitutes','supervision','pa-directory','classroom-research'],'ธุรการและพัสดุ':['assignment-orders','maintenance','finance-requests','documents'],'โครงการและประเมินผล':['learning-base-list','padeng-model','survey','feedback']};
+ const expected={'ดูแลนักเรียน':['student-support','student-tracking','insurance','scholarships','merit'],'งานครูและพัฒนาวิชาชีพ':['leave','my-substitutes','supervision','pa-directory','classroom-research'],'ธุรการและพัสดุ':['assignment-orders','maintenance','media-loans','finance-requests','documents'],'โครงการและประเมินผล':['learning-base-list','padeng-model','survey','feedback']};
  for(const [name,keys] of Object.entries(expected)){assert.deepEqual(sections[name],keys,name);assert([...js.matchAll(/^    \[\/([^/]+)\/, 'c-/gm)].some(m=>name.includes(m[1])),name);}
  assert(!('ระบบสนับสนุน' in sections));
 });
