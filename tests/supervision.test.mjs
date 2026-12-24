@@ -210,7 +210,7 @@ test('kindergarten membership is verified from department and term/year assignme
 test('menus: teacher registration under support, executive pages under administration and academic',()=>{
  const nav=vm.createContext({URL});vm.runInContext(fs.readFileSync('public/js/navigation-catalog.js','utf8'),nav);
  const n=nav.SchoolNavigation,html=fs.readFileSync('public/dashboard.html','utf8');
- const support=html.split('nav-label">งานครูและพัฒนาวิชาชีพ</div>')[1].split('ธุรการและพัสดุ</div>')[0];assert(support.includes('data-page="supervision"'));
+ const support=html.split('ระบบสนับสนุน</div>')[1].split('บริหารระบบ</div>')[0];assert(support.includes('data-page="supervision"'));
  assert(n.groups.administration.some(i=>i.url==='/supervision-admin.html'&&i.supervisionOnly==='evaluate'));
  assert(n.groups.academic.some(i=>i.url==='/supervision-admin.html?view=results'&&i.label==='งานนิเทศภายใน'&&i.supervisionOnly==='view_all|manage_evaluators'));
  assert(n.groups.administration.some(i=>i.url==='/supervision-admin.html?view=summary'&&i.label==='ประเมินผลการนิเทศ'&&i.supervisionOnly==='view_all'));

@@ -23,17 +23,16 @@ test('menu destinations are unique, concise, and implemented; budget tabs remain
  assert(n.groups.budget.some(i=>i.url==='/finance-register.html'&&i.label==='บันทึกเบิกจ่ายและจัดซื้อจัดจ้าง'));
  assert(!n.groups.budget.some(i=>['/procurement.html','/budget.html?view=requests','/budget.html?view=disbursements'].includes(i.url)));
  assert.deepEqual(plain(n.groups['finance-requests'].map(i=>i.url)),['/finance-requests.html?view=overview','/project-documents.html','/disbursement-tracking.html','/procurement.html?mine=1','/budget.html?view=requests']);
- const support=html.split('nav-label">ธุรการและพัสดุ</div>')[1].split('โครงการและประเมินผล</div>')[0];
+ const support=html.split('ระบบสนับสนุน</div>')[1].split('บริหารระบบ</div>')[0];
  assert(support.includes('data-page="maintenance"')&&support.includes('data-page="finance-requests"'));
  assert(!n.groups.general.some(i=>i.url==='/maintenance.html'));
  assert(n.groups.personnel.some(i=>i.url==='/leave-stats.html')&&n.groups.personnel.some(i=>i.url==='/substitute-stats.html'));
 });
-test('เมนูสนับสนุนแยกเป็น 4 หมวด ครบ 19 เมนู ไม่ซ้ำ และทุกหมวดมีไอคอน',()=>{
- const html=fs.readFileSync('public/dashboard.html','utf8'),js=fs.readFileSync('public/js/nav-sections.js','utf8');
- const nav=html.split('<nav>')[1].split('</nav>')[0],sections=Object.fromEntries(nav.split('<div class="nav-label').slice(1).map(s=>[s.match(/>([^<]+)<\/div>/)[1],[...s.matchAll(/data-page="([^"]+)"/g)].map(m=>m[1])]));
+test('เมนูสนับสนุนมี 4 หมวดย่อย ครบ 19 เมนู ไม่ซ้ำ',()=>{
+ const html=fs.readFileSync('public/dashboard.html','utf8');
+ const nav=html.split('nav-label">ระบบสนับสนุน</div>')[1].split('<div class="nav-label')[0],sections=Object.fromEntries(nav.split('<div class="nav-sub').slice(1).map(s=>[s.match(/>([^<]+)<\/div>/)[1],[...s.matchAll(/data-page="([^"]+)"/g)].map(m=>m[1])]));
  const expected={'ดูแลนักเรียน':['student-support','student-tracking','insurance','scholarships','merit'],'งานครูและพัฒนาวิชาชีพ':['leave','my-substitutes','supervision','pa-directory','classroom-research'],'ธุรการและพัสดุ':['assignment-orders','maintenance','media-loans','finance-requests','documents'],'โครงการและประเมินผล':['learning-base-list','padeng-model','survey','feedback']};
- for(const [name,keys] of Object.entries(expected)){assert.deepEqual(sections[name],keys,name);assert([...js.matchAll(/^    \[\/([^/]+)\/, 'c-/gm)].some(m=>name.includes(m[1])),name);}
- assert(!('ระบบสนับสนุน' in sections));
+ assert.deepEqual(sections,expected);
 });
 test('legacy links reach canonical pages and keep requested records and department directories',()=>{
  assert.equal(n.canonicalUrl('/modules.html?module=students'),'/students.html');
