@@ -89,3 +89,14 @@ html[data-theme="dark"] .leave-abbr-error{color:#ffb4ab}
 .leave-abbr-error .leave-abbr-fix s{opacity:.7}
 html[data-theme="dark"] .leave-abbr-error .leave-abbr-fix{background:#1c2a3c;color:#cfe3ff;border-color:#35557a}
 html[data-theme="dark"] .leave-abbr-error .leave-abbr-unknown{background:rgba(255,107,97,.12);color:#ffcdc8;border-color:rgba(255,107,97,.4)}
+
+/* การ์ดใบลาหุบ/กาง + จุดแดงที่ใบที่ยังรออนุมัติ */
+.leave-fold{position:relative;display:flex;flex-direction:column;align-items:flex-start;gap:6px;width:100%;margin:0;padding:0 30px 0 0;border:0;background:none;box-shadow:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
+.leave-fold>*{max-width:100%;overflow-wrap:anywhere}
+.leave-fold::after{content:"";position:absolute;right:6px;bottom:8px;width:9px;height:9px;border-right:2px solid #7b90a6;border-bottom:2px solid #7b90a6;transform:rotate(45deg);transition:transform .18s}
+.open>.leave-fold::after{transform:translateY(4px) rotate(225deg)}
+.leave-dot{position:absolute;top:5px;right:4px;width:12px;height:12px;border-radius:50%;background:#e5383b}
+.leave-body{margin-top:8px}.leave-card:not(.open)>.leave-body,.leave-mini:not(.open)>.lm-actions{display:none}
+.leave-mini.open>.lm-more{display:block;position:static;opacity:1;visibility:visible;transform:none;pointer-events:auto;box-shadow:none;padding:4px 0 0;background:none;color:inherit}.leave-mini.open>.lm-more b{color:inherit}
+.leave-mini.open>.lm-more::before{display:none}
+@media(prefers-reduced-motion:reduce){.leave-fold::after{transition:none}}
