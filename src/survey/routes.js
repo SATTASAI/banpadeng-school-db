@@ -54,6 +54,8 @@ async function showForm(env, form, user) {
   }
   return json({ ...base, audiences: form.settings.audiences, issue: form.settings.issue, mail: mailOn(env), pass: form.settings.pass, verify_student: form.settings.verify_student, rooms,
     user: user && { name: user.name, email: user.email },
+    // แอดมินทดลองส่งซ้ำได้ · ตอบจริงไปแล้วให้เริ่มที่โหมดทดลอง
+    ...(user?.admin ? { trial: { answered: !!await env.SURVEY_DB.prepare("SELECT 1 AS x FROM responses WHERE form_id = ? AND respondent_key = ?").bind(form.id, `u:${user.id}`).first() } } : {}),
     questions: form.questions.map(({ correct, points, ...q }) => q) });
 }
 const archive = (env, ctx, drive) => ctx.waitUntil(archiveCertificates(env, drive).catch((e) => console.error("my certificates", e?.message)));
@@ -63,6 +65,7 @@ async function submit(request, env, ctx, form, user, drive) {
   // ทั้งโรงเรียนอาจออกเน็ตด้วย IP เดียว จึงตั้งเพดานไว้สูง
   if (!await allow(env, `submit:${await sha256(ip)}`, 1000, 3600)) fail(429, "มีการส่งจากเครือข่ายนี้มากเกินไป กรุณาลองใหม่ภายหลัง");
   const body = await readJson(request);
+  if (body.trial === true && !user?.admin) fail(403, "โหมดทดลองใช้ได้เฉพาะผู้ดูแลระบบ");
   const audience = AUDIENCES.includes(body.audience) && form.settings.audiences.includes(body.audience) ? body.audience : fail(400, "กรุณาเลือกประเภทผู้ตอบ");
   const wantsCert = form.settings.issue !== "none", needMail = wantsCert && mailOn(env);
   let key, person, classroom = null;
@@ -88,6 +91,14 @@ async function submit(request, env, ctx, form, user, drive) {
   const passed = max ? (score / max) * 100 >= form.settings.pass : null;
   const t = now();
   const canRetry = form.settings.issue === "score" && form.settings.retake;
+  if (body.trial === true) { // โหมดทดลอง: ตรวจเหมือนส่งจริงทุกอย่าง แต่ไม่บันทึกคำตอบ ไม่กินเลขที่ ไม่เก็บเข้าบัญชี/Drive
+    const gets = wantsCert && !(form.settings.issue === "score" && !passed);
+    if (body.pdf === true) {
+      if (!gets) fail(400, "คำตอบนี้ไม่ได้รับเกียรติบัตร");
+      return pdfResponse(await certPdf(env, form.cert, certValues(form, { name: person.name, serial: "ทดลอง", issued_at: t }, { score, max_score: max, classroom }), `${ORIGIN}/survey/check`), "trial.pdf");
+    }
+    return json({ ok: true, trial: true, score, max, passed: form.settings.issue === "score" ? passed : null, retake: canRetry && !passed, cert: gets ? (form.settings.issue === "approval" ? "pending" : "issued") : undefined });
+  }
   // ตอบได้คนละครั้ง ยกเว้นแบบทดสอบที่ยังไม่ผ่านและอนุญาตให้ทำใหม่
   const row = await env.SURVEY_DB.prepare(`INSERT INTO responses (form_id, respondent_key, audience, name, email, classroom, answers, score, max_score, passed, created_at)
     VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11)

@@ -1,7 +1,7 @@
 import { api, esc, SCALE } from "/survey/common.js";
 const app = document.getElementById("app"), slug = location.pathname.split("/")[2], $ = (s, r = document) => r.querySelector(s);
 const AUD = { public: "บุคคลทั่วไป/ผู้ปกครอง", staff: "ครู/บุคลากร", student: "นักเรียน" };
-let F, aud = null;
+let F, aud = null, trial = false, lastBody = null;
 const head = () => `<h1>${esc(F.title)}</h1>${F.description ? `<p style="white-space:pre-line">${esc(F.description)}</p>` : ""}`;
 const input = (id, label, attrs) => `<label class="f"><span>${label}</span><input id="${id}" ${attrs}></label>`;
 
@@ -40,17 +40,19 @@ function renderPerson() {
     } catch (x) { sel.innerHTML = `<option value="">${esc(x.message)}</option>`; }
   };
 }
+const sendText = () => (trial ? "ทดลองส่ง" : "ส่งคำตอบ");
 function render() {
   const msg = { early: "ยังไม่ถึงเวลาเปิดรับคำตอบ", closed: "ปิดรับคำตอบแล้ว", draft: "แบบฟอร์มนี้ยังไม่เปิดใช้งาน" }[F.state];
   document.title = F.title;
   if (msg) { app.innerHTML = `${head()}<div class="card"><b>${msg}</b></div><a href="/survey/check">ค้นหาเกียรติบัตรของฉัน</a>`; return; }
   aud = F.audiences.length === 1 ? F.audiences[0] : F.user && F.audiences.includes("staff") ? "staff" : null;
   let no = 0;
-  app.innerHTML = `${head()}<form id="form" novalidate><div class="card"><h2>ผู้ตอบ</h2>${F.audiences.length > 1 ? `<div style="margin-bottom:14px">${F.audiences.map((a) => `<label class="c choice"><input type="radio" name="_aud" value="${a}" ${a === aud ? "checked" : ""}><span>${AUD[a]}</span></label>`).join("")}</div>` : ""}<div id="person"></div></div>
+  app.innerHTML = `${head()}<form id="form" novalidate>${F.trial ? `<label class="card c trial"><input type="checkbox" id="trial" ${trial ? "checked" : ""}><span><b>โหมดทดลอง (แอดมิน)</b><br><small>ส่งซ้ำได้ไม่จำกัด ไม่บันทึกคำตอบและไม่ออกเกียรติบัตรจริง</small></span></label>` : ""}<div class="card"><h2>ผู้ตอบ</h2>${F.audiences.length > 1 ? `<div style="margin-bottom:14px">${F.audiences.map((a) => `<label class="c choice"><input type="radio" name="_aud" value="${a}" ${a === aud ? "checked" : ""}><span>${AUD[a]}</span></label>`).join("")}</div>` : ""}<div id="person"></div></div>
     <div id="rest" hidden>${F.issue === "score" ? `<p class="mute">ต้องได้คะแนนอย่างน้อย ${F.pass}% จึงได้รับเกียรติบัตร</p>` : ""}${F.questions.map((q) => qHtml(q, q.type === "section" ? 0 : ++no)).join("")}
-    <p id="msg" class="err" role="alert"></p><button class="primary" id="send" style="width:100%">ส่งคำตอบ</button></div></form>`;
+    <p id="msg" class="err" role="alert"></p><button class="primary" id="send" style="width:100%">${sendText()}</button></div></form>`;
   if (aud) renderPerson();
   document.querySelectorAll("[name=_aud]").forEach((r) => { r.onchange = () => { aud = r.value; renderPerson(); }; });
+  if (F.trial) $("#trial").onchange = (e) => { trial = e.target.checked; $("#send").textContent = sendText(); };
   $("#form").onsubmit = send;
   $("#form").addEventListener("input", (e) => e.target.closest(".missing")?.classList.remove("missing"));
 }
@@ -71,10 +73,24 @@ async function send(e) {
   if (first) { msg.textContent = "ยังตอบข้อที่จำเป็นไม่ครบ"; first.scrollIntoView({ block: "center" }); return; }
   const btn = $("#send"); btn.disabled = true; btn.textContent = "กำลังส่ง…";
   try {
-    done(await api(`/api/survey/f/${slug}`, "POST", { audience: aud, name: $("#name")?.value, email: $("#email")?.value, student_id: Number($("#student")?.value) || undefined, student_code: $("#code")?.value, answers }));
-  } catch (x) { msg.innerHTML = esc(x.message) + (x.status === 409 ? ' <a href="/survey/check">ค้นหาเกียรติบัตร</a>' : ""); btn.disabled = false; btn.textContent = "ส่งคำตอบ"; }
+    lastBody = { ...(trial ? { trial: true } : {}), audience: aud, name: $("#name")?.value, email: $("#email")?.value, student_id: Number($("#student")?.value) || undefined, student_code: $("#code")?.value, answers };
+    const r = await api(`/api/survey/f/${slug}`, "POST", lastBody);
+    if (F.trial && !trial && aud === "staff") F.trial.answered = true;
+    done(r);
+  } catch (x) { msg.innerHTML = esc(x.message) + (x.status === 409 ? ' <a href="/survey/check">ค้นหาเกียรติบัตร</a>' : ""); btn.disabled = false; btn.textContent = sendText(); }
+}
+function trialDone(r) {
+  const got = r.passed === false ? `<p class="err">ยังไม่ผ่านเกณฑ์ ${F.pass}% ผู้ตอบจริงจะ${r.retake ? "ทำใหม่ได้" : "ไม่ได้รับเกียรติบัตร"}</p>`
+    : r.cert ? `<p>${r.cert === "pending" ? "ผู้ตอบจริงจะได้รับเกียรติบัตรหลังอนุมัติ" : "ผู้ตอบจริงจะดาวน์โหลดเกียรติบัตรได้ทันที"}</p>` : "<p>ฟอร์มนี้ไม่ออกเกียรติบัตร</p>";
+  app.innerHTML = `<div class="card trial"><h1>ทดลองส่งสำเร็จ</h1><p>ไม่ได้บันทึกคำตอบนี้</p>${r.max ? `<p>คะแนน <b>${r.score}/${r.max}</b></p>` : ""}${got}<p id="msg" class="err" role="alert"></p><div class="row">${r.cert ? '<button id="pdf">ดูเกียรติบัตรตัวอย่าง</button>' : ""}<button class="primary" id="again">ทดลองอีกครั้ง</button></div></div>`;
+  scrollTo(0, 0); $("#again").onclick = render;
+  if ($("#pdf")) $("#pdf").onclick = async () => {
+    const w = window.open("", "_blank"); // เปิดก่อนรอผล ไม่ให้เบราว์เซอร์บล็อก
+    try { const u = URL.createObjectURL(await api(`/api/survey/f/${slug}`, "POST", { ...lastBody, pdf: true })); if (w) w.location = u; else location.assign(u); } catch (x) { w?.close(); $("#msg").textContent = x.message; }
+  };
 }
 function done(r) {
+  if (r.trial) return trialDone(r);
   const score = r.max ? `<p>คะแนนของคุณ <b>${r.score}/${r.max}</b></p>` : "";
   let cert = "";
   if (r.passed === false) cert = `<p class="err">ยังไม่ผ่านเกณฑ์ ${F.pass}%</p>${r.retake ? '<button class="primary" id="again">ทำใหม่อีกครั้ง</button>' : ""}`;
@@ -84,4 +100,4 @@ function done(r) {
   scrollTo(0, 0);
   if ($("#again")) $("#again").onclick = render;
 }
-try { F = await api(`/api/survey/f/${slug}`); render(); } catch (x) { app.innerHTML = `<div class="card"><p class="err">${esc(x.message)}</p></div>`; }
+try { F = await api(`/api/survey/f/${slug}`); trial = !!F.trial?.answered; render(); } catch (x) { app.innerHTML = `<div class="card"><p class="err">${esc(x.message)}</p></div>`; }
