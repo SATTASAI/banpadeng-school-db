@@ -148,3 +148,10 @@ test("เกียรติบัตรของฉัน: อัปโหลด
   for (const [id] of [...drive.items]) drive.items.delete(id);
   assert.equal((await up({ ...d, title: "ใบสอง" })).status, 200); assert.equal([...drive.items.values()].filter((x) => x.name === "ครูหนึ่ง").length, 1);
 });
+test("แยกยศ ผอ. ออกจากชื่อ คำนำหน้าทั่วไปอยู่กับชื่อ", async () => {
+  const { splitRank } = await import("../public/survey/director.js"), { certValues } = await import("../src/survey/cert.js");
+  for (const x of ["ว่าที่ร้อยตรีหญิง จิราพร สุขวงศ์", "ว่าที่ร้อยตรีหญิงจิราพร สุขวงศ์"]) assert.deepEqual(splitRank(x), { rank: "ว่าที่ร้อยตรีหญิง", name: "จิราพร สุขวงศ์" });
+  assert.deepEqual(splitRank("ว่าที่ร.ต.หญิงจิราพร สุขวงศ์"), { rank: "ว่าที่ร้อยตรีหญิง", name: "จิราพร สุขวงศ์" }); assert.deepEqual(splitRank("ว่าที่ ร.ต.สมชาย ดี"), { rank: "ว่าที่ร้อยตรี", name: "สมชาย ดี" }); assert.deepEqual(splitRank("พันเอก สมชาย ดี"), { rank: "พันเอก", name: "สมชาย ดี" });
+  for (const x of ["นายสมชาย ดี", "นางสาวพันธ์ทิพย์ ดี", "จิราพร สุขวงศ์", ""]) assert.deepEqual(splitRank(x), { rank: "", name: x });
+  assert.equal(certValues({ title: "t", settings: { event_date: "2026-12-24" }, cert: { sign: { name: "ว่าที่ร้อยตรีหญิง จิราพร สุขวงศ์" } } }, { name: "x" }).director, "จิราพร สุขวงศ์");
+});

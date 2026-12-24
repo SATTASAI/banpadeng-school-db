@@ -2,6 +2,7 @@
 import fontkit from "@pdf-lib/fontkit";
 import { PDFDocument, rgb } from "pdf-lib";
 import qrcode from "qrcode-generator";
+import { RANK_GAP, rankStyle, splitRank } from "../../public/survey/director.js";
 import { fail, thaiDate, thaiDigits } from "./lib.js";
 const fonts = new Map();
 async function font(env, name, bold) {
@@ -19,7 +20,7 @@ export function fillText(tpl, v, digits) {
   return digits ? thaiDigits(out) : out;
 }
 export function certValues(form, cert, resp) {
-  return { name: cert.name, serial: cert.serial || "", title: form.title, classroom: resp?.classroom || "", director: form.cert.sign?.name || "",
+  return { name: cert.name, serial: cert.serial || "", title: form.title, classroom: resp?.classroom || "", director: splitRank(form.cert.sign?.name).name,
     date: thaiDate(form.settings.event_date || cert.issued_at),
     score: resp?.max_score ? `${resp.score}/${resp.max_score}` : "", percent: resp?.max_score ? String(Math.round((resp.score / resp.max_score) * 100)) : "" };
 }
@@ -75,6 +76,8 @@ export async function certPdf(env, spec, values, verifyUrl, drawBg = true) {
       if (!file) fail(500, "ไม่พบลายเซ็น ผอ. ของแบบฟอร์มนี้"); // ไม่ออกใบที่ลายเซ็นหาย
       const pic = await pdf.embedPng(new Uint8Array(await file.arrayBuffer())), h = f.size * pic.height / pic.width;
       page.drawImage(pic, { x: cx - f.size / 2, y: cy - h / 2, width: f.size, height: h });
+      const { rank } = splitRank(spec.sign.name), st = rankStyle(spec.fields), right = cx - f.size / 2 - RANK_GAP;
+      if (rank && right > 0) drawLine(page, await font(env, st.font, st.bold), rank, { left: 0, width: right, center: cy, size: st.size, color: hexColor(st.color), align: "right", ls: st.ls ?? 0 });
       continue;
     }
     const lines = fillText(f.text, values, spec.thai_digits).split("\n"), lh = f.size * (f.lh ?? 1.5);
