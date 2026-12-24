@@ -157,3 +157,20 @@ test('personal leave form exposes paternity and switches its preview and hint in
  h.node('fType').value='paternity';h.node('fType').onchange();await flush();await h.submit();
  assert.equal(h.calls.length,1);assert.equal(h.calls[0].leave_type,'paternity');assert.equal(h.calls[0].leave_days,2);
 });
+
+test('leave cards start collapsed, expand on tap, stay open across refresh and only waiting leaves carry the red dot',async()=>{
+ const nodes=new Map();let click,poll;
+ const node=id=>{if(!nodes.has(id))nodes.set(id,{value:'',dataset:{},innerHTML:'',textContent:'',hidden:false,classList:{add(){},remove(){}}});return nodes.get(id);};
+ const ctx=vm.createContext({URLSearchParams,location:{search:'?view=approval'},Date,document:{getElementById:node,querySelectorAll:()=>[],activeElement:{tagName:'BODY'},addEventListener(event,fn){if(event==='click')click=fn;}},setInterval(fn){poll=fn;},apiRequest:async path=>{
+  if(path==='/api/auth/me')return {user:{id:4,role:'executive'}};
+  return {profile:{},can_view_all_leave:true,leave_requests:[{id:9,full_name:'ครูรอ',leave_type:'lenient',status:'pending',workflow_stage:'forwarded'},{id:8,full_name:'ครูเดิม',leave_type:'sick',status:'approved'}]};
+ }});
+ vm.runInContext(fs.readFileSync('public/js/leave.js','utf8'),ctx);await new Promise(r=>setImmediate(r));
+ assert.match(node('pendingPanel').innerHTML,/data-fold="9" aria-expanded="false"/);assert.match(node('pendingPanel').innerHTML,/class="leave-dot"/);
+ assert.match(node('historyPanel').innerHTML,/data-fold="8" aria-expanded="false"/);assert.doesNotMatch(node('historyPanel').innerHTML,/leave-dot/);
+ const button={dataset:{fold:'9'},setAttribute(k,v){this[k]=v;}},tap=()=>click({target:{closest:()=>button}});
+ await tap();assert.equal(button['aria-expanded'],'true');
+ poll();await new Promise(r=>setImmediate(r));
+ assert.match(node('pendingPanel').innerHTML,/leave-card pending open"/);assert.match(node('pendingPanel').innerHTML,/data-fold="9" aria-expanded="true"/);
+ await tap();assert.equal(button['aria-expanded'],'false');
+});

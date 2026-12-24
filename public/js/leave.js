@@ -60,23 +60,33 @@
    document.addEventListener('keydown',esc_);document.body.append(box);box.querySelector('[data-over="yes"]').focus();
   });
  }
+ // การ์ดใบลาหุบไว้ก่อน กดหัวการ์ดเพื่อกาง · จำใบที่กางไว้เพราะรายการโหลดใหม่ทุก 15 วินาที · จุดแดง = ยังรออนุมัติ
+ const openCards=new Set(requestId?[requestId]:[]);
+ const foldClass=r=>openCards.has(Number(r.id))?' open':'';
+ const foldAttrs=r=>`type="button" class="leave-fold" data-fold="${Number(r.id)}" aria-expanded="${openCards.has(Number(r.id))}"`;
+ const pendingDot=r=>r.status==='pending'?'<span class="leave-dot" role="img" aria-label="รออนุมัติ"></span>':'';
  function miniRow(r){
   const st=r.status==='approved'?'approved':r.status==='rejected'?'rejected':r.status==='cancelled'?'cancelled':'pending';
   const label=r.status==='approved'?'อนุญาตแล้ว':r.status==='rejected'?'ไม่อนุญาต':r.status==='cancelled'?'ยกเลิก':stages[r.workflow_stage]||'รอดำเนินการ';
-  return `<article class="leave-mini lm-${st}" id="leave-${Number(r.id)}">
-   <div class="lm-top"><strong title="${esc(r.full_name)}">${esc(r.full_name)}</strong><span class="lm-status">${esc(label)}</span></div>
-   <div class="lm-type">${esc(types[r.leave_type])} · <b>${esc(r.leave_days??'')}</b> วัน</div>${isOver(r)?`<div class="lm-over">${overBadge(r)}</div>`:''}
-   <div class="lm-date">${esc(r.start_date)}${r.end_date&&r.end_date!==r.start_date?' – '+esc(r.end_date):''}</div>
+  return `<article class="leave-mini lm-${st}${foldClass(r)}" id="leave-${Number(r.id)}">
+   <button ${foldAttrs(r)}>${pendingDot(r)}
+    <span class="lm-top"><strong title="${esc(r.full_name)}">${esc(r.full_name)}</strong><span class="lm-status">${esc(label)}</span></span>
+    <span class="lm-type">${esc(types[r.leave_type])} · <b>${esc(r.leave_days??'')}</b> วัน</span>${isOver(r)?`<span class="lm-over">${overBadge(r)}</span>`:''}
+    <span class="lm-date">${esc(r.start_date)}${r.end_date&&r.end_date!==r.start_date?' – '+esc(r.end_date):''}</span>
+   </button>
    <div class="lm-more" role="tooltip"><p><b>เหตุผล:</b> ${esc(r.reason||'ไม่ระบุ')}</p>${r.acknowledged_name?`<p><b>รับทราบ:</b> ${esc(r.acknowledged_name)} · ${esc(r.acknowledged_at)}</p>`:''}${r.deputy_name?`<p><b>ส่งต่อ:</b> ${esc(r.director_name)} และ ${esc(r.deputy_name)}</p>`:''}${r.reviewer_comment?`<p><b>ความเห็น:</b> ${esc(r.reviewer_comment)}</p>`:''}</div>
    <div class="lm-actions"><button class="lm-open" data-detail="${Number(r.id)}">รายละเอียด ›</button><button class="lm-file" data-export="docx" data-id="${Number(r.id)}">Word</button><button class="lm-file" data-export="pdf" data-id="${Number(r.id)}">PDF</button>${!approvalView&&r.can_cancel?`<button class="lm-file" data-action="cancel" data-id="${Number(r.id)}">ยกเลิก</button>`:''}</div>
   </article>`;
  }
  function row(r){
-  return `<article class="leave-row ${r.status==='pending'?'pending':''}" id="leave-${Number(r.id)}">
-   <h4>${esc(r.full_name)} · ${esc(types[r.leave_type])} ${overBadge(r)}</h4>
-   <p>${esc(r.start_date)} ถึง ${esc(r.end_date)} · ${esc(r.leave_days??'')} วัน</p>
+  return `<article class="leave-row leave-card ${r.status==='pending'?'pending':''}${foldClass(r)}" id="leave-${Number(r.id)}">
+   <button ${foldAttrs(r)}>${pendingDot(r)}
+    <strong>${esc(r.full_name)} · ${esc(types[r.leave_type])} ${overBadge(r)}</strong>
+    <span>${esc(r.start_date)} ถึง ${esc(r.end_date)} · ${esc(r.leave_days??'')} วัน</span>
+    <span class="leave-status">${esc(r.status==='approved'?'อนุญาตแล้ว':r.status==='rejected'?'ไม่อนุญาต':stages[r.workflow_stage]||'รอดำเนินการ')}</span>
+   </button>
+   <div class="leave-body">
    <p>เหตุผล: ${esc(r.reason||'ยังไม่มีข้อมูลเหตุผลในรายการเดิม')}</p>
-   <span class="leave-status">${esc(r.status==='approved'?'อนุญาตแล้ว':r.status==='rejected'?'ไม่อนุญาต':stages[r.workflow_stage]||'รอดำเนินการ')}</span>
    ${r.acknowledged_name?`<p class="muted">รับทราบโดย ${esc(r.acknowledged_name)} · ${esc(r.acknowledged_at)}</p>`:''}
    ${r.deputy_name?`<p class="muted">ส่งต่อ: ${esc(r.director_name)} และ ${esc(r.deputy_name)}</p>`:''}
    ${r.reviewer_comment?`<p>ความเห็นผู้บังคับบัญชา: ${esc(r.reviewer_comment)}</p>`:''}
@@ -85,7 +95,7 @@
     <button class="btn btn-ghost" data-export="docx" data-id="${Number(r.id)}">Word</button><button class="btn btn-ghost" data-export="pdf" data-id="${Number(r.id)}">PDF</button>
     ${reviewButtons(r)}
     ${!approvalView&&r.can_cancel?`<button class="btn btn-ghost" data-action="cancel" data-id="${Number(r.id)}">ยกเลิกคำขอ</button>`:''}
-   </div></article>`;
+   </div></div></article>`;
  }
  // ใบลาที่พิจารณาแล้วเก็บเป็น PDF ใน Google Drive อัตโนมัติ (รวมใบเดิมที่ยังไม่ได้เก็บ) ทำเบื้องหลังทีละใบ
  const driveQueue=new Set(),driveFailed=new Set();let driveRunning=false;
@@ -279,7 +289,13 @@
   }catch(e){submitError(e.message||'ส่งใบลาไม่สำเร็จ กรุณาลองใหม่');}finally{busy=false;$('submitBtn').disabled=false;$('submitBtn').textContent='ส่งใบลาให้หัวหน้าฝ่ายบุคลากร';}
  };
  document.addEventListener('click',async e=>{
-  const button=e.target.closest('button');if(!button||busy)return;
+  const button=e.target.closest('button');if(!button)return;
+  if(button.dataset.fold){
+   const id=Number(button.dataset.fold),open=!openCards.has(id);
+   openCards[open?'add':'delete'](id);button.setAttribute('aria-expanded',String(open));
+   $('leave-'+id).classList[open?'add':'remove']('open');return;
+  }
+  if(busy)return;
   if(user?.view_as?.read_only&&(button.dataset.delegate||button.dataset.action)){error(Error('โหมดดูบัญชีอื่นอ่านได้อย่างเดียว ต้องเข้าสู่ระบบด้วยบัญชีผู้มีสิทธิ์เพื่ออนุมัติจริง'));return;}
   if(button.dataset.delegate){
    busy=true;button.disabled=true;
